@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=43';
+import * as Campaign from './insider-campaign.mjs?v=44';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=43';
+} from './insider-data.mjs?v=44';
 import {
   investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=43';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=43';
-import { createInsiderSave } from './insider-save.mjs?v=43';
-import { createTradingAudio } from './insider-audio.mjs?v=43';
+} from './insider-engine.mjs?v=44';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=44';
+import { createInsiderSave } from './insider-save.mjs?v=44';
+import { createTradingAudio } from './insider-audio.mjs?v=44';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -248,7 +248,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=43'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=44'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -472,7 +472,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v41 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v44 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -1434,7 +1434,7 @@ async function runAnimatedDay(mode) {
     if (!state.runCounted) { meta.runsPlayed++; state.runCounted = true; }
   } else if (state.phase === 'victory') {
     sfx.win();
-    if (!state.runCounted) { meta.runsPlayed++; meta.wins++;
+    if (!state.runCounted) { meta.runsPlayed++; meta.wins++; markVariant(state);
       const key = state.characterId + '/' + state.difficultyId;
       meta.clears ??= {};
       if (!meta.clears[key] && meta.wins > 1) unlockNotice(face(state.characterId), CHARS_BY_ID[state.characterId].ko + " · " + DIFFS_BY_ID[state.difficultyId].ko);
@@ -1740,7 +1740,29 @@ function honorsPanel(){
     '<div class="honors"><b>경로</b>'+Campaign.paths.map(([name])=>'<b>'+name+'</b>').join('')+
     portraits.map(id=>'<span>'+CHARS_BY_ID[id].ko+'</span>'+honors(id).map(t=>'<strong data-tier="'+t+'">'+(t?markNames[t]:'·')+'</strong>').join('')).join('')+'</div></details>';
 }
-let questMode=0;
+let questMode=0, modifier=0;
+function variantChoice(){
+  if(!meta.wins)return '<small>첫 승리 후 변칙 도전 3종 해금</small>';
+  return '<label class="mod-choice">변칙 도전 · 선택 시 매주 금요일 판정<select data-modifier aria-label="변칙 도전">'+
+    ['기본 규칙',...Campaign.twists.map(([name],n)=>(meta.modWins&(1<<n)?'✓ ':'')+name)].map((name,n)=>'<option value="'+n+'" '+(modifier===n?'selected':'')+'>'+name+'</option>').join('')+
+    '</select><small data-rule>'+variantRule()+'</small></label>';
+}
+function variantRule(){
+  return modifier?Campaign.twists[modifier-1][1]+' · 오늘의 장은 기본 규칙':'세 변칙 모두 승리하면 극광 뒷면 해금';
+}
+document.addEventListener('change',e=>{
+  if(!e.target.matches('[data-modifier]'))return;
+  modifier=Number(e.target.value);
+  e.target.closest('label').querySelector('[data-rule]').textContent=variantRule();
+});
+function taskLine(run){
+  const task=Campaign.mandate(run);
+  return task?'<div class="mandate">'+(task.done?'✓ ':'◆ ')+task.name+' '+task.count+'/'+task.goal+' · 금요일 필수<br>'+task.rule+'</div>':'';
+}
+function markVariant(run){
+  const task=Campaign.mandate(run);
+  if(task?.done)meta.modWins=(meta.modWins||0)|(1<<(task.id-1));
+}
 const trials=['일반','고유 도전','왕중왕'];
 const epilogues=["마지막 캔들이 닫혔다. 내일의 소식은 이제 필요 없다.","검은 깃털이 흩날렸다. 모두가 외면한 표식이 새 시대의 문장이 되었다.","갈고 닦은 칼날이 바닥을 짚었다. 추락은 도약으로 끝났다.","종이 울리자 관중석의 원숭이들이 거래소를 점령했다.","하락장 한복판에서 금고의 마지막 자물쇠가 열렸다.","골목마다 깃발이 올랐다. 오늘의 종가는 그들이 함께 썼다.","썩은 카드가 사라진 자리에 가장 작고 날카로운 덱이 남았다.","투자자들이 퇴장한 뒤에도 장갑 한 짝이 마지막 주문을 가리켰다.","마지막 약병이 비었다. 연구실 창밖으로 초록빛 도시가 깨어났다.","시스템은 마지막 연산을 마치고 처음으로 미소를 지었다.","열두 시장의 경계가 사라졌다. 새벽 하늘에 다음 판이 펼쳐졌다."];
 function contractLabel(id){
@@ -1753,7 +1775,7 @@ function coronation(id){
   if(!unlocked && questMode===2)questMode=0;
   return '<section class="quest-choice" data-hero="'+id+'"><b>'+contractLabel(id)+'</b><div>'+
     trials.map((name,n)=>'<button type="button" data-quest="'+n+'" aria-pressed="'+(n===questMode)+'" '+(n===2&&!unlocked?'disabled':'')+'>'+name+(n===2&&!unlocked?' 🔒':'')+'</button>').join('')+
-    '</div><small>'+questText(id)+'</small></section>';
+    '</div><small>'+questText(id)+'</small>'+variantChoice()+'</section>';
 }
 function questText(id){
   const [route,days,support]=Campaign.signatures[id];
@@ -1775,12 +1797,12 @@ function missedGoal(run){
 function arcLine(run,win=false){
   if(!run?.arc)return '';
   const q=Campaign.objective(run);
-  const label=run.arc.missed?missedGoal(run):q.done?(win?['동관','은관','금관'][q.mode]+' 획득':'목표 달성'):trials[q.mode];
-  return '<div class="arc-line '+(q.done?'complete':'')+'"><b>♛ '+q.title+' · '+label+'</b><div>'+q.task+' '+q.count+'/'+q.target+
+  const label=run.arc.failed?'변칙 미달':run.arc.missed?missedGoal(run):q.done?(win?['동관','은관','금관'][q.mode]+' 획득':'목표 달성'):trials[q.mode];
+  return (win?'':taskLine(run))+(win&&Campaign.mandate(run)?.done?'<div class="mandate">★ 변칙 완주 · '+Campaign.twists[run.arc.twist-1][0]+(meta.modWins===7?' · 극광 해금':'')+'</div>':'')+'<div class="arc-line '+(q.done?'complete':'')+'"><b>♛ '+q.title+' · '+label+'</b><div>'+q.task+' '+q.count+'/'+q.target+
     (run.arc.rotTypes?.length?'<br>'+run.arc.rotTypes.map(id=>TYPES[id]?.ko).join(' · '):'')+
     (q.sideText?'<br>은관 · '+q.sideText:'')+
     (q.mode===2 && q.modern?'<br>보조 최고 '+q.other+'/'+q.support+'일 · '+Campaign.paths[q.route][0]+' '+q.progress+'/'+q.days+'일'+(q.evolved?' (진화 +1 포함)':' (진화 시 +1)')+(run.arc.missed?'':'<br>◆ '+q.hint):q.mode===2?' · Lv.2 경로 '+q.paths+'/3 · 진화 '+(q.evolved?'완료':'대기'):'')+'</div>'+
-    (!run.arc.missed&&run.arc.seal!=null?'<div>✦ '+Campaign.paths[run.arc.seal][0]+' 인장 · '+(q.done&&win?'획득':'왕관 획득 시 기록')+'</div>':'')+
+    (!run.arc.failed&&!run.arc.missed&&run.arc.seal!=null?'<div>✦ '+Campaign.paths[run.arc.seal][0]+' 인장 · '+(q.done&&win?'획득':'왕관 획득 시 기록')+'</div>':'')+
     (q.done&&win?'<p>'+epilogues[portraits.indexOf(run.characterId)]+'</p>':'')+'</div>';
 }
 function phaseLine(run){
@@ -1810,6 +1832,7 @@ function archive(){
   const crowns=meta.crowns||{}, forms=meta.trophies?.evolved||{};
   const n=Object.keys(crowns).length, count=Object.keys(forms).length;
   return '<details class="jr-box archive"><summary>♛ 왕관 '+n+'/'+portraits.length+' · 진화 '+count+'/9</summary>'+
+    '<p>변칙 · '+Campaign.twists.map(([name],n)=>(meta.modWins&(1<<n)?'✓ ':'◇ ')+name).join(' / ')+' · 전부 승리 시 극광</p>'+
     '<p>캐릭터 3명 왕관 → 왕중왕 모드 (고유 목표 + 주력과 다른 한 경로의 성장 일수 달성)<br>후반에 집중 또는 교대로 처음 발동한 필살기의 경로로 인장이 정해집니다. 왕관을 따면 기록됩니다. 한 캐릭터로 세 인장 수집 → 일식 뒷면<br>진화 3종 발동 → 성운 뒷면 · 9종 → 초신성 뒷면<br>전원 왕관 → 전용 금빛 엔딩 테두리</p>'+
     portraits.map(id=>'<div><b>'+CHARS_BY_ID[id].ko+'</b> '+(crowns[id]?['','동관','은관','금관'][crowns[id]]:'미획득')+'<br>'+Campaign.destinies[id][1]+' '+Campaign.destinies[id][2]+(Campaign.silver[id]?'<br>은관 · '+Campaign.silverText(id):'')+' · 금관 '+Campaign.paths[Campaign.signatures[id][0]][0]+' '+Campaign.signatures[id][1]+'일 · 다른 한 경로 '+Campaign.signatures[id][2]+'일<br>'+sealList(id)+'</div>').join('')+
     '<p>전설을 얻은 다음 마감부터 해당 경로가 활성화되면 주 1회 자동 발동합니다. 효과는 이번 런에만 적용되며 추가 피해는 하루 최대 1입니다.</p>'+
@@ -1817,7 +1840,7 @@ function archive(){
 }
 function backOptions(){
   const count=Object.keys(meta.trophies?.evolved||{}).length;
-  return [0,1,2,...(portraits.flatMap(honors).filter(Boolean).length>=3?[3]:[]),...(count>=3?[4]:[]),...(count>=9?[5]:[]),...(portraits.some(id=>meta.seals?.[id]===7)?[6]:[])];
+  return [0,1,2,...(portraits.flatMap(honors).filter(Boolean).length>=3?[3]:[]),...(count>=3?[4]:[]),...(count>=9?[5]:[]),...(portraits.some(id=>meta.seals?.[id]===7)?[6]:[]),...(meta.modWins===7?[7]:[])];
 }
 function cycleBack(){
   const ids=backOptions();
@@ -1850,14 +1873,16 @@ function bossPreview(run) {
 // All forecasts use a copy of the campaign. Never advance the live random stream.
 function battleReadout(run, flags, rare) {
   const b=Campaign.encounter(run), {hp,hit,id}=Campaign.weekBoss(run);
-  const preview=positive=>Campaign.resolveCampaign({...run,campaign:structuredClone(run.campaign)},flags(positive),positive?1:0,positive && rare).damage;
+  const preview=positive=>Campaign.resolveCampaign({...run,arc:structuredClone(run.arc),campaign:structuredClone(run.campaign)},flags(positive),positive?1:0,positive && rare).damage;
   const a=preview(false), z=preview(true);
+  const task=Campaign.mandate(run);
+  if(task && !task.done)return '<span class="raid-text danger-day">'+task.name+' '+task.count+'/'+task.goal+' · 보스 '+(hp-hit)+'</span>';
   const t=Campaign.tactics(run);
   const hint=a===z?a:Math.min(a,z)+'–'+Math.max(a,z);
   return '<span class="raid-text'+(t.urgent?' danger-day':'')+'">'+(hit===hp?'✓ 격파':(b.required?(t.guard?(t.day===3?'교체':'복합'):t.day===4?'내일 복합':t.day===2?'내일 교체':(b.final?'최종 '+(['','Ⅰ','Ⅱ','Ⅲ'][b.stage]):'필수')):'')+' '+(hp-hit)+'/'+hp+' · '+hint+'딜')+'</span><i style="width:'+100*(hp-hit)/hp+'%"></i>';
 }
 function backControl(){
-  return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연','성운','초신성','일식'][meta.backStyle||0]+'</button>';
+  return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연','성운','초신성','일식','극광'][meta.backStyle||0]+'</button>';
 }
 function legendSigil(id) {
   const row=Math.floor(id/3), c=id%3;
@@ -1953,13 +1978,21 @@ function flashRun(run,rep,profit) {
   const quiet=meta.quietFx || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sigil=r?.legend??r?.evolved?.[0];
   const star=sigil!=null?legendBurst(sigil):'';
-  if(!label || quiet)return;
+  const rare=rep?.rarePlay, relay=r?.relayHit||r?.relayBonus;
+  const action=relay?'교대':r?.finisher!=null?Campaign.finishers[r.finisher].split(' · ')[0]:'';
+  const names=[rare?RARE_PLAYS[rare.id][0]:'',action].filter(Boolean);
+  if((!label && !names.length) || quiet)return;
   const boss=intro||r?.advance||r?.transition||r?.kill;
   const visual=boss ? '<div class="rival-scene entrance-'+bossIndex(run)+'">'+(r?.transition?bossArt(5)+bossArt(6):bossArt(bossIndex(run)))+'</div>' : '';
   const classes=[profit<0?'loss-fx':'',boss?'cinematic':'',r?.advance&&!r?.transition?'rage':'',r?.transition?'transforming':'',star?'constellation':'',
     star||rep?.rarePlay?.first?'prize-fx':'',Math.abs(profit)>run.balance*.15?'big-fx':''].join(' ');
   const caption=r?.transition&&star ? label+' · '+Campaign.legends[sigil] : label;
-  displayScene(caption,visual+star,classes,r?.transition?2300:boss||star?1750:1150);
+  const accent=relay?3:r?.finisher??(rare?4+Object.keys(RARE_PLAYS).indexOf(rare.id):0);
+  const glyph=['▲','↺','⚡','⇄','◆','✦','★'][accent];
+  const impact=names.length?'<span aria-hidden="true" class="impact impact-'+accent+'">'+glyph+'</span>':'';
+  const special=names.join(' × ');
+  const text=special?(boss||star?caption+'<br>'+special:special+(rare?' +'+formatMoney(rare.bonus):'')):caption;
+  displayScene(text,visual+star+impact,classes+(special?' impact-scene':''),r?.transition?2300:boss||star?1750:special?1450:1150);
 }
 function touchCards(selector,zoom) {
   let press, swipe, block=0, heldPreview=false;
@@ -2056,7 +2089,7 @@ function campaignPanel(run) {
     ${run.characterId==="hand"?"<small>더 핸드 · 수·금요일 투자자 2장 이상이면 연쇄 발동</small>":""}<strong>성장 경로 · 우선순위 선택</strong><small>직접 선택한 Lv.2 이상 경로는 발동 조건을 채우면 주 1회씩 전술을 씁니다. 수·금 방어를 무시합니다.</small>
     ${b.required?'':'<p>하루 한 경로 · 1/3/6일 승급. 다시 누르면 자동 선택(성장 일수가 적은 순).</p>'}
     ${run.arc?.season===2?'<div class="seal-guide"><b>✦ '+Campaign.finishWeek(run)+'주차부터 · 집중 Lv.3'+(run.arc.relay?' 또는 교대 Lv.2':'')+' · 주 1회</b><br>'+(run.campaign?.finishWeek===run.week?'이번 주 사용 완료': '첫 필살기로 인장 결정 · 왕관 획득 시 기록')+'<br>'+sealList(run.characterId)+'</div>':''}
-    ${run.arc?.relay?`<button type="button" class="relay-choice" data-act="focus-path" data-arg="3" aria-pressed="${run.focusPath===3}" ${run.week<Campaign.finishWeek(run)?'disabled':''}><b>${run.focusPath===3?'◆ ':''}교대 · ${Campaign.finishWeek(run)}주차부터</b><small>전술 대신 전날과 다른 경로 우선 · Lv.2 이상으로 교체 시 주 1회 적자 20% 복구 또는 흑자 복합 피해 +1</small></button>`:''}
+    ${run.arc?.relay?`<button type="button" class="relay-choice" data-act="focus-path" data-arg="3" aria-pressed="${run.focusPath===3}" ${run.week<Campaign.finishWeek(run)?'disabled':''}><b>${run.focusPath===3?'◆ ':''}교대 · ${Campaign.finishWeek(run)}주차부터</b><small>전술 대신 전날과 다른 경로 우선 · Lv.2 이상으로 교체 시 주 1회 적자 20% 복구 또는 흑자 복합 피해 +1${Campaign.veteran(run)?'<br>흑자 교체 수익 +'+(3)+'% · 필수전 방어를 통과한 흑자 교체도 피해 +1':''}</small></button>`:''}
     ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 선택 보스 피해 +1'][i]}<br>${Campaign.tactics(run).spent&(1<<i)?'✓ 이번 주 사용':'◆ '+Campaign.techniques[i]}${run.arc?.season===2?'<br>✦ '+Campaign.finishers[i]:''}</small></button>`).join('')}
     ${b.required?'<details class="duel-more"><summary>완성 보상 · 전설 · 다음 주</summary>':''}
     <p>◆ 경로별 Lv.3 첫 완성 +2T<br>★ Lv.3 경로와 희귀 조합으로 격파 시 전설 · 기본 수익 +15%. </p>
@@ -2143,6 +2176,46 @@ function calendarBook() {
   }).join('');
   return '<details class="jr-box"><summary>보스 갤러리 · 최근 28일 도전</summary><div class="jr-grid">'+gallery+'</div><strong>일일 인장 · '+Object.keys(marks).length+'개</strong><div class="jr-dates">'+cells+'</div><small>새 기록부터 보스별 격파를 구분합니다. 이전 기록은 전설 도감의 주차별 합계에만 포함됩니다.</small></details>';
 }
+const goalTips={
+  "insider": "같은 타입의 상승 카드를 붙이고 상승이 약한 날은 이동 비용을 아끼세요.",
+  "black_swan": "드래프트에서 표식 카드를 먼저 확보하세요.",
+  "falling_knife": "자주 뽑는 상승 카드를 먼저 강화하고 흑자일에 발동하세요.",
+  "ape": "원숭이 카드를 남겨 발동일을 늘리세요.",
+  "plutocrat": "하락 카드가 모인 날 공매도로 이익을 내세요.",
+  "crowd": "같은 타입 사이에 카드를 옮겨 콤보를 만드세요.",
+  "flies": "아직 부패시키지 않은 타입을 골라 삭제하세요.",
+  "hand": "투자자 두 장을 한 날에 발동할 수 있도록 모으세요.",
+  "big_pharma": "약 구매 비용을 남기고 장 마감 전에 복용하세요.",
+  "computer": "시스템 카드를 붙여 콤보를 발동하세요.",
+  "limitless": "아직 발동하지 않은 타입을 드래프트에서 우선하세요."
+};
+function lossPlan(run){
+  const q=Campaign.objective(run), boss=Campaign.encounter(run), task=Campaign.mandate(run);
+  const gap=getWeeklyTarget(run)-run.balance;
+  const tips=[];
+  if(boss.required && boss.hit<boss.hp){
+    tips.push(boss.name+' 체력 '+(boss.hp-boss.hit)+' 남음 · '+(boss.final && boss.stage===1?'금요일 전에 4피해를 채워 Ⅱ단계를 여세요.':boss.stage===3?'전날과 다른 경로로 흑자를 내 추가 피해를 노리세요.':'수요일은 경로 교체, 금요일은 두 경로 동시 발동으로 방어를 깨세요.'));
+  }
+  if(task && run.arc.failed)tips.push(task.name+' '+task.count+'/'+task.goal+' · '+['월요일과 화요일의 성장 경로를 다르게 선택하세요.','상승 거래와 콤보를 함께 내거나 희귀 조합을 한 번 발동하세요.','월요일부터 작은 흑자를 확보한 뒤 위험을 늘리세요.'][task.id-1]);
+  if(run.arc?.missed){
+    if(q.count<q.target)tips.push(q.title+' · '+(q.target-q.count)+' 부족. '+goalTips[run.characterId]);
+    if(q.sideMissing)tips.push('은관 · '+q.sideText+' · 주간 보스에서 해당 경로를 우선하세요.');
+    if(q.mode===2 && q.hint!=='경로 완성')tips.push(q.modern?'왕중왕 · '+q.hint:'Lv.2 세 경로 또는 두 경로와 전설 진화를 준비하세요.');
+  }
+  if(gap>0)tips.push('목표까지 '+formatMoney(gap)+' 부족 · 목요일부터 유료 이동과 버리기를 줄이고 유리한 방향에 거래를 집중하세요.');
+  const ids=deckIds(run).filter(id=>cardInfo(id)), net=run.journal?.accounted||{};
+  const order=[...new Set(ids)].sort((a,b)=>(net[a]||0)-(net[b]||0));
+  const low=order[0],high=order.at(-1);
+  const copies=id=>ids.filter(x=>x===id).length;
+  const cards=[];
+  if(net[low]<0)cards.push(titleOf(low)+' '+copies(low)+'장 · 누적 '+exact(net[low])+' · '+(copies(low)>1?'중복 한 장을 정리 후보로 두세요.':'다음 판에서는 사용 시점을 바꿔 보세요.'));
+  if(net[high]>0)cards.push(titleOf(high)+' '+copies(high)+'장 · 누적 '+exact(net[high])+' · 같은 타입을 붙여 콤보를 노리세요.');
+  const count=Object.create(null);
+  for(const id of ids){const type=cardInfo(id).type;count[type]=(count[type]||0)+1;}
+  const best=leader(count);
+  if(best)cards.push((TYPES[best[0]]?.ko||'주력')+' '+best[1]+'장 · '+(best[1]<5?'이 타입을 5장까지 모아 콤보를 준비하세요.':'5장 이상을 붙여 배율을 노리세요.'));
+  return '<section class="loss-plan"><b>다음 판 공략</b>'+tips.map(t=>'<p>'+t+'</p>').join('')+'<b>최종 덱 점검</b>'+cards.map(t=>'<p>'+t+'</p>').join('')+'</section>';
+}
 function finishSummary(run,wonRun) {
   const j=run.journal||{}, list=j.days||[], top=leader(j.played), combo=leader(j.combos);
   const values=list.map(d=>d.total),hi=Math.max(...values,1),lo=Math.min(...values,hi);
@@ -2152,10 +2225,10 @@ function finishSummary(run,wonRun) {
   for(const d of list) rows.set(d.w,(rows.get(d.w)||0)+d.profit);
   const mvp=leader(j.accounted);
   const char=run.characterId;
-  const reason=run.arc?.missed?missedGoal(run):wonRun?'최종 관문 통과':Campaign.encounter(run).required&&Campaign.weekBoss(run).hit<Campaign.weekBoss(run).hp?'보스 생존 · 경로 전환과 복합 발동을 노리세요':'목표 미달 · 후반 지출과 손실을 확인하세요';
+  const reason=run.arc?.failed?'변칙 미달':run.arc?.missed?missedGoal(run):wonRun?'최종 관문 통과':Campaign.encounter(run).required&&Campaign.weekBoss(run).hit<Campaign.weekBoss(run).hp?'보스 생존 · 경로 전환과 복합 발동을 노리세요':'목표 미달 · 후반 지출과 손실을 확인하세요';
   return '<section class="jr-box recap"><header>'+face(char)+'<strong>'+CHARS_BY_ID[char].ko+' · '+reason+'</strong></header>'+nextHunt(char)+graph+
     '<small>일별 마감 자산 · 최근 '+list.length+'일 '+(values.length?formatMoney(lo)+' ~ '+formatMoney(hi):'')+'</small>'+
-    arcLine(run,wonRun)+rematch(run)+runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
+    arcLine(run,wonRun)+(wonRun?'':lossPlan(run))+rematch(run)+runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
     '<p>주간 장 손익 · '+[...rows].map(([w,n])=>w+'주 '+(n>0?'+':'')+formatMoney(n)).join(' / ')+'</p>'+
     '<p>최고의 날 · '+(j.best?j.best.w+'주 '+j.best.d+'일 '+formatMoney(j.best.profit):'—')+
     '<br>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'—')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'—')+' · 하루 최대 '+(j.max||0)+'회</p>'+
@@ -2196,6 +2269,7 @@ function trophyPanel() {
 function campaignResult(r) {
   if (!r) return '';
   const bits=[];
+  if(r.rotation)bits.push('교대 수익 +'+formatMoney(r.rotation));
   if(r.relayHit||r.relayBonus)bits.push('✦ 교대 · '+(r.relayHit?'피해 +1':'손실 20% 복구'));
   if(r.finisher!=null)bits.push('✦ '+Campaign.finishers[r.finisher]);
   if(r.achieved)bits.push('♛ 고유 목표 달성');
@@ -2545,8 +2619,9 @@ document.addEventListener('click', (e) => {
   if((act==='same-seed'||act==='new-route') && state && ['gameover','victory'].includes(state.phase)){
     const {seed,characterId,difficultyId,daily}=state;
     modal.close();
-    const fresh=act==='new-route';
+    const fresh=act==='new-route', twist=state.arc?.twist;
     state=createRun({seed:fresh?undefined:seed,characterId,difficultyId,quest:state.arc?.mode});
+    state.arc.twist=twist;
     if(fresh)state.focusPath=Number(btn.dataset.arg);
     if(!fresh && daily===todaySeed().replaceAll('-',''))state.daily=daily;
     reportScreen=false;deckViewTab=null;selectedSlot=-1;lastDayProfitDiff=null;
@@ -2720,6 +2795,7 @@ document.addEventListener('click', (e) => {
     seedInput = inp ? inp.value.trim() : '';
     state = createRun({ quest:questMode, seed: seedInput, characterId: selChar, difficultyId: selDiff });
     if (seedInput === todaySeed()) state.daily=seedInput.replaceAll('-','');
+    else if(meta.wins)state.arc.twist=modifier;
     toastEl.classList.remove('show');
     uiScreen = 'play';
     selectedSlot = -1;

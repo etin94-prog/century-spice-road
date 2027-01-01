@@ -1,4 +1,4 @@
-import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=43';
+import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=44';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -10,7 +10,7 @@ import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=43';
+} from './insider-effects.mjs?v=44';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -120,7 +120,7 @@ export function createRun({ quest=0, seed, characterId = 'insider', difficultyId
     dayInWeek: 1, // 1..5 (MON..FRI)
     totalDay: 1,
     endless: false,
-    arc:{season:2,relay:true,mode:[1,2].includes(quest)?quest:0,count:0},
+    arc:{season:2,veteran:true,relay:true,mode:[1,2].includes(quest)?quest:0,count:0},
     balance: 1000,
     price: 100,
     openPrice: 100,
@@ -664,9 +664,12 @@ export function executeDay(state, mode = 'trade') {
   if (state.dayInWeek >= 5) {
     const target = getWeeklyTarget(state);
     const blocked = campaign.required && campaign.hit<campaign.hp;
+    const challenge=mandate(state);
+    const failed=challenge && !challenge.done;
+    if(failed)state.arc.failed=true;
     const missed=!state.endless && state.week===state.totalWeeks && !!state.arc?.mode && !objective(state).done;
     if(missed)state.arc.missed=true;
-    const passed = !blocked && !missed && state.balance >= target;
+    const passed = !blocked && !failed && !missed && state.balance >= target;
     let overBonus = 0;
     if (passed && CHARS_BY_ID[state.characterId]?.overachieveBonus) {
       const ratio = state.balance / Math.max(1, target);
