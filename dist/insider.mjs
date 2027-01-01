@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=38';
+import * as Campaign from './insider-campaign.mjs?v=39';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=38';
+} from './insider-data.mjs?v=39';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=38';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=38';
-import { createInsiderSave } from './insider-save.mjs?v=38';
-import { createTradingAudio } from './insider-audio.mjs?v=38';
+} from './insider-engine.mjs?v=39';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=39';
+import { createInsiderSave } from './insider-save.mjs?v=39';
+import { createTradingAudio } from './insider-audio.mjs?v=39';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -248,7 +248,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=38'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=39'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -472,7 +472,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v38 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v39 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -854,7 +854,7 @@ function renderReportInside() {
     ? `+${skipTok} 토큰`
     : `${profit >= 0 ? '+' : '-'}${formatMoney(Math.abs(profit))}`;
   return `
-    <div class="report-inside report-compact" data-act="close-report" style="cursor:pointer" title="확인 후 다음(토큰으로 구매)으로 이동">
+    <div class="report-inside report-compact">
       <div class="report-hero ${heroCls}">
         ${rep.rarePlay ? rareResult(rep.rarePlay) : '<span class="report-hero-label">'+heroLabel+'</span>'}
         <strong class="report-hero-num" id="report-hero-num">${heroFinal}</strong>
@@ -865,7 +865,7 @@ function renderReportInside() {
         </span>
       </div>
       <div class="report-side">
-        ${campaignResult(rep.campaign)}
+        ${campaignResult(rep.campaign)}${contributionTable(rep.attribution)}
         <div class="report-row">
           <span>토큰 이자 (5T당 +1, 최대 ${maxInt}):</span>
           <span class="r-val">+${intEarned} 토큰</span>
@@ -1088,7 +1088,7 @@ function renderWeekEndInside() {
   const isEn = (meta.lang || 'ko') === 'en';
   return `
     <div class="am-inside ${isWin ? 'is-victory' : (isOver ? 'is-gameover' : '')}" style="align-items:center;justify-content:center;text-align:center">
-      ${isWin || isOver ? `<div aria-hidden="true" class="final-art ${isWin ? 'won' : 'lost'}"></div>` : ''}
+      ${isWin || isOver ? `${endingArt(state.characterId,isWin)}` : ''}
       <h2 style="margin:0;color:${isOver ? 'var(--red)' : 'var(--neon)'};font-family:var(--mono)">
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
@@ -1755,23 +1755,79 @@ function cardRank(id) {
   return ({rare:2,unique:3,uncommon:1})[c?.rarity]||0;
 }
 const ranksKo=['일반','고급','희귀','고유'];
-function bossPrint(run) {
-  const b=Campaign.encounter(run), {id}=Campaign.weekBoss(run);
-  const form=b.required?(b.final?b.stage+2:run.week===3?5:6):id;
-  const masks=[
-    '01000000 01110012 00111121 00012111 00001222 00001232',
-    '00000000 00111001 01222111 01212111 00111121 00112112',
-    '00000001 00100011 00111122 01223333 00123212 00111111',
-    '01000100 01101101 00111211 00122222 00133333 00011222',
-    '10010001 11011011 01112122 00133333 01123222 00111333',
-    '00000111 00011222 00121133 01222222 01231111 00122333',
-    '00001111 00012333 00112222 01113333 01222222 00011333'
-  ];
-  const rows=(masks[form]+' 00012133 00122322 00111222 00012113 00001222 00111121 01122312 11222331').split(' ');
-  const colors=['#ffbe46','#f681a0','#4bcbb8','#bc8fff','#ff5346','#75bbff','#ffa95b'];
-  const pixels=rows.map((row,y)=>[...row].map((v,x)=>+v?[x,15-x].map(k=>'<rect x="'+k+'" y="'+y+'" width="1" height="1" fill="'+['',colors[form],'#311c42',y===6?'#ff5346':'#fff5bc'][v]+'"/>').join(''):'').join('')).join('');
-  return '<svg aria-hidden="true" class="raid-face" viewBox="0 0 16 14" shape-rendering="crispEdges">'+pixels+'</svg>';
+function bossArt(index) {
+  return '<span aria-hidden="true" class="rival-art" style="background-position:'+index%4*100/3+'% '+Math.floor(index/4)*100+'%"></span>';
 }
+function bossIndex(run) {
+  const b=Campaign.encounter(run);
+  return !b.required ? Campaign.weekBoss(run).id : b.final ? 4+b.stage : run.week===3 ? 3 : 4;
+}
+function endingArt(id,win) {
+  const index=portraits.indexOf(id);
+  const cols=3, rows=4;
+  const pos=(index%cols)*100/(cols-1)+'% '+Math.floor(index/cols)*100/(rows-1)+'%';
+  return '<div aria-hidden="true" class="final-art '+(win?'won':'lost')+(index>=0?' cinema':'')+'" style="background-position:'+pos+'"></div>';
+}
+function exact(n) {
+  return (n>0?'+':'')+n.toLocaleString('ko-KR')+' 달러';
+}
+function contributionTable(a,scope='오늘') {
+  if(!a)return '';
+  const line=(name,value)=>'<div><span>'+name+'</span><b class="'+(value<0?'debit':'')+'">'+exact(value)+'</b></div>';
+  const rows=Object.entries(a.cards).sort((a,b)=>b[1]-a[1]).map(([id,n])=>line(titleOf(id),n)).join('');
+  return '<details class="fills"><summary>'+scope+' 카드별 손익</summary>'+rows+line('기타 · 보상과 비용 포함',a.other)+line('합계',a.net)+
+    '<small>체결 당시 주식 평가액 변화와 현금 효과를 합산합니다. 공매도는 반대로 계산합니다. 특전 배율 등은 기타에 포함됩니다.</small></details>';
+}
+function runTable(j) {
+  return j.accounted ? contributionTable({cards:j.accounted,other:j.other,net:j.net},'누적') : '';
+}
+const signatures=[
+  ["✦","#ffce55",390,1650,5,0.058,"triangle"],
+  ["↑","#6cfcd5",200,800,3,0.095,"sine"],
+  ["ϟ","#fff581",1620,180,7,0.033,"square"],
+  ["◆","#ff8566",150,510,2,0.17,"sawtooth"],
+  ["✧","#b996ff",950,110,4,0.09,"sine"],
+  ["▪","#89ecff",400,60,3,0.055,"square"],
+  ["▲","#e2ff81",225,88,4,0.128,"triangle"],
+  ["▼","#ffa7cc",620,72,3,0.071,"sawtooth"],
+  ["∞","#73fff0",760,1970,6,0.074,"sine"]
+];
+function legendBurst(id) {
+  const [symbol,color,pitch,end,count,gap,wave]=signatures[id];
+  for(let j=0;j<count;j++){
+    const start=pitch*(1+j*.07);
+    audio.sfx.legend(start,end,wave,j*gap);
+  }
+  const rays=Array.from({length:16},(_,k)=>{
+    const t=k*Math.PI/8, x=Math.cos(t)*105, y=Math.sin(t)*61, lane=(k%8-3.5)*28;
+    const [dx,dy]=[[x,y],[lane,-62+Math.abs(lane)*.6],[lane,Math.sin(k*2)*25],[(k%2?1:-1)*(60+k*3),-k*4],[lane,65],[x*.52,y*.9],[lane,-64],[lane*.8+30,55-k*6],[x,y*Math.cos(t)*2]][id];
+    return '<i style="--dx:'+dx+'px;--dy:'+dy+'px;--delay:'+k*17+'ms">'+symbol+'</i>';
+  }).join('');
+  return '<span class="stardust" style="color:'+color+'">'+rays+'</span>'+legendSigil(id);
+}
+function displayScene(label,visual,classes,duration) {
+  document.querySelector('.raid-fx')?.remove();
+  const fx=document.createElement('div');
+  fx.className='raid-fx '+classes;
+  if(meta.quietFx || matchMedia('(prefers-reduced-motion: reduce)').matches)fx.style.cssText='animation:none;transform:translateX(-50%)';
+  fx.style.animationDuration=duration+'ms';
+  fx.innerHTML=visual+'<b>'+label+'</b>';
+  (document.querySelector('dialog[open]')||document.body).append(fx);
+  setTimeout(()=>fx.remove(),duration);
+}
+document.addEventListener('click',event=>{
+  const rival=event.target.closest('[data-rival]');
+  if(rival){
+    const n=Number(rival.dataset.rival);
+    const visual='<div class="rival-scene entrance-'+n+'">'+bossArt(n)+(n===5?bossArt(6):'')+'</div>';
+    displayScene(rival.querySelector('b').textContent,visual,'cinematic'+(n===5?' transforming':''),2200);
+    return;
+  }
+  const replay=event.target.closest('[data-star]');
+  if(!replay)return;
+  const id=Number(replay.dataset.star);
+  displayScene('전설 · '+Campaign.legends[id],legendBurst(id),'prize-fx constellation',1700);
+});
 function flashRun(run,rep,profit) {
   const b=Campaign.encounter(run), r=rep?.campaign;
   const intro=!rep && b.required && run.dayInWeek===1 && run.introWeek!==run.week;
@@ -1779,15 +1835,15 @@ function flashRun(run,rep,profit) {
   if (!intro && !rep) return;
   const record=rep?.recordHigh;
   const label=intro?'필수전 · '+b.name:r?.transition?'Ⅱ단계 · '+b.name:r?.legend!=null?'전설 · '+Campaign.legends[r.legend]:r?.kill?'격파 · '+r.name:rep.rarePlay?.first?'희귀 조합 발견':record?'최고 일수익 +'+ formatMoney(profit):profit<0?'손실 '+formatMoney(-profit):profit>0?'수익 +'+formatMoney(profit):'';
-  if(!label || meta.quietFx || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  document.querySelector('.raid-fx')?.remove();
-  const fx=document.createElement('div');
-  fx.className='raid-fx'+(profit<0?' loss-fx':'')+(r?.kill?' broken':'');
-  if(r?.legend!=null||rep?.rarePlay?.first)fx.classList.add('prize-fx');
-  if(Math.abs(profit)>run.balance*.15)fx.classList.add('big-fx');
-  fx.innerHTML=(r?.legend!=null?legendSigil(r.legend):intro||r?.transition||r?.kill?bossPrint(run):'')+'<b>'+label+'</b>';
-  (document.querySelector('dialog[open]')||document.body).append(fx);
-  setTimeout(()=>fx.remove(),1150);
+  const quiet=meta.quietFx || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const star=r?.legend!=null ? legendBurst(r.legend) : '';
+  if(!label || quiet)return;
+  const boss=intro||r?.transition||r?.kill;
+  const visual=boss ? '<div class="rival-scene entrance-'+bossIndex(run)+'">'+(r?.transition?bossArt(5)+bossArt(6):bossArt(bossIndex(run)))+'</div>' : '';
+  const classes=[profit<0?'loss-fx':'',boss?'cinematic':'',r?.transition?'transforming':'',star?'constellation':'',
+    star||rep?.rarePlay?.first?'prize-fx':'',Math.abs(profit)>run.balance*.15?'big-fx':''].join(' ');
+  const caption=r?.transition&&star ? label+' · '+Campaign.legends[r.legend] : label;
+  displayScene(caption,visual+star,classes,r?.transition?2300:boss||star?1750:1150);
 }
 function touchCards(selector,zoom) {
   let press, swipe, block=0;
@@ -1862,7 +1918,7 @@ function campaignPanel(run) {
   const {id,hp,hit}=Campaign.weekBoss(run);
   const xp=run.campaign?.xp || [0,0,0];
   return `<section class="boss-panel">
-    <header>${bossPrint(run)}<div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
+    ${bossArt(bossIndex(run))}<header><div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
     <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
     <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · ${b.required?"필수전":"약점 "+Campaign.paths[id][0]}</b></div></header>
     <div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
@@ -1898,20 +1954,21 @@ function noteClose(run,rep,total,profit,day) {
   const combos=[...new Set(rep.ticks.filter(t=>t.combo).map(t=>TYPES[t.type]?.ko||t.type))];
   for(const key of combos)bump(book.combos,key);
   const row={w:run.week,d:day,total,profit,count:rep.comboCount};
-  const used=new Set(book.today);
-  for(const id of used) {
-    const scores=book.contribution??={};
-    scores[id]=(scores[id]||0)+profit/used.size;
+  const ledger=rep.attribution;
+  if(ledger){
+    const scores=book.accounted??={}, lifetime=meta.cardProfit??={};
+    book.other=(book.other??0)+ledger.other;
+    book.net=(book.net??0)+ledger.net;
+    for(const [id,n] of Object.entries(ledger.cards)){
+      scores[id]=(scores[id]??0)+n;
+      lifetime[id]=(lifetime[id]??0)+n;
+    }
   }
   book.days.push(row);
   if(book.days.length>120)book.days.shift();
   rep.recordHigh=!!book.best && profit>0 && profit>book.best.profit;
   if(!book.best || profit>book.best.profit)book.best=row;
   book.max=Math.max(book.max||0,row.count);
-  for(const id of used){
-    const best=meta.cardPeak??={};
-    best[id]=Math.max(best[id]??profit,profit);
-  }
   book.today=[];
   if(hit.kill) {
     book.kills.push(hit.name);
@@ -1925,7 +1982,7 @@ const safeLabel=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function deckPulse(run) {
   const ids=deckIds(run), by={}, log=run.journal||{};
   for(const id of ids)bump(by,cardInfo(id)?.type);
-  const top=leader(log.played),combo=leader(log.combos),best=leader(log.contribution);
+  const top=leader(log.played),combo=leader(log.combos),best=leader(log.accounted);
   const xp=run.campaign?.xp||[0,0,0], boss=Campaign.weekBoss(run);
   const need=Math.max(2,5-(run.perks.find(p=>p.id==='efficient')?.stacks||0)+(run.eventId==='inefficient'?2:0));
   const [kind,qty]=leader(by)||['bull',0];
@@ -1941,7 +1998,7 @@ function deckPulse(run) {
   return '<section class="jr-box"><strong>덱 구성 · '+ids.length+'장</strong>'+bars+
     '<p>'+hint+'</p>'+
     '<p>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'기록 전')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'기록 전')+'</p>'+
-    (best&&best[1]>0?'<p>추정 기여 1위 · '+titleOf(best[0])+'<br><small>사용일 손익을 카드 종류별로 균등 배분</small></p>':'')+
+    runTable(log)+(best&&best[1]>0?'<p>기여 1위 · '+titleOf(best[0])+' '+exact(best[1])+'</p>':'')+
     '<strong>이번 주 전설 경로</strong>'+goals+'<small>Lv.3과 희귀 조합으로 격파하세요. 필수전은 경로 2개 이상과 정확한 피해가 필요합니다.</small><p>보유 효과 · '+(run.perks.map(x=>PERKS_BY_ID[x.id]?.ko).filter(Boolean).join(' · ')||'없음')+'</p></section>';
 }
 function calendarBook() {
@@ -1952,8 +2009,7 @@ function calendarBook() {
     return '<span title="'+day+'" class="'+(marks[day.replaceAll('-','')]?'marked':'')+'">'+day.slice(5).replace('-','/')+'</span>';
   }).join('');
   const gallery=[...Campaign.bosses,'편집 감시관','징세관','월가의 심판자'].map((name,i)=>{
-    const mock={week:[1,2,9,3,6,8][i],totalWeeks:8,endless:i===2};
-    return '<div>'+bossPrint(mock)+'<b>'+name+'</b><small>'+Number(meta.rivals?.[name]||0)+'회 격파</small></div>';
+    return '<button type="button" data-rival="'+i+'">'+bossArt(i)+'<b>'+name+'</b><small>'+Number(meta.rivals?.[name]||0)+'회 격파</small></button>';
   }).join('');
   return '<details class="jr-box"><summary>보스 갤러리 · 최근 28일 도전</summary><div class="jr-grid">'+gallery+'</div><strong>일일 인장 · '+Object.keys(marks).length+'개</strong><div class="jr-dates">'+cells+'</div><small>새 기록부터 보스별 격파를 구분합니다. 이전 기록은 전설 도감의 주차별 합계에만 포함됩니다.</small></details>';
 }
@@ -1964,12 +2020,12 @@ function finishSummary(run,wonRun) {
   const graph=coords.length?'<svg class="jr-curve" viewBox="0 0 300 70" role="img" aria-label="일별 마감 자산"><path d="M0 12H300M0 36H300M0 60H300" stroke="#314151"/><polyline fill="none" stroke="#57f1bc" stroke-width="2.5" points="'+coords.map(x=>x.join(',')).join(' ')+'"/><circle cx="'+coords.at(-1)[0]+'" cy="'+coords.at(-1)[1]+'" r="3.5" fill="#ffd674"/></svg>':'';
   const rows=new Map();
   for(const d of list) rows.set(d.w,(rows.get(d.w)||0)+d.profit);
-  const mvp=leader(j.contribution);
+  const mvp=leader(j.accounted);
   const char=run.characterId;
   const reason=wonRun?'최종 관문 통과':Campaign.encounter(run).required&&Campaign.weekBoss(run).hit<Campaign.weekBoss(run).hp?'보스 생존 · 경로 전환과 복합 발동을 노리세요':'목표 미달 · 후반 지출과 손실을 확인하세요';
   return '<section class="jr-box recap"><header>'+face(char)+'<strong>'+CHARS_BY_ID[char].ko+' · '+reason+'</strong></header>'+graph+
     '<small>일별 마감 자산 · 최근 '+list.length+'일 '+(values.length?formatMoney(lo)+' ~ '+formatMoney(hi):'')+'</small>'+
-    (mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>사용일 손익을 카드 종류별로 균등 배분한 추정치</small></span></div>':'')+
+    runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
     '<p>주간 장 손익 · '+[...rows].map(([w,n])=>w+'주 '+(n>0?'+':'')+formatMoney(n)).join(' / ')+'</p>'+
     '<p>최고의 날 · '+(j.best?j.best.w+'주 '+j.best.d+'일 '+formatMoney(j.best.profit):'—')+
     '<br>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'—')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'—')+' · 하루 최대 '+(j.max||0)+'회</p>'+
@@ -2002,8 +2058,8 @@ function trophyPanel() {
     <strong>전설 도감 · ${count}/9</strong>
     <p>행은 성장 경로, 열은 보스입니다. Lv.3 경로로 희귀 조합과 격파를 함께 달성하세요. 필수전은 경로 2개 이상과 남은 체력에 딱 맞는 피해가 필요하며 기존 주차의 보스 칸에 기록됩니다. 희귀 보상 계산 시 주간 목표액 초과 수익은 절반만 반영합니다.</p>
     <div class="legend-grid"><b>격파</b>${Campaign.bosses.map((name,i)=>`<span>${bossIcon(i)}${name} ${Number(a.bosses?.[i]||0)}회</span>`).join('')}
-    ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<span class="${a.legends?.[i*3+j]?'won':''}">${a.legends?.[i*3+j]?legendSigil(i*3+j):''}${label}</span>`).join('')).join('')}</div>
-    <p>경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
+    ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<button type="button" ${a.legends?.[i*3+j]?'class="won" data-star="'+(i*3+j)+'"':'disabled'}>${a.legends?.[i*3+j]?legendSigil(i*3+j):''}${label}</button>`).join('')).join('')}</div>
+    <p>획득한 전설을 눌러 연출과 효과음을 다시 재생하세요. 경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
     <strong>일일 인장 · ${days}개</strong><div class="seal-row">${[1,3,7,14,30].map((n,i)=>`<span class="${days>=n?'won':''}">${['동','은','금','백금','왕관'][i]}<br>${days>=n?'✓':n+'일'}</span>`).join('')}</div>
   </section>`;
 }
@@ -2074,7 +2130,10 @@ function unlockNotice(icon, label) {
     floatPanel(note);
     const guide = document.querySelector('.coach,.tour,.tut-card');
     const edge = guide?.getBoundingClientRect().bottom ?? 0;
-    if (edge && edge + note.offsetHeight + 100 < innerHeight) note.style.top = (edge+10)+'px';
+    if(document.querySelector('.final-art.cinema')) {
+      note.style.top='auto';
+      note.style.bottom='max(76px,env(safe-area-inset-bottom))';
+    } else if (edge && edge + note.offsetHeight + 100 < innerHeight) note.style.top = (edge+10)+'px';
     else if (!document.querySelector('dialog[open]')) note.style.top = 'clamp(72px,18dvh,154px)';
     setTimeout(()=>note.remove(),2600);
   });
@@ -2235,7 +2294,7 @@ document.addEventListener('click', event => {
   viewer.querySelector('b').textContent = tile.querySelector('.collect-title').textContent;
   viewer.querySelector('p').textContent = tile.querySelector('.collect-copy').textContent;
   const stats=document.createElement('small');
-  stats.textContent=ranksKo[cardRank(id)]+' · 누적 사용 '+Number(meta.usedCards?.[id]||0)+'회 · 사용일 최고 손익 '+(meta.cardPeak?.[id]!=null?formatMoney(meta.cardPeak[id]):'—');
+  stats.textContent=ranksKo[cardRank(id)]+' · 누적 사용 '+Number(meta.usedCards?.[id]||0)+'회 · 누적 기여 손익 '+(meta.cardProfit?.[id]!=null?exact(meta.cardProfit[id]):'—');
   viewer.querySelector('.collector-view').append(stats);
   viewer.addEventListener('close', () => viewer.remove(), {once:true});
   document.body.append(viewer);

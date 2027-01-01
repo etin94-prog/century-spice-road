@@ -647,4 +647,18 @@ test('Automatic paths share progress, explicit focus overrides and weekly HP gro
   assert.equal(C.weekBoss({week:3}).hp,6);
 });
 
+test('card ledger tracks opposing fills, repeated ids and skip',()=>{
+  for(const mode of ['trade','skip','short']){
+    const state=rareRun(['bull_1','bear_1',...Array(5).fill('bull_1')]);
+    if(mode==='short')state.eventId='recession';
+    const r=executeDay(state,mode).report;
+    const {cards,other,net}=r.attribution;
+    assert.equal(net,r.endBalance-r.startBalance);
+    assert.equal(cards.bull_1+cards.bear_1+other,net);
+    if(mode==='trade') assert.ok(cards.bull_1>0&&cards.bear_1<0);
+    if(mode==='short') assert.ok(cards.bull_1<0&&cards.bear_1>0);
+    if(mode==='skip') assert.equal(cards.bull_1,0);
+  }
+});
+
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

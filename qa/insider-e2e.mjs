@@ -199,6 +199,7 @@ try {
   await cdp.waitFor(`!!document.querySelector('[data-act="close-report"]') || !!document.querySelector('[data-act="finish-am"]')`, 15000);
   await new Promise(r=>setTimeout(r,1800));
   assert.equal(await cdp.evalJS(`!!document.querySelector('#chart-canvas') && !!document.querySelector('.report-zone .report-inside') && document.querySelectorAll('button[data-act="close-report"]').length===1`),true);
+  assert.equal(await cdp.evalJS(`document.querySelector('.report-zone .fills summary').click(); !!document.querySelector('.report-zone .fills[open]') && !!document.querySelector('#chart-canvas')`),true);
   await cdp.evalJS(`document.querySelector('button[data-act="close-report"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 5000);
   await checkOverflow('Aftermarket 1366x768');

@@ -1,4 +1,4 @@
-import {resolveCampaign, encounter, rareBasis} from './insider-campaign.mjs?v=38';
+import {resolveCampaign, encounter, rareBasis} from './insider-campaign.mjs?v=39';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -10,7 +10,7 @@ import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=22';
+} from './insider-effects.mjs?v=39';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -602,7 +602,20 @@ export function executeDay(state, mode = 'trade') {
   if (state.dayInWeek === 1 || !state.weekLedger) state.weekLedger = [];
   state.weekLedger.push({ day: state.dayInWeek, mode, comboCount, delta: state.balance - startBalance });
 
+  // Each fill changes marked wealth. Round cumulative values so cents telescope.
+  const cards = {};
+  let raw = 0;
+  for (const t of ticks) {
+    const prior = Math.round(raw);
+    raw += t.cashDelta;
+    if (mode === 'trade') raw += t.closingShares*t.close - t.openingShares*t.open;
+    if (mode === 'short') raw += boughtShares*(t.open-t.close);
+    t.contribution = Math.round(raw) - prior;
+    cards[t.cardId] = (cards[t.cardId] ?? 0) + t.contribution;
+  }
+  const net = state.balance - startBalance;
   state.lastReport = {
+    attribution: { cards, other: net - Math.round(raw), net },
     mode,
     startBalance,
     endBalance: state.balance,

@@ -259,7 +259,7 @@ export function resolveQueue(state, mode, rng) {
     if (!def) return;
 
     seenTodayCardIds.add(def.id);
-    const openPrice = state.price;
+    const openPrice = state.price, openingShares = state.shares;
     let basePct = (inst.dynPct !== null && inst.dynPct !== undefined) ? inst.dynPct : def.pct;
     basePct += (inst.bonusPct || 0);
     let tokenDelta = 0;
@@ -686,6 +686,7 @@ export function resolveQueue(state, mode, rng) {
       type: def.type,
       color: def.color,
       combo: comboMask[idx],
+      openingShares, closingShares: state.shares,
       open: openPrice,
       close: state.price,
       high: Math.max(openPrice, state.price),

@@ -1655,3 +1655,51 @@ body:not(.calm-ui) .jr-box .jr-grid>div:hover{border-color:#efb95c}
  .chart-status .plan{white-space:normal;line-height:1.05;text-align:center;overflow-wrap:anywhere}
  .assets-zone .sec-bar:has(.mini-goal)>span:last-child{max-width:28%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+/* Cinematic panels share one texture per scene family. */
+.rival-art{display:block;width:100%;aspect-ratio:4/3;background:url('./insider-rivals.webp') no-repeat;background-size:400% 200%;image-rendering:pixelated}
+.boss-panel>.rival-art{max-width:min(325px,36dvh);margin:0 auto 9px;box-shadow:0 0 0 2px #faca78,0 5px #190e29}
+.jr-grid .rival-art{width:95%}
+.rival-scene{position:relative;width:min(75vw,380px,52dvh);aspect-ratio:4/3;overflow:hidden}
+.rival-scene .rival-art{position:absolute;inset:0}
+.raid-fx.cinematic{display:grid;justify-items:center;top:16%;padding:8px;text-align:center;font-size:clamp(15px,2vw,22px);background:#140f24}
+.raid-fx.cinematic .jr-gem{position:absolute;top:12px;right:12px}
+.final-art.cinema.final-art{background-image:url('./insider-finales.webp');background-size:300% 400%;width:min(100%,550px,54dvh);height:auto;aspect-ratio:2;margin:0 auto 10px;image-rendering:pixelated}
+.final-art.cinema.lost{filter:grayscale(.86) brightness(.64)}
+.legend-grid button{font:inherit;cursor:pointer;border:0;min-width:0}
+.legend-grid button:disabled{cursor:default}
+.fills{color:#ffdc90;background:#121927;text-align:left;line-height:1.5;font-size:13px;margin:4px 0;padding:0 8px;border:1px solid #45506b;border-radius:5px;min-width:0}
+.fills summary{cursor:pointer;line-height:34px;font-weight:700}
+.fills>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;color:#eef6ff;padding:3px 0;border-top:1px solid #394056}
+.fills b{font-variant-numeric:tabular-nums;color:#66f1c8;overflow-wrap:anywhere}
+.fills b.debit{color:#ff91ab}
+.fills small{display:block;font-size:12px;color:#bbcee1;padding:6px 0}
+.stardust{position:absolute;inset:0;pointer-events:none}
+.stardust i{position:absolute;top:45%;left:46%;font:bold 22px monospace;text-shadow:0 2px #210f39,0 0 8px currentColor;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.calm-ui) .stardust i{animation:star-ray .96s var(--delay) both}
+  body:not(.calm-ui) .transforming .rival-art:last-child{animation:phase-tear 1.14s steps(14) both}
+  body:not(.calm-ui) .transforming .rival-scene:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(110deg,#ffeabe 0 2%,transparent 2% 10%);animation:phase-crack 1.05s both}
+}
+@keyframes phase-tear{
+  0%,32%{clip-path:inset(50% 0);filter:brightness(4)}
+  68%{clip-path:inset(0);filter:brightness(1.8)}
+  100%{clip-path:inset(0);filter:brightness(1)}
+}
+@keyframes phase-crack{0%,23%,100%{opacity:0}45%{opacity:.8;transform:translateX(-10%)}80%{opacity:.15;transform:translateX(15%)}}
+@keyframes star-ray{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.45)}}
+
+.jr-grid button[data-rival]{display:grid;justify-items:center;align-content:start;gap:5px;cursor:pointer;background:#192338;color:#fff1bc;border:1px solid #47506e;border-radius:6px;font:inherit;font-size:12px;padding:4px;min-width:0}
+.entrance-0{--gate:inset(100% 0 0)}
+.entrance-1{--gate:inset(50% 0)}
+.entrance-2{--gate:inset(0 50%)}
+.entrance-3{--gate:inset(0 100% 0 0)}
+.entrance-4{--gate:inset(0 0 100%)}
+.entrance-5{--gate:inset(50% 50%)}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.calm-ui) .cinematic:not(.transforming) .rival-art{animation:gate-open .64s steps(14) both}
+}
+@keyframes gate-open{from{clip-path:var(--gate,inset(50% 0));filter:brightness(2)}to{clip-path:inset(0);filter:brightness(1)}}
+
+.constellation b{position:relative;z-index:1;text-shadow:0 2px 3px #110b1c,0 -2px 3px #110b1c}
+.constellation .jr-gem{position:relative;z-index:1}
