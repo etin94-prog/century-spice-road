@@ -1,4 +1,4 @@
-import {resolveCampaign, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=27';
+import {resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=28';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
@@ -47,7 +47,7 @@ export function targetFor(st, week) {
   const ramp = st.character==='deriv' && week<=2 ? 0.015 : 0;
   // Scale only required growth after week two.
   const pressure = st.difficulty==='easy' ? 1 :
-    ({ant:1.18,value:1.14,income:1.16,venture:1.12,bear:1.16,deriv:1.09}[st.character] ?? 1);
+    ({ant:1.18,value:1.08,income:1.15,venture:1.12,bear:1.36,deriv:week>=5?1.05:1.09}[st.character] ?? 1);
   const growth = (base-1-ramp) * (week<3 ? 1 : pressure);
   return Math.round(st.startCash * (1 + growth * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
 }
@@ -782,6 +782,9 @@ function settlePositions(st,moves,note,thursday,witching) {
   return {dayPnl,jackpot,byPos,kinds,sources,mark:totalAssets(st)-start};
 }
 
+export function patientShield(st){
+  return st.character==='value' && st.day===4 && st.positions.some(p=>p.days>=3 && isEquity(p));
+}
 export function endDay(st) {
   if (st.phase !== 'play') return null;
   const items = [];
@@ -791,6 +794,7 @@ export function endDay(st) {
   // 시장 자체 등락에 내 수급을 더한다.
   const moves = {}, pushedBy = {}, cs = combos(st);
   const candidates = rareCandidates(st, cs);
+  const patient=patientShield(st);
   const special = st.positions.some(p=>p.kind==='ipo' || p.kind==='opt');
   for (const a of ASSETS) {
     const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
@@ -852,14 +856,18 @@ export function endDay(st) {
 
   st.discard.push(...st.hand);
   st.hand = [];
-  const fee = Math.min(Math.max(0,st.cash),Math.round(Math.max(0,totalAssets(st)-before)*encounter(st).fee/100));
+  const terms=encounter(st);
+  const baseFee=Math.round(Math.max(0,totalAssets(st)-before)*Math.max(0,terms.fee-12)/100);
+  const fee = Math.min(Math.max(0,st.cash),Math.round(Math.max(0,totalAssets(st)-before)*terms.fee/100));
   if (fee) { st.cash-=fee; note('보스 수수료',-fee); }
   const rarePlay = settleCombo(st, candidates, totalAssets(st)-before);
   const campaign = resolveCampaign(st, [
-    st.streak.n>=3, !!st.today.defenseDraw || (st.streak.stance==='bear' && st.streak.n>=2),
+    st.streak.n>=3, patient || !!st.today.defenseDraw || (st.streak.stance==='bear' && st.streak.n>=2),
     special || cs.list.length>0 || (st.today.flows?.length ?? 0)>=2
   ], totalAssets(st)-before, rarePlay);
   campaign.fee=fee;
+  settlePact(st,campaign,Math.max(0,fee-baseFee));
+  if(campaign.skill && campaign.route===1) st.nextEnergy=(st.nextEnergy||0)+1;
   if (campaign.kill) campaign.bonus += Math.round(st.startCash*.003);
   st.cash += campaign.bonus + (rarePlay?.bonus??0);
   st.stats.days++;

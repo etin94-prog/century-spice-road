@@ -1017,4 +1017,48 @@ test('손절매로 막은 손실을 분리한다',()=>{
   near(cards.stoploss,-cards.conviction*.8);
 });
 
+test('수·금 방어, 경로 전환, 희귀 돌파, 전술의 주간 제한',()=>{
+  const make=()=>({week:3,totalWeeks:8,startCash:1e6,day:2,dayInWeek:3,campaign:{week:3,xp:[3,3,3],route:0,green:true,hit:0}});
+  const play=(r,a=[true,false,false],rare=null)=>C.resolveCampaign(r,a,100,rare);
+  assert.equal(play(make()).block,true);
+  assert.equal(play(make(),[false,true,false]).block,false);
+  assert.equal(play(make(),undefined,{}).block,false);
+  const r=make(); r.focusPath=0;
+  assert.ok(play(r).skill);
+  assert.equal(play(r).skill,false);
+  r.week=4;
+  assert.equal(C.tactics(r).spent,0);
+  const fri={...make(),day:4,dayInWeek:5};
+  assert.ok(C.tactics(fri).urgent);
+  assert.equal(play(fri,[true,false,true]).block,false);
+  const split=make(); split.focusPath=2;
+  const burst=play(split,[true,false,true]);
+  assert.equal(burst.damage,4);
+  assert.equal(burst.skill,true);
+});
+test('계약 환급은 실납부액에 한정하고, 경로 훈장 등급은 내려가지 않는다',()=>{
+  for(const [day,amount] of [[3,80],[4,50],[5,0]]){
+    const r={week:3,day:day-1,dayInWeek:day,pactWeek:3,character:'ant',characterId:'ant',campaign:{}};
+    C.settlePact(r,{required:true},70);
+    const hit={required:true,reward:true,kill:true,day,bonus:0,route:0,id:2,level:2};
+    C.settlePact(r,hit,30);
+    assert.equal(hit.refund,amount);
+    assert.equal(hit.bonus,amount);
+    assert.equal(r.campaign.premium,0);
+    const m={};
+    C.keepTrophies(m,r,hit);
+    C.keepTrophies(m,r,{...hit,reward:false,day:5});
+    assert.equal(m.trophies.marks.ant_0,3);
+  }
+});
+test('가치 투자자는 금요일에만 3일 이상 보유한 주식·ETF로 방패를 얻는다',()=>{
+  const st=fresh(['etf'],{},'value');
+  st.positions=[{kind:'etf',days:3}];
+  assert.equal(E.patientShield(st),false);
+  st.day=4;
+  assert.equal(E.patientShield(st),true);
+  st.positions[0].days=2;
+  assert.equal(E.patientShield(st),false);
+});
+
 console.log(`\n${n} / ${n} PASS`);
