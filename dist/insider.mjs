@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=48';
+import * as Campaign from './insider-campaign.mjs?v=49';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=48';
+} from './insider-data.mjs?v=49';
 import {
   investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=48';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=48';
-import { createInsiderSave } from './insider-save.mjs?v=48';
-import { createTradingAudio } from './insider-audio.mjs?v=48';
+} from './insider-engine.mjs?v=49';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=49';
+import { createInsiderSave } from './insider-save.mjs?v=49';
+import { createTradingAudio } from './insider-audio.mjs?v=49';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -66,7 +66,7 @@ function pillSpr(id) {
   return sprite('faces', 18 + PILL_IDX[id], 'spr-pill');
 }
 function perkSpr(perk) {
-  if (!perk.id || perk.id === 'passive') return sprite('faces', portraits.indexOf(state.characterId), 'spr-perk');
+  if (!perk.id || perk.id === 'passive') return sprite('heroes', portraits.indexOf(state.characterId), 'spr-perk',3,4);
   return sprite('badges', badgeCells.indexOf(perk.id), 'spr-perk');
 }
 
@@ -251,7 +251,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=48'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=49'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -480,7 +480,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v48 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v49 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -1673,7 +1673,7 @@ function planLabel() {
 const roster = CHARACTERS.map(c => [c.id, c.ko]);
 const ranks = DIFFICULTIES.map(d => [d.id, d.ko]);
 const clearCount = (id, diff) => meta.clears?.[id + '/' + diff] || 0;
-const face = id => sprite('faces', portraits.indexOf(id), 'portrait');
+const face = id => sprite('heroes', portraits.indexOf(id), 'portrait',3,4);
 
 function stake(index, cleared) {
   return `<span class="stake-chip rank-${index}" aria-hidden="true">${cleared ? '★' : index + 1}</span>`;
@@ -1951,12 +1951,15 @@ function cardRank(id) {
   return ({rare:2,unique:3,uncommon:1})[c?.rarity]||0;
 }
 const ranksKo=['일반','고급','희귀','고유'];
-function bossArt(index) {
-  return '<span aria-hidden="true" class="rival-art" style="background-position:'+index%4*100/3+'% '+Math.floor(index/4)*100+'%"></span>';
+function bossArt(index,stage=1) {
+  if(stage===3) return '<span aria-hidden="true" class="rival-art ultimate-art"></span>';
+  const cell=index*2+stage-1;
+  return '<span aria-hidden="true" class="rival-art" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></span>';
 }
-function bossIndex(run) {
-  const b=Campaign.encounter(run);
-  return !b.required ? Campaign.weekBoss(run).id : b.final ? 4+Math.min(2,b.stage) : run.week===3 ? 3 : 4;
+function bossScene(index,stage,from=stage) {
+  let frames='';
+  for(let n=from;n<=stage;n++) frames+=bossArt(index,n);
+  return '<div class="rival-scene entrance-'+index+(stage-from===2?' three-forms':'')+'">'+frames+'</div>';
 }
 function endingArt(id,win) {
   const index=portraits.indexOf(id);
@@ -2018,8 +2021,8 @@ document.addEventListener('click',event=>{
   const rival=event.target.closest('[data-rival]');
   if(rival){
     const n=Number(rival.dataset.rival);
-    const visual='<div class="rival-scene entrance-'+n+'">'+bossArt(n)+(n===5?bossArt(6):'')+'</div>';
-    displayScene(rival.querySelector('b').textContent,visual,'cinematic'+(n===5?' transforming':''),2200);
+    const visual=bossScene(n,n===5?3:2,1);
+    displayScene(rival.querySelector('b').textContent,visual,'cinematic transforming',n===5?3500:2400);
     return;
   }
   const replay=event.target.closest('[data-star]');
@@ -2042,8 +2045,11 @@ function flashRun(run,rep,profit) {
   const names=[rare?RARE_PLAYS[rare.id][0]:'',action].filter(Boolean);
   if((!label && !names.length) || quiet)return;
   const boss=intro||r?.advance||r?.transition||r?.kill;
-  const visual=boss ? '<div class="rival-scene entrance-'+bossIndex(run)+'">'+(r?.transition?bossArt(5)+bossArt(6):bossArt(bossIndex(run)))+'</div>' : '';
-  const classes=[profit<0?'loss-fx':'',boss?'cinematic':'',r?.advance&&!r?.transition?'rage':'',r?.transition?'transforming':'',star?'constellation':'',
+  const phase=Campaign.phaseInfo(run);
+  const changing=r?.advance || r?.transition;
+  const stage=r?.advance || (r?.transition?2:phase.stage);
+  const visual=boss ? bossScene(phase.index,stage,changing?stage-1:stage) : '';
+  const classes=[profit<0?'loss-fx':'',boss?'cinematic':'',changing?'transforming':'',star?'constellation':'',
     star||rep?.rarePlay?.first?'prize-fx':'',Math.abs(profit)>run.balance*.15?'big-fx':''].join(' ');
   const caption=r?.transition&&star ? label+' · '+Campaign.legends[sigil] : label;
   const accent=relay?3:r?.finisher??(rare?4+Object.keys(RARE_PLAYS).indexOf(rare.id):0);
@@ -2051,7 +2057,7 @@ function flashRun(run,rep,profit) {
   const impact=names.length?'<span aria-hidden="true" class="impact impact-'+accent+'">'+glyph+'</span>':'';
   const special=names.join(' × ');
   const text=special?(boss||star?caption+'<br>'+special:special+(rare?' +'+formatMoney(rare.bonus):'')):caption;
-  displayScene(text,visual+star+impact,classes+(special?' impact-scene':''),r?.transition?2300:boss||star?1750:special?1450:1150);
+  displayScene(text,visual+star+impact,classes+(special?' impact-scene':''),changing?2300:boss||star?1750:special?1450:1150);
 }
 function touchCards(selector,zoom) {
   let press, swipe, block=0, heldPreview=false;
@@ -2135,11 +2141,12 @@ function questLine(date,run) {
   return `<div class="quest-line">◆ ${run?'일일 도전':'오늘의 도전'} · ${goal} ${run?(run.campaign?.daily||0)+'/':''}${n}${goal==='보스 피해'?'':'일'} · ${done?'✓ 수집 완료':'인장 '+Object.keys(days).length+'개'}</div>`;
 }
 function campaignPanel(run) {
+  const phase=Campaign.phaseInfo(run);
   const b=Campaign.encounter(run);
   const {id,hp,hit}=Campaign.weekBoss(run);
   const xp=run.campaign?.xp || [0,0,0];
   return `<section class="boss-panel">
-    ${bossArt(bossIndex(run))}<header><div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
+    ${bossArt(phase.index,phase.stage)}<header><div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
     <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
     <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · ${b.required?"필수전":"약점 "+Campaign.paths[id][0]}</b></div></header>
     ${phaseLine(run)}${guardPanel(run)}${b.required?duelNotice(run):""}<div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
