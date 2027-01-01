@@ -28,7 +28,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 // Runs inside a phone's game frame: choose as the computer would and hand it to the page's own submit.
 const think = () => {
-  if (BoardTv.game === "catan") return Catan.ai(state);
+  if (BoardTv.game === "catan") return state.phase === "loot" ? actions[0] : Catan.ai(state); // the hand that is looted is covered here; the TV sends what can be taken
   const board = structuredClone(g), staged = board.stagedRefresh;
   if (staged) { delete board.stagedRefresh; refreshMarket(board, staged); }
   const { value, ...move } = chooseMove(board); // value: how the computer rates its choice

@@ -30,7 +30,8 @@ const button = (text, onclick, cls = "") => {
 // of the table; both rooms always carry the same revision.
 const DESKS = 4;
 // room: {id, more, phones, total, level, variant, names[phone], revision, started}
-let room = null, table = null, frame, publishing = false, again = false, statusLine;
+// told: the views the phones have now, by seat.
+let room = null, table = null, frame, told = null, publishing = false, again = false, statusLine;
 const status = (text) => { if (statusLine) statusLine.textContent = text; };
 // A name is written by a guest and the original pages print names as HTML.
 const clean = (name) => String(name || "").replace(/[<>&"'`\\]/g, "").trim();
@@ -104,6 +105,7 @@ function pipKeys() {
 
 // ---- Game flow ------------------------------------------------------------------------------------------------------
 async function begin(saved) {
+  told = null;
   room.started = true;
   let api;
   try { api = await openPage(room.variant); } catch { return; }
@@ -129,6 +131,13 @@ async function publish() {
   try {
     // A roll reaches the phones when everybody has received its cards; the page draws right after it reports the move.
     await null;
+    // Dice in the air: the phones get the numbers at once, beside what they already show, and throw them along.
+    const toss = table.toss?.();
+    if (toss && told) {
+      const revision = (room.revision += 1);
+      await TvRoom.publish(room.id, revision, -1, Object.fromEntries(Object.entries(told).map(([seat, view]) => [seat, { ...view, rev: revision, mine: false, toss }])), table.save()).catch(() => {});
+      if (!room || !table) return;
+    }
     const hold = table.hold?.();
     if (hold) await new Promise((ok) => setTimeout(ok, Math.min(hold, 40000)));
     if (!room || !table) return;
@@ -141,7 +150,8 @@ async function publish() {
       views[seat] = { v: 1, kind: "board", title: spec.name, seat, name: room.names[seat], rev: revision, mine: at === seat || (at < 0 && !seat), ...view };
     });
     const near = Object.entries(views).filter(([seat]) => seat < DESKS), far = Object.entries(views).filter(([seat]) => seat >= DESKS).map(([seat, view]) => [seat - DESKS, view]);
-    await TvRoom.publish(room.id, revision, at < 0 ? 0 : at < Math.min(DESKS, room.phones) ? at : -1, Object.fromEntries(near), table.save());
+    told = Object.fromEntries(near);
+    await TvRoom.publish(room.id, revision, at < 0 ? 0 : at < Math.min(DESKS, room.phones) ? at : -1, told, table.save());
     if (room?.more && far.length) await TvRoom.publish(room.more, revision, at >= DESKS && at < room.phones ? at - DESKS : -1, Object.fromEntries(far));
     remember();
   } catch (e) {
@@ -163,6 +173,7 @@ function onRequest(request) {
   try { a = JSON.parse(request.action) || {}; } catch {}
   const seat = request.seat;
   if (table.over()) return a.again && seat === 0 ? forward() : publish();
+  if (a.shake != null) { table.shake?.(seat, !!a.shake); return publish(); } // the answer lets the phone send its roll
   if (seat !== table.actor() || !(a.refresh ? table.refresh(seat, a.refresh) : table.act(seat, a.a))) publish();
 }
 function onRoom(r, first = 0) {
