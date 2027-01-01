@@ -1061,4 +1061,85 @@ test('가치 투자자는 금요일에만 3일 이상 보유한 주식·ETF로 �
   assert.equal(E.patientShield(st),false);
 });
 
+test('새 런은 보스 3단계에서 마지막 두 피해를 직접 해결한다',()=>{
+  const r={arc:{mode:0,count:0},startCash:1e7,week:8,totalWeeks:8,day:1,dayInWeek:2,campaign:{week:8,xp:[1,1,1],hit:4}};
+  const hit=()=>C.resolveCampaign(r,[true,true,true],1000,{});
+  const phase=hit();
+  assert.equal(phase.advance,3);
+  assert.equal(phase.damage,2);
+  assert.equal(C.encounter(r).fee,12);
+  assert.equal(hit().kill,true);
+  assert.equal(C.encounter(r).fee,0);
+});
+test('전설 획득 후 다음 마감부터 같은 주 1회, 저장·다음 주 초기화',()=>{
+  const r={week:1,totalWeeks:8,day:1,dayInWeek:2,arc:{},startCash:1e7,campaign:{week:1,xp:[6,0,0],green:true,hit:9}};
+  const play=()=>C.resolveCampaign(r,[true,false,false],1000,{});
+  const first=play();
+  assert.equal(first.legend,0);
+  assert.deepEqual(first.evolved,[]);
+  r.campaign=JSON.parse(JSON.stringify(r.campaign));
+  assert.deepEqual(play().evolved,[0]);
+  assert.deepEqual(play().evolved,[]);
+  r.week++;
+  play();
+  assert.deepEqual(play().evolved,[0]);
+});
+test('진화 9종 조건과 도감 기록',()=>{
+  for(let n=0;n<9;n++){
+    const r={week:1,arc:{},startCash:1e7,focusPath:0,campaign:{week:1,xp:[3,3,3],green:true,route:1,hit:0,forms:{[n]:0}}};
+    const result=C.resolveCampaign(r,[true,true,true],n>=3&&n<6?-1000:1000,null);
+    assert.deepEqual(result.evolved,[n]);
+    if(n<6)assert.ok(result.bonus>=80);
+    const m={};C.keepTrophies(m,r,result);
+    assert.equal(m.trophies.evolved[n],1);
+  }
+});
+test('왕중왕은 세 경로가 필요하며 하위 왕관으로 덮어쓰지 않는다',()=>{
+  for(const [id,[,,count]] of Object.entries(C.destinies)){
+    const r={character:id,characterId:id,phase:'won',arc:{count,mode:2},campaign:{xp:[4,3,2]}};
+    assert.equal(C.objective(r).done,false);
+    const m={};C.awardCrown(m,r);
+    assert.equal(m.crowns,undefined);
+    r.arc.evolved=true;
+    assert.equal(C.objective(r).done,true);
+    delete r.arc.evolved;
+    r.campaign.xp[2]++;
+    C.awardCrown(m,r);
+    r.arc.mode=0;
+    C.awardCrown(m,r);
+    assert.equal(m.crowns[id],3);
+  }
+});
+test('고유 도전 미달은 안전마진으로 우회할 수 없고 기존 저장은 승리',()=>{
+  for(const mode of [0,1,2,null]){
+    const s=fresh([]);s.day=4;s.week=8;s.cash=1e8;s.relics=['safety'];
+    s.campaign={week:8,xp:[5,5,5],hit:8};
+    if(mode===null)delete s.arc;else s.arc.mode=mode;
+    close(s);
+    assert.equal(s.phase,mode?'over':'won');
+  }
+});
+
+test('모든 보스 2단계, 최종 금요일 3단계와 옛 저장 호환',()=>{
+  for(const week of [1,2,3,6,9]){
+    const run={week,totalWeeks:8,arc:{},startCash:1e7,campaign:{week,hit:0,xp:[3,3,3]}};
+    run.campaign.hit=Math.ceil(C.weekBoss(run).hp/2);
+    assert.ok(C.phaseInfo(run).active);
+    assert.equal(C.phaseInfo(run).stage,2);
+    delete run.arc;
+    assert.equal(C.phaseInfo(run).active,false);
+  }
+  const boss={week:8,totalWeeks:8,day:4,dayInWeek:5,arc:{},campaign:{week:8,hit:4}};
+  assert.equal(C.encounter(boss).stage,3);
+  delete boss.arc;
+  assert.equal(C.encounter(boss).stage,2);
+});
+test('상장 공모주는 포지션 소멸 후에도 집계한다',()=>{
+  const st=fresh(['ipo'],{},'venture');
+  assert.ok(E.playCard(st,0).ok);
+  close(st);
+  assert.equal(st.arc.count,1);
+  close(st);
+  assert.equal(st.arc.count,1);
+});
 console.log(`\n${n} / ${n} PASS`);

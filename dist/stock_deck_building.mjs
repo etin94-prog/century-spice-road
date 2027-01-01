@@ -1,8 +1,8 @@
-import * as Campaign from './stock_deck_building-campaign.mjs?v=28';
+import * as Campaign from './stock_deck_building-campaign.mjs?v=29';
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=28';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=28';
-import { createSave } from './stock_deck_building-save.mjs?v=28';
+import * as E from './stock_deck_building-engine.mjs?v=29';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=29';
+import { createSave } from './stock_deck_building-save.mjs?v=29';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -343,9 +343,65 @@ function honorsPanel(){
     '<div class="honors"><b>경로</b>'+Campaign.paths.map(([name])=>'<b>'+name+'</b>').join('')+
     portraits.map(id=>'<span>'+CHARACTERS[id].name+'</span>'+honors(id).map(t=>'<strong data-tier="'+t+'">'+(t?markNames[t]:'·')+'</strong>').join('')).join('')+'</div></details>';
 }
-function backs(){
-  return portraits.flatMap(honors).filter(Boolean).length>=3?4:3;
+let questMode=0;
+const trials=['일반','고유 도전','왕중왕'];
+const epilogues=["작은 주문들이 모여 거대한 상승파를 만들었다.","얼어붙은 지수 위에 마지막 발자국이 찍혔다.","오랜 기다림 끝에 장부의 작은 새싹은 숲이 되었다.","상장 종이 울렸다. 옥상에서 터진 축포가 한강을 수놓았다.","시장이 잠든 뒤에도 배당금은 한 줄씩 쌓였다.","서로 다른 두 미래가 마지막 만기일에 하나의 수익 곡선으로 합쳐졌다."];
+function coronation(id){
+  const [title,task,target]=Campaign.destinies[id];
+  const unit=task.endsWith('날')||task.endsWith('금요일')?'일':task.endsWith('타입')?'종':'회';
+  const unlocked=Object.keys(meta.crowns||{}).length>=3;
+  if(!unlocked && questMode===2)questMode=0;
+  return '<section class="quest-choice"><b>♛ '+title+' · '+task+' '+target+unit+'</b><div>'+
+    trials.map((name,n)=>'<button type="button" data-quest="'+n+'" aria-pressed="'+(n===questMode)+'" '+(n===2&&!unlocked?'disabled':'')+'>'+name+(n===2&&!unlocked?' 🔒':'')+'</button>').join('')+
+    '</div><small>'+questText()+'</small></section>';
 }
+function questText(){
+  return ['일반 승리 + 고유 목표 달성 시 동관 · 3명 달성 시 왕중왕 해금','최종 승리에 고유 목표 필수 · 은관 획득','고유 목표 + Lv.2 경로 3개 또는 고유 목표 + Lv.2 경로 2개와 전설 진화 · 금관'][questMode];
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-quest]');
+  if(!btn||btn.disabled)return;
+  questMode=Number(btn.dataset.quest);
+  const wrap=btn.closest('.quest-choice');
+  for(const b of wrap.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===btn));
+  wrap.querySelector('small').textContent=questText();
+});
+function arcLine(run,win=false){
+  if(!run?.arc)return '';
+  const q=Campaign.objective(run);
+  const label=run.arc.missed?'고유 조건 미달':q.done?(win?['동관','은관','금관'][q.mode]+' 획득':'목표 달성'):trials[q.mode];
+  return '<div class="arc-line '+(q.done?'complete':'')+'"><b>♛ '+q.title+' · '+label+'</b><div>'+q.task+' '+q.count+'/'+q.target+
+    (q.mode===2?' · Lv.2 경로 '+q.paths+'/3 · 진화 '+(q.evolved?'완료':'대기'):'')+'</div>'+
+    (q.done&&win?'<p>'+epilogues[portraits.indexOf(run.character)]+'</p>':'')+'</div>';
+}
+function phaseLine(run){
+  const p=Campaign.phaseInfo(run), b=Campaign.encounter(run);
+  if(!run.arc || Campaign.weekBoss(run).hit>=Campaign.weekBoss(run).hp)return '';
+  return '<div class="arc-phase '+(p.active?'enraged':'')+'">'+(p.active?'◆ '+p.stage+'단계':b.required&&b.final?'Ⅲ단계 예고 · 남은 체력 2 또는 Ⅱ단계 금요일':'체력 절반부터 Ⅱ단계')+' · '+p.rule+'</div>';
+}
+function formsLine(run) {
+  const forms=Object.entries(run.campaign?.forms||{});
+  if(!forms.length)return '';
+  return '<div class="arc-line"><b>전설 진화 · 각 전설 주 1회</b>'+forms.map(([n,last])=>'<div>'+Campaign.legends[n]+' · '+(last===run.week?'사용 완료':Campaign.paths[Math.floor(n/3)][0]+' + '+Campaign.evolutions[n])+'</div>').join('')+'</div>';
+}
+function archive(){
+  const crowns=meta.crowns||{}, forms=meta.trophies?.evolved||{};
+  const n=Object.keys(crowns).length, count=Object.keys(forms).length;
+  return '<details class="jr-box archive"><summary>♛ 왕관 '+n+'/'+portraits.length+' · 진화 '+count+'/9</summary>'+
+    '<p>캐릭터 3명 왕관 → 왕중왕 모드 (고유 목표 + Lv.2 경로 3개 또는 2개와 전설 진화)<br>진화 3종 발동 → 성운 뒷면 · 9종 → 초신성 뒷면<br>전원 왕관 → 전용 금빛 엔딩 테두리</p>'+
+    portraits.map(id=>'<div><b>'+CHARACTERS[id].name+'</b> '+(crowns[id]?['','동관','은관','금관'][crowns[id]]:'미획득')+'<br>'+Campaign.destinies[id][1]+' '+Campaign.destinies[id][2]+'</div>').join('')+
+    '<p>전설을 얻은 다음 마감부터 해당 경로가 활성화되면 주 1회 자동 발동합니다. 효과는 이번 런에만 적용되며 추가 피해는 하루 최대 1입니다.</p>'+
+    Campaign.legends.map((name,n)=>'<div><b>'+(forms[n]?'✓ ':'◇ ')+name+'</b> · '+Campaign.paths[Math.floor(n/3)][0]+'<br>'+Campaign.evolutions[n]+'</div>').join('')+'</details>';
+}
+function backOptions(){
+  const count=Object.keys(meta.trophies?.evolved||{}).length;
+  return [0,1,2,...(portraits.flatMap(honors).filter(Boolean).length>=3?[3]:[]),...(count>=3?[4]:[]),...(count>=9?[5]:[])];
+}
+function cycleBack(){
+  const ids=backOptions();
+  meta.backStyle=ids[(ids.indexOf(meta.backStyle||0)+1)%ids.length];
+}
+
 function guardPanel(run){
   const t=Campaign.tactics(run),b=Campaign.encounter(run);
   if(!b.required || b.hit>=b.hp)return '';
@@ -367,7 +423,7 @@ function bossPreview(run) {
   const next={...run,week:run.week+1};
   const b=Campaign.encounter(next);
   const id=Campaign.weekBoss(next).id;
-  return b.required?'필수전 · '+b.name+(b.final?' Ⅰ → Ⅱ':''):Campaign.bosses[id]+' / '+Campaign.paths[id][0]+' 약점';
+  return b.required?'필수전 · '+b.name+(b.final?' Ⅰ → Ⅱ → Ⅲ':''):Campaign.bosses[id]+' / '+Campaign.paths[id][0]+' 약점';
 }
 // All forecasts use a copy of the campaign. Never advance the live random stream.
 function battleReadout(run, flags, rare) {
@@ -376,10 +432,10 @@ function battleReadout(run, flags, rare) {
   const a=preview(false), z=preview(true);
   const t=Campaign.tactics(run);
   const hint=a===z?a:Math.min(a,z)+'–'+Math.max(a,z);
-  return '<span class="raid-text'+(t.urgent?' danger-day':'')+'">'+(hit===hp?'✓ 격파':(b.required?(t.guard?(t.day===3?'교체':'복합'):t.day===4?'내일 복합':t.day===2?'내일 교체':(b.final?'최종 '+(b.stage===1?'Ⅰ':'Ⅱ'):'필수')):'')+' '+(hp-hit)+'/'+hp+' · '+hint+'딜')+'</span><i style="width:'+100*(hp-hit)/hp+'%"></i>';
+  return '<span class="raid-text'+(t.urgent?' danger-day':'')+'">'+(hit===hp?'✓ 격파':(b.required?(t.guard?(t.day===3?'교체':'복합'):t.day===4?'내일 복합':t.day===2?'내일 교체':(b.final?'최종 '+(['','Ⅰ','Ⅱ','Ⅲ'][b.stage]):'필수')):'')+' '+(hp-hit)+'/'+hp+' · '+hint+'딜')+'</span><i style="width:'+100*(hp-hit)/hp+'%"></i>';
 }
 function backControl(){
-  return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연'][meta.backStyle||0]+'</button>';
+  return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연','성운','초신성'][meta.backStyle||0]+'</button>';
 }
 function legendSigil(id) {
   const row=Math.floor(id/3), c=id%3;
@@ -397,13 +453,13 @@ function bossArt(index) {
 }
 function bossIndex(run) {
   const b=Campaign.encounter(run);
-  return !b.required ? Campaign.weekBoss(run).id : b.final ? 4+b.stage : run.week===3 ? 3 : 4;
+  return !b.required ? Campaign.weekBoss(run).id : b.final ? 4+Math.min(2,b.stage) : run.week===3 ? 3 : 4;
 }
 function endingArt(id,win) {
   const index=portraits.indexOf(id);
   const cols=2, rows=3;
   const pos=(index%cols)*100/(cols-1)+'% '+Math.floor(index/cols)*100/(rows-1)+'%';
-  return '<div aria-hidden="true" class="final-art '+(win?'won':'lost')+(index>=0?' cinema':'')+'" style="background-position:'+pos+'"></div>';
+  return '<div aria-hidden="true" class="final-art '+(win?'won':'lost')+(index>=0?' cinema':'')+(win&&Object.keys(meta.crowns||{}).length>=portraits.length?' laureate':'')+'" style="background-position:'+pos+'"></div>';
 }
 function exact(n) {
   return (n>0?'+':'')+n.toLocaleString('ko-KR')+'원';
@@ -471,15 +527,16 @@ function flashRun(run,rep,profit) {
   if (intro) run.introWeek=run.week;
   if (!intro && !rep) return;
   const record=rep?.recordHigh;
-  const label=intro?'필수전 · '+b.name:r?.transition?'Ⅱ단계 · '+b.name:r?.legend!=null?'전설 · '+Campaign.legends[r.legend]:r?.kill?'격파 · '+r.name:rep.rarePlay?.first?'희귀 조합 발견':record?'최고 일수익 +'+ won(profit):profit<0?'손실 '+won(-profit):profit>0?'수익 +'+won(profit):'';
+  const label=intro?'필수전 · '+b.name:r?.transition?'Ⅱ단계 · '+b.name:r?.legend!=null?'전설 · '+Campaign.legends[r.legend]:r?.advance?r.advance+'단계 · '+r.name:r?.evolved?.length?'진화 · '+Campaign.legends[r.evolved[0]]:r?.kill?'격파 · '+r.name:rep.rarePlay?.first?'희귀 조합 발견':record?'최고 일수익 +'+ won(profit):profit<0?'손실 '+won(-profit):profit>0?'수익 +'+won(profit):'';
   const quiet=meta.quietFx || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const star=r?.legend!=null ? legendBurst(r.legend) : '';
+  const sigil=r?.legend??r?.evolved?.[0];
+  const star=sigil!=null?legendBurst(sigil):'';
   if(!label || quiet)return;
-  const boss=intro||r?.transition||r?.kill;
+  const boss=intro||r?.advance||r?.transition||r?.kill;
   const visual=boss ? '<div class="rival-scene entrance-'+bossIndex(run)+'">'+(r?.transition?bossArt(5)+bossArt(6):bossArt(bossIndex(run)))+'</div>' : '';
-  const classes=[profit<0?'loss-fx':'',boss?'cinematic':'',r?.transition?'transforming':'',star?'constellation':'',
+  const classes=[profit<0?'loss-fx':'',boss?'cinematic':'',r?.advance&&!r?.transition?'rage':'',r?.transition?'transforming':'',star?'constellation':'',
     star||rep?.rarePlay?.first?'prize-fx':'',Math.abs(profit)>run.startCash*.04?'big-fx':''].join(' ');
-  const caption=r?.transition&&star ? label+' · '+Campaign.legends[r.legend] : label;
+  const caption=r?.transition&&star ? label+' · '+Campaign.legends[sigil] : label;
   displayScene(caption,visual+star,classes,r?.transition?2300:boss||star?1750:1150);
 }
 function touchCards(selector,zoom) {
@@ -580,8 +637,8 @@ function campaignPanel(run) {
     ${bossArt(bossIndex(run))}<header><div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
     <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
     <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · ${b.required?"필수전":"약점 "+Campaign.paths[id][0]}</b></div></header>
-    ${guardPanel(run)}${b.required?duelNotice(run):""}<div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
-    <small class="raid-hint">딜은 현재 카드로 수익 및 무수익 마감 가정치 · 실제 정산에 따라 변동</small>
+    ${phaseLine(run)}${guardPanel(run)}${b.required?duelNotice(run):""}<div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
+    ${arcLine(run)}${formsLine(run)}<small class="raid-hint">딜은 현재 카드로 수익 및 무수익 마감 가정치 · 실제 정산에 따라 변동</small>
     ${b.required?'':'<p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 시작 자금의 0.3%. 목표는 별도입니다.</p>'}
     ${run.daily?questLine(run.daily,run):''}
     <strong>성장 경로 · 우선순위 선택</strong><small>직접 선택한 Lv.2 이상 경로는 발동 조건을 채우면 주 1회씩 전술을 씁니다. 수·금 방어를 무시합니다.</small>
@@ -681,10 +738,10 @@ function finishSummary(run,wonRun) {
   for(const d of list) rows.set(d.w,(rows.get(d.w)||0)+d.profit);
   const mvp=leader(j.accounted);
   const char=run.character;
-  const reason=wonRun?'최종 관문 통과':Campaign.encounter(run).required&&Campaign.weekBoss(run).hit<Campaign.weekBoss(run).hp?'보스 생존 · 경로 전환과 복합 발동을 노리세요':'목표 미달 · 후반 지출과 손실을 확인하세요';
+  const reason=run.arc?.missed?'고유 조건 미달':wonRun?'최종 관문 통과':Campaign.encounter(run).required&&Campaign.weekBoss(run).hit<Campaign.weekBoss(run).hp?'보스 생존 · 경로 전환과 복합 발동을 노리세요':'목표 미달 · 후반 지출과 손실을 확인하세요';
   return '<section class="jr-box recap"><header>'+face(char)+'<strong>'+CHARACTERS[char].name+' · '+reason+'</strong></header>'+nextHunt(char)+graph+
     '<small>일별 마감 자산 · 최근 '+list.length+'일 '+(values.length?won(lo)+' ~ '+won(hi):'')+'</small>'+
-    runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
+    arcLine(run,wonRun)+runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
     '<p>주간 장 손익 · '+[...rows].map(([w,n])=>w+'주 '+(n>0?'+':'')+won(n)).join(' / ')+'</p>'+
     '<p>최고의 날 · '+(j.best?j.best.w+'주 '+j.best.d+'일 '+won(j.best.profit):'—')+
     '<br>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'—')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'—')+' · 하루 최대 '+(j.max||0)+'회</p>'+
@@ -725,6 +782,9 @@ function trophyPanel() {
 function campaignResult(r) {
   if (!r) return '';
   const bits=[];
+  if(r.achieved)bits.push('♛ 고유 목표 달성');
+  if(r.advance && !r.transition)bits.push('◆ '+r.advance+'단계 진입');
+  if(r.evolved?.length)bits.push('진화 · '+r.evolved.map(n=>Campaign.legends[n]).join(' / '));
   if (r.block) bits.push('방어 발동 · 피해 −1');
   if (r.skill) bits.push('◆ '+Campaign.paths[r.route][0]+' 전술 · '+Campaign.techniques[r.route]);
   if (r.mark) bits.push('★ '+markNames[r.mark]+' 훈장');
@@ -733,7 +793,7 @@ function campaignResult(r) {
   if (r.required && !r.kill && r.hit<r.hp) bits.push(r.name+' 남은 체력 '+(r.hp-r.hit));
   if (r.reward) bits.push('계약 성공');
 
-  if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]);
+  if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]+' · 다음 마감부터 '+Campaign.evolutions[r.legend]);
   if (r.kill) bits.push((r.name||Campaign.bosses[r.id])+' 격파');
   if (r.complete) bits.push(Campaign.paths[r.route][0]+' 완성');
   else if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
@@ -883,7 +943,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
-    ${calendarBook()}${honorsPanel()}${trophyPanel()}
+    ${archive()}${calendarBook()}${honorsPanel()}${trophyPanel()}
     ${rareShelf(null)}
     ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
@@ -993,7 +1053,7 @@ function titleScreen() {
     <div class="trader-profile" aria-live="polite">${face(ui.character)}<div><b>${active.name} · 시드 ${won(active.cash)}</b><p>${active.desc}${ui.character==='value'?' 금요일, 3일 이상 보유한 주식·ETF가 있으면 방패 발동.':''}</p>
       <small>${active.relics.map(id => badge(id) + RELICS[id].name).join(' · ')}</small></div></div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d], i) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${stake(i,clearCount(ui.character,id))}${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
-    <div class="title-actions">
+    ${coronation(ui.character)}<div class="title-actions">
       ${st ? `<button type="button" class="btn primary" data-act="continue">이어하기 · ${st.week}주차 ${DAYS[st.day]}요일</button>` : ''}
       <button type="button" class="btn ${st ? '' : 'primary'}" data-act="new">새 게임</button>
       <button type="button" class="btn" data-act="daily" title="오늘 하루 모두에게 같은 장이 열립니다.">오늘의 장 ${day.slice(4, 6)}/${day.slice(6)}${dl ? ` · 최고 ${dl.bestWeek}주차` : ''}</button>
@@ -1227,7 +1287,7 @@ function modalHtml(m) {
         <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${profitTable(r.byPos ?? [])}${contributionTable(r.attribution)}${items ? `<ul class="items">${items}</ul>` : ''}
         ${r.cashChange ? '<div class="settled-cash">마감 현금 변동 <b>'+(r.cashChange>0?'+':'')+won(r.cashChange)+'</b></div>' : ''}
         <p class="sum"><span>오늘 손익 <b class="day-profit ${tone(r.pnl)}">${r.pnl>0?'+':''}${won(r.pnl)}</b></span> <span>총자산 <b>${won(r.total)}</b></span></p>
-        ${we ? `${weeklyResults(r.week)}<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : we.blocked?'필수전 실패':'주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}${r.gift ? `<small>찬스 획득 · ${ITEMS[r.gift].name}</small>` : ''}</p>` : ''}
+        ${we ? `${weeklyResults(r.week)}<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : we.blocked?'필수전 실패':we.missed?'고유 조건 미달':'주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}${r.gift ? `<small>찬스 획득 · ${ITEMS[r.gift].name}</small>` : ''}</p>` : ''}
         <button type="button" class="btn primary" data-act="close">${we ? (we.ok ? (st.phase === 'won' ? '결과 보기' : '주말로 ▶') : '결과 보기') : r.midweek ? '중간 보상 ▶' : '다음 날 ▶'}</button>`;
     }
     case 'reward': return `<h2 id="modal-title">${st.midweek ? '수요일 중간 보상' : '주말 스터디'} · 새 카드 1장</h2><p class="note">덱에 넣을 카드를 고르세요. 이미 가진 카드는 한 장 더 넣는 대신 강화할 수 있습니다.${st.midweek ? ' 지금 고른 카드는 이번 주에 바로 나옵니다.' : ''}</p>
@@ -1251,7 +1311,7 @@ function modalHtml(m) {
       const win = m.won;
       return `${endingArt(m.recap?.character,win)}
         <h2 id="modal-title">${win ? '8주 생존 성공!' : `${m.week}주차에서 ${m.abandoned ? '포기' : '탈락'}`}</h2>
-        ${nextChallenge(m.rareBook)}
+        ${m.abandoned?"":arcLine(m.recap,win)}${nextChallenge(m.rareBook)}
         ${m.abandoned?'':duelEnding(m.duel,win)}
         ${m.abandoned ? '<p>이번 판을 종료했습니다.</p>' : `<p class="goal-gap">금요일 목표 ${won(m.target)} · <b class="${win?'up':'down'}">${m.gap<0 && win ? '안전마진으로 통과' : m.gap===0 ? '정확히 달성' : Math.abs(m.gap).toLocaleString('ko-KR')+'원 '+(m.gap<0?'부족':'초과')}</b></p>`}
         ${m.ledger.length ? `<h3 class="h">${m.week}주차 장 마감 손익</h3>
@@ -1443,7 +1503,7 @@ function render() {
 function finishRun(abandoned = false) {
   const total = E.totalAssets(st), win = st.phase === 'won';
   if (!st.endless) meta.runs += 1;
-  if (win) meta.wins += 1;
+  if (win) {Campaign.awardCrown(meta,st); meta.wins += 1;}
   meta.bestWeek = Math.max(meta.bestWeek, win ? WEEKS : st.week - 1);
   meta.bestTotal = Math.max(meta.bestTotal, st.stats.best);
   let firstClear = null;
@@ -1589,18 +1649,18 @@ const actions = {
   bgm() { meta.bgm = !meta.bgm; store.save(meta); meta.bgm ? startMusic() : stopMusic(); ui.modal = { type: 'menu' }; },
   speed() { meta.speed = ((meta.speed ?? 0)+1)%3; store.save(meta); sfx.tap(); },
   volume() { meta.volume = meta.volume >= 1 ? 0.3 : meta.volume >= 0.6 ? 1 : 0.6; store.save(meta); ui.modal = { type: 'menu' }; sfx.tap(); },
-  'back-style'(){meta.backStyle=((meta.backStyle||0)+1)%backs();persist();},
+  'back-style'(){cycleBack();persist();},
   'quiet-fx'(){meta.quietFx=!meta.quietFx;persist();},
   'same-seed'(){
     const last=ui.modal?.recap;
     if(!last)return;
     const {seed,character,difficulty,daily}=last;
-    st=E.createRun({seed,character,difficulty});
+    st=E.createRun({seed,character,difficulty,quest:last.arc?.mode});
     if(daily===today())st.daily=daily;
     ui.focusAsset=null;ui.screen='play';ui.sel=null;ui.modal=null;persist();sfx.play();
   },
   'new-yes'(daily) {
-    st = E.createRun({ character: ui.character, difficulty: ui.difficulty, ...(daily ? { seed: 'DAY-' + daily } : {}) });
+    st = E.createRun({ quest:questMode, character: ui.character, difficulty: ui.difficulty, ...(daily ? { seed: 'DAY-' + daily } : {}) });
     if (daily) st.daily = daily;
     ui.focusAsset = null; ui.screen = 'play'; ui.sel = null; ui.modal = null; ui.tour = meta.helpSeen ? null : 0;
     meta.helpSeen = true; persist(); sfx.play();

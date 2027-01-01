@@ -1,4 +1,4 @@
-import {resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=28';
+import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=29';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
@@ -81,11 +81,12 @@ function optionValue(p, price) {
 }
 
 // ── 판 만들기
-export function createRun({ seed = randomSeed(), character = 'ant', difficulty = 'normal' } = {}) {
+export function createRun({ quest=0, seed = randomSeed(), character = 'ant', difficulty = 'normal' } = {}) {
   const ch = CHARACTERS[character] ?? CHARACTERS.ant;
   const st = {
     v: 1, seed, character, difficulty: DIFFICULTIES[difficulty] ? difficulty : 'normal', rng: hashSeed(seed + ':' + character),
     items: [], nextEnergy: 0,
+    arc:{mode:[1,2].includes(quest)?quest:0,count:0},
     week: 1, day: 0, phase: 'play',
     cash: ch.cash, startCash: ch.cash,
     assets: ASSETS.map((a) => ({ id: a.id, price: a.price, hist: [a.price], lastR: 0, trend: 0 })),
@@ -794,6 +795,7 @@ export function endDay(st) {
   // 시장 자체 등락에 내 수급을 더한다.
   const moves = {}, pushedBy = {}, cs = combos(st);
   const candidates = rareCandidates(st, cs);
+  const snapshot=st.positions.map(({kind,days,sub})=>({kind,days,sub}));
   const patient=patientShield(st);
   const special = st.positions.some(p=>p.kind==='ipo' || p.kind==='opt');
   for (const a of ASSETS) {
@@ -876,6 +878,7 @@ export function endDay(st) {
   const net=total-before+direct;
   const attribution={cards,direct,net,other:net-Object.values(cards).reduce((a,b)=>a+b,0)};
   const report = { attribution, campaign, rarePlay, jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
+  chronicle(st,campaign,{positions:snapshot,streak:st.streak,pnl:report.pnl});
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 
@@ -890,9 +893,11 @@ export function endDay(st) {
   // 금요일: 주간 목표
   const target = weekTarget(st);
   const blocked = campaign.required && campaign.hit<campaign.hp;
-  let ok = !blocked && total >= target;
-  if (!blocked && !ok && has(st, 'safety') && !st.safetyUsed && total >= target * 0.97) { ok = true; st.safetyUsed = true; report.safety = true; }
-  report.weekEnd = { ok, target, total, blocked };
+  const missed=!st.endless && st.week===WEEKS && !!st.arc?.mode && !objective(st).done;
+  if(missed)st.arc.missed=true;
+  let ok = !blocked && !missed && total >= target;
+  if (!blocked && !missed && !ok && has(st, 'safety') && !st.safetyUsed && total >= target * 0.97) { ok = true; st.safetyUsed = true; report.safety = true; }
+  report.weekEnd = { ok, target, total, blocked, missed };
   if (!ok) { st.phase = 'over'; return report; }
   if (has(st, 'compound')) { const i = Math.round(st.cash * 0.02); st.cash += i; report.interest = i; }
   if (st.week >= WEEKS && !st.endless) { st.phase = 'won'; return report; }
