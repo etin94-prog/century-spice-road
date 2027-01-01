@@ -462,7 +462,7 @@ test('Skipped colours only count at draft confirmation',()=>{
   finishAftermarket(s);
   assert.equal(s.recentTypes.length,1);
   assert.equal(s.skippedOffers,1);
-  assert.equal(getWeeklyTarget(s),Math.round(Math.round(1150*1.12)*1.22));
+  assert.equal(getWeeklyTarget(s),Math.round(Math.round(1150*(1+.54/3))*1.22));
   assert.equal(getShopPrices(s).perkPrice,10);
 });
 test('Daily ledger tracks cash and resets on Monday',()=>{
@@ -659,6 +659,49 @@ test('card ledger tracks opposing fills, repeated ids and skip',()=>{
     if(mode==='short') assert.ok(cards.bull_1<0&&cards.bear_1>0);
     if(mode==='skip') assert.equal(cards.bull_1,0);
   }
+});
+
+test('수·금 방어, 경로 전환, 희귀 돌파, 전술의 주간 제한',()=>{
+  const make=()=>({week:3,totalWeeks:8,startCash:1e6,day:2,dayInWeek:3,campaign:{week:3,xp:[3,3,3],route:0,green:true,hit:0}});
+  const play=(r,a=[true,false,false],rare=null)=>C.resolveCampaign(r,a,100,rare);
+  assert.equal(play(make()).block,true);
+  assert.equal(play(make(),[false,true,false]).block,false);
+  assert.equal(play(make(),undefined,{}).block,false);
+  const r=make(); r.focusPath=0;
+  assert.ok(play(r).skill);
+  assert.equal(play(r).skill,false);
+  r.week=4;
+  assert.equal(C.tactics(r).spent,0);
+  const fri={...make(),day:4,dayInWeek:5};
+  assert.ok(C.tactics(fri).urgent);
+  assert.equal(play(fri,[true,false,true]).block,false);
+  const split=make(); split.focusPath=2;
+  const burst=play(split,[true,false,true]);
+  assert.equal(burst.damage,4);
+  assert.equal(burst.skill,true);
+});
+test('계약 환급은 실납부액에 한정하고, 경로 훈장 등급은 내려가지 않는다',()=>{
+  for(const [day,amount] of [[3,80],[4,50],[5,0]]){
+    const r={week:3,day:day-1,dayInWeek:day,pactWeek:3,character:'ant',characterId:'ant',campaign:{}};
+    C.settlePact(r,{required:true},70);
+    const hit={required:true,reward:true,kill:true,day,bonus:0,route:0,id:2,level:2};
+    C.settlePact(r,hit,30);
+    assert.equal(hit.refund,amount);
+    assert.equal(hit.bonus,amount);
+    assert.equal(r.campaign.premium,0);
+    const m={};
+    C.keepTrophies(m,r,hit);
+    C.keepTrophies(m,r,{...hit,reward:false,day:5});
+    assert.equal(m.trophies.marks.ant_0,3);
+  }
+});
+test('과도한 레버리지 수익 정밀도와 주간 한도',()=>{
+  const st=rareRun(Array(14).fill('leverage_2'));
+  const limit=getWeeklyTarget(st)*50;
+  const r=executeDay(st,'trade').report;
+  assert.ok(r.limited);
+  assert.equal(r.attribution.cards.leverage_2,limit);
+  assert.ok(Number.isSafeInteger(r.endBalance));
 });
 
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

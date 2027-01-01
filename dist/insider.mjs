@@ -1,11 +1,11 @@
-import * as Campaign from './insider-campaign.mjs?v=39';
+import * as Campaign from './insider-campaign.mjs?v=40';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=39';
+} from './insider-data.mjs?v=40';
 import {
-  nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
+  investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
   finishAftermarket, canFinishAftermarket, buyPill, openPerkBox,
   RARE_PLAYS, RARE_RATES, rareCandidates,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=39';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=39';
-import { createInsiderSave } from './insider-save.mjs?v=39';
-import { createTradingAudio } from './insider-audio.mjs?v=39';
+} from './insider-engine.mjs?v=40';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=40';
+import { createInsiderSave } from './insider-save.mjs?v=40';
+import { createTradingAudio } from './insider-audio.mjs?v=40';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -248,7 +248,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=39'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=40'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -472,7 +472,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v39 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v40 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -865,7 +865,7 @@ function renderReportInside() {
         </span>
       </div>
       <div class="report-side">
-        ${campaignResult(rep.campaign)}${contributionTable(rep.attribution)}
+        ${rep.limited?'<b>일일 기본 수익 상한 도달</b>':''}${campaignResult(rep.campaign)}${contributionTable(rep.attribution)}
         <div class="report-row">
           <span>토큰 이자 (5T당 +1, 최대 ${maxInt}):</span>
           <span class="r-val">+${intEarned} 토큰</span>
@@ -1719,12 +1719,42 @@ function duelEnding(b,won) {
   if (!won) return b.hit<b.hp ? '<div class="duel-end fallen">'+b.name+' 생존 · 남은 체력 '+(b.hp-b.hit)+' · 필수전 실패</div>' : '';
   return '<div class="duel-end"><b>♛ '+(b.pact?'계약의 대가':'마지막 내부자')+'</b><br>'+b.name+' 격파! '+(b.pact?'저주까지 짊어진 당신의 이름이 금빛 원장에 새겨졌다.':'심판자의 마지막 주문이 사라지고, 당신의 거래 기록만 전광판에 남았다.')+'</div>';
 }
+const markNames=['미획득','격파','속전','계약'];
+function honors(id){
+  const marks=meta.trophies?.marks||{};
+  return Campaign.paths.map((_,n)=>marks[id+'_'+n]||0);
+}
+function nextHunt(id){
+  const values=honors(id),tier=Math.min(...values);
+  const route=values.indexOf(tier);
+  const goal=['필수 보스 격파','목요일까지 격파','위험 계약 후 격파'][tier];
+  return '<div class="hunt">'+(goal?'다음 훈장 · '+Campaign.paths[route][0]+' Lv.2 이상으로 '+goal:'★ 세 경로 계약 정복')+'</div>';
+}
+function honorsPanel(){
+  const earned=portraits.flatMap(honors).filter(Boolean).length;
+  return '<details class="jr-box"><summary>경로 훈장 '+earned+'/'+portraits.length*3+' · '+(earned>=3?'심연 뒷면 해금':'3칸 획득 시 심연 뒷면')+'</summary>'+
+    '<p>필수 보스를 끝낸 Lv.2 이상 경로에 기록됩니다. 목요일까지 격파하면 속전, 위험 계약으로 격파하면 최고 등급인 계약 훈장을 받습니다.</p>'+
+    '<div class="honors"><b>경로</b>'+Campaign.paths.map(([name])=>'<b>'+name+'</b>').join('')+
+    portraits.map(id=>'<span>'+CHARS_BY_ID[id].ko+'</span>'+honors(id).map(t=>'<strong data-tier="'+t+'">'+(t?markNames[t]:'·')+'</strong>').join('')).join('')+'</div></details>';
+}
+function backs(){
+  return portraits.flatMap(honors).filter(Boolean).length>=3?4:3;
+}
+function guardPanel(run){
+  const t=Campaign.tactics(run),b=Campaign.encounter(run);
+  if(!b.required || b.hit>=b.hp)return '';
+  const next=t.day<3?'수요일 경로 교체':'금요일 두 경로 동시 발동';
+  const rule=t.guard?'오늘 방어 · '+t.rule:'다음 방어 · '+next;
+  return '<div class="guard-plan '+(t.urgent?'urgent':'')+'"><b>'+t.left+'일 남음 · 하루 평균 '+((b.hp-b.hit)/t.left).toFixed(1)+' 피해 필요</b>'+
+    '<div>'+rule+'</div>실패하면 피해 −1 · 희귀 조합이나 전술로 돌파'+
+    (t.last>=0?'<br>전날 경로 · '+Campaign.paths[t.last][0]:'')+'</div>';
+}
 function duelNotice(run) {
   const b=Campaign.encounter(run);
   if (!b.required) return '';
   return '<div class="duel-note">금요일까지 격파 + 자산 목표 필수 · 전설은 경로 2개 이상 + 정확한 피해로 격파'+
-    (b.pact&&b.hit<b.hp?' · 계약 중': '')+
-    (b.canPact||(b.pact&&b.hit<b.hp)?'<br>계약 수수료 +12%p · 격파 시 4T 추가':'')+
+    (b.pact&&b.hit<b.hp?' · 계약 중 · 추가 납부 '+exact(run.campaign?.week===run.week?run.campaign.premium||0:0): '')+
+    (b.canPact||(b.pact&&b.hit<b.hp)?'<br>계약 수수료 +12%p · 격파 시 4T 추가 · 추가 수수료 환급 · 수요일까지 80%, 목요일 50%, 금요일 0%':'')+
     (b.canPact?'<button type="button" data-act="pact">위험 계약 수락 · 취소 불가</button>':'')+'</div>';
 }
 function bossPreview(run) {
@@ -1738,11 +1768,12 @@ function battleReadout(run, flags, rare) {
   const b=Campaign.encounter(run), {hp,hit,id}=Campaign.weekBoss(run);
   const preview=positive=>Campaign.resolveCampaign({...run,campaign:structuredClone(run.campaign)},flags(positive),positive?1:0,positive && rare).damage;
   const a=preview(false), z=preview(true);
+  const t=Campaign.tactics(run);
   const hint=a===z?a:Math.min(a,z)+'–'+Math.max(a,z);
-  return '<span class="raid-text">'+(hit===hp?'✓ 격파':(b.required?(b.final?'최종 '+(b.stage===1?'Ⅰ':'Ⅱ'):'필수'):'')+' '+(hp-hit)+'/'+hp+' · '+hint+'딜')+'</span><i style="width:'+100*(hp-hit)/hp+'%"></i>';
+  return '<span class="raid-text'+(t.urgent?' danger-day':'')+'">'+(hit===hp?'✓ 격파':(b.required?(t.guard?(t.day===3?'교체':'복합'):t.day===4?'내일 복합':t.day===2?'내일 교체':(b.final?'최종 '+(b.stage===1?'Ⅰ':'Ⅱ'):'필수')):'')+' '+(hp-hit)+'/'+hp+' · '+hint+'딜')+'</span><i style="width:'+100*(hp-hit)/hp+'%"></i>';
 }
 function backControl(){
-  return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실'][meta.backStyle||0]+'</button>';
+  return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연'][meta.backStyle||0]+'</button>';
 }
 function legendSigil(id) {
   const row=Math.floor(id/3), c=id%3;
@@ -1776,7 +1807,7 @@ function contributionTable(a,scope='오늘') {
   const line=(name,value)=>'<div><span>'+name+'</span><b class="'+(value<0?'debit':'')+'">'+exact(value)+'</b></div>';
   const rows=Object.entries(a.cards).sort((a,b)=>b[1]-a[1]).map(([id,n])=>line(titleOf(id),n)).join('');
   return '<details class="fills"><summary>'+scope+' 카드별 손익</summary>'+rows+line('기타 · 보상과 비용 포함',a.other)+line('합계',a.net)+
-    '<small>체결 당시 주식 평가액 변화와 현금 효과를 합산합니다. 공매도는 반대로 계산합니다. 특전 배율 등은 기타에 포함됩니다.</small></details>';
+    '<small>체결 당시 주식 평가액 변화와 현금 효과를 합산합니다. 공매도는 반대로 계산합니다. 기본 일일 수익은 주간 목표 50배(최대 1조 달러)까지입니다. 특전 배율 등은 기타에 포함됩니다.</small></details>';
 }
 function runTable(j) {
   return j.accounted ? contributionTable({cards:j.accounted,other:j.other,net:j.net},'누적') : '';
@@ -1904,7 +1935,7 @@ touchCards('.q-card[data-idx]',openFan);
 function bossChip(run) {
   const b=Campaign.encounter(run);
   const {id,hp,hit}=Campaign.weekBoss(run);
-  return `<button type="button" class="boss-chip ${b.required?"must":""}" data-act="campaign" title="${Campaign.pattern(run)}" aria-label="주간 보스 · ${b.required?b.name:Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${b.required?'':bossIcon(id)}${battleReadout(run, ok=>[ok,false,detectCombos(run,run.queue).comboCount>0], rareCandidates(run).some(id=>id&&run.rareBook?.[id]!==run.week))}</button>`;
+  return `<button type="button" class="boss-chip ${b.required?"must":""}" data-act="campaign" title="${Campaign.pattern(run)}" aria-label="주간 보스 · ${b.required?b.name:Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${b.required?'':bossIcon(id)}${battleReadout(run, ok=>[ok,false,investorChain(run)||detectCombos(run,run.queue).comboCount>0], rareCandidates(run).some(id=>id&&run.rareBook?.[id]!==run.week))}</button>`;
 }
 function todaySeed() { return new Date(Date.now()+9*3600000).toISOString().slice(0,10); }
 function questLine(date,run) {
@@ -1921,13 +1952,13 @@ function campaignPanel(run) {
     ${bossArt(bossIndex(run))}<header><div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
     <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
     <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · ${b.required?"필수전":"약점 "+Campaign.paths[id][0]}</b></div></header>
-    <div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
+    ${guardPanel(run)}${b.required?duelNotice(run):""}<div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
     <small class="raid-hint">딜은 상승 매수와 무수익 매수 가정치 · 실제 정산에 따라 변동</small>
-    ${b.required?duelNotice(run):'<p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 1토큰. 목표는 별도입니다.</p>'}
+    ${b.required?'':'<p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 1토큰. 목표는 별도입니다.</p>'}
     ${run.daily?questLine(run.daily,run):''}
-    <strong>성장 경로 · 우선순위 선택</strong>
+    ${run.characterId==="hand"?"<small>더 핸드 · 수·금요일 투자자 2장 이상이면 연쇄 발동</small>":""}<strong>성장 경로 · 우선순위 선택</strong><small>직접 선택한 Lv.2 이상 경로는 발동 조건을 채우면 주 1회씩 전술을 씁니다. 수·금 방어를 무시합니다.</small>
     ${b.required?'':'<p>하루 한 경로 · 1/3/6일 승급. 다시 누르면 자동 선택(성장 일수가 적은 순).</p>'}
-    ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 선택 보스 피해 +1'][i]}</small></button>`).join('')}
+    ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 선택 보스 피해 +1'][i]}<br>${Campaign.tactics(run).spent&(1<<i)?'✓ 이번 주 사용':'◆ '+Campaign.techniques[i]}</small></button>`).join('')}
     ${b.required?'<details class="duel-more"><summary>완성 보상 · 전설 · 다음 주</summary>':''}
     <p>◆ 경로별 Lv.3 첫 완성 +2T<br>★ Lv.3 경로와 희귀 조합으로 격파 시 전설 · 기본 수익 +15%. </p>
     <b>다음 주 · ${b.final&&b.required?"승리 후 무한 모드":bossPreview(run)}</b>
@@ -2023,7 +2054,7 @@ function finishSummary(run,wonRun) {
   const mvp=leader(j.accounted);
   const char=run.characterId;
   const reason=wonRun?'최종 관문 통과':Campaign.encounter(run).required&&Campaign.weekBoss(run).hit<Campaign.weekBoss(run).hp?'보스 생존 · 경로 전환과 복합 발동을 노리세요':'목표 미달 · 후반 지출과 손실을 확인하세요';
-  return '<section class="jr-box recap"><header>'+face(char)+'<strong>'+CHARS_BY_ID[char].ko+' · '+reason+'</strong></header>'+graph+
+  return '<section class="jr-box recap"><header>'+face(char)+'<strong>'+CHARS_BY_ID[char].ko+' · '+reason+'</strong></header>'+nextHunt(char)+graph+
     '<small>일별 마감 자산 · 최근 '+list.length+'일 '+(values.length?formatMoney(lo)+' ~ '+formatMoney(hi):'')+'</small>'+
     runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
     '<p>주간 장 손익 · '+[...rows].map(([w,n])=>w+'주 '+(n>0?'+':'')+formatMoney(n)).join(' / ')+'</p>'+
@@ -2066,6 +2097,10 @@ function trophyPanel() {
 function campaignResult(r) {
   if (!r) return '';
   const bits=[];
+  if (r.block) bits.push('방어 발동 · 피해 −1');
+  if (r.skill) bits.push('◆ '+Campaign.paths[r.route][0]+' 전술 · '+Campaign.techniques[r.route]);
+  if (r.mark) bits.push('★ '+markNames[r.mark]+' 훈장');
+  if (r.refund) bits.push('계약 환급 '+exact(r.refund)+' 포함');
   if (r.transition) bits.push('◆ Ⅱ단계 진입 · 수익 수수료 8%');
   if (r.required && !r.kill && r.hit<r.hp) bits.push(r.name+' 남은 체력 '+(r.hp-r.hit));
   if (r.reward) bits.push('계약 성공 +4T');
@@ -2220,7 +2255,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
-    ${calendarBook()}${trophyPanel()}
+    ${calendarBook()}${honorsPanel()}${trophyPanel()}
     ${rareShelf(null)}
     ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
@@ -2398,7 +2433,7 @@ document.addEventListener('click', (e) => {
 
   if(act==='recap' && state){openModal('거래 결산',finishSummary(state,state.phase==='victory'));return;}
   if(act==='analysis' && state){openModal('덱 분석',deckPulse(state));return;}
-  if(act==='back-style'){meta.backStyle=((meta.backStyle||0)+1)%3;persist();render();showOptionsModal();return;}
+  if(act==='back-style'){meta.backStyle=((meta.backStyle||0)+1)%backs();persist();render();showOptionsModal();return;}
   if(act==='quiet-fx'){meta.quietFx=!meta.quietFx;persist();render();showOptionsModal();return;}
   if(act==='same-seed' && state && ['gameover','victory'].includes(state.phase)){
     const {seed,characterId,difficultyId,daily}=state;
@@ -2456,7 +2491,9 @@ document.addEventListener('click', (e) => {
     if (!state || animating || state.phase!=='market') return;
     if (act==='pact' && Campaign.acceptPact(state)) persist();
     if (act==='focus-path') { state.focusPath=state.focusPath===Number(btn.dataset.arg)?null:Number(btn.dataset.arg); persist(); }
+    const offset=act==='campaign'?0:modal.scrollTop;
     openModal('주간 보스', campaignPanel(state));
+    modal.scrollTop=offset;
     return;
   }
   if (act === 'rare-book') { openModal('조합 수첩',rareShelf(state)); return; }

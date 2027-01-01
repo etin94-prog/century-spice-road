@@ -1703,3 +1703,19 @@ body:not(.calm-ui) .jr-box .jr-grid>div:hover{border-color:#efb95c}
 
 .constellation b{position:relative;z-index:1;text-shadow:0 2px 3px #110b1c,0 -2px 3px #110b1c}
 .constellation .jr-gem{position:relative;z-index:1}
+
+.hunt,.guard-plan{padding:8px 10px;border:1px solid #7478ba;background:#171d36;color:#dfdefe;border-radius:6px;font-size:13px;line-height:1.45;text-align:left;word-break:keep-all}
+.guard-plan b,.hunt{color:#ffe29b}
+.guard-plan.urgent,.boss-chip:has(.danger-day){background:#58243c;border-color:#ff9268;color:#ffe2a5}
+.honors{display:grid;grid-template-columns:1.65fr repeat(3,1fr);gap:4px;text-align:center;align-items:center;font-size:12px}
+.honors strong{background:#1f2a3e;border-radius:4px;padding:6px 0;color:#bbcddf}
+.honors [data-tier="1"]{background:#884935;color:white}
+.honors [data-tier="2"]{background:#aacde6;color:#132b46}
+.honors [data-tier="3"]{background:#ffcf66;color:#432015}
+body[data-back="3"] :is([data-act="deck"],[data-act="open-deck"],.dealt,.back-pick,.deck-tab[data-tab="all"],.m-deck #modal-title)::before{filter:invert(1) hue-rotate(225deg) saturate(2);box-shadow:0 0 7px #46faff}
+
+@media(max-height:740px){
+  .boss-panel:has(.guard-plan)>.rival-art{max-width:min(170px,26dvh)}
+  .boss-panel .guard-plan,.boss-panel .duel-note{font-size:12px}
+  .boss-panel .duel-note button{min-height:40px;text-align:center}
+}

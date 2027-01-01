@@ -135,7 +135,7 @@ export const CHARACTERS = [
     id: 'hand', ko: '더 핸드', en: 'The Hand', badge: 'HD', color: '#3498db',
     startTypes: ['bull', 'bear', 'investor'],
     passiveName: '보이지 않는 손',
-    passiveDesc: '20T로 시작, 매일 무료 이동 1회. 금요일 목표액 초과 달성 시 초과 비율에 따라 추가 토큰 보너스(+3~+15). 투자자 시너지 특화.',
+    passiveDesc: '20T로 시작, 매일 무료 이동 1회. 금요일 목표액 초과 달성 시 초과 비율에 따라 추가 토큰 보너스(+3~+15). 수·금요일 큐에 투자자 2장 이상이면 연쇄 경로 발동.',
     extraCards: ['the_greedy', 'the_expert'],
     startTokens: 20, freeMoves: 1, overachieveBonus: true,
   },

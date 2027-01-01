@@ -1,4 +1,4 @@
-import {resolveCampaign, encounter, rareBasis} from './insider-campaign.mjs?v=39';
+import {resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=40';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -10,7 +10,7 @@ import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=39';
+} from './insider-effects.mjs?v=40';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -28,9 +28,9 @@ export function getWeeklyTarget(state) {
   }
   // Short runs and strong starting engines face pressure from week one.
   const pressure = {
-    ape:.36, plutocrat:.57, limitless:.33, crowd:.79, computer:.66,
-    big_pharma:.39, flies:.29, falling_knife:.20, hand:-.12, black_swan:-.06
-  }[state.characterId] ?? (state.difficultyId==='trainee' ? .17 : .09);
+    ape:.54, plutocrat:.63, limitless:.57, crowd:1.88, computer:.84,
+    big_pharma:.58, flies:.25, falling_knife:.25, hand:-.32, black_swan:-.20
+  }[state.characterId] ?? (state.difficultyId==='trainee' ? .14 : state.difficultyId==='junior' ? .025 : .09);
   if (state.week>=2 || pressure>.20 || pressure<0) {
     const rampWeeks = ['crowd','computer'].includes(state.characterId) ? 2 : 3;
     base = Math.round(base * (1 + pressure * Math.min(1,state.week/rampWeeks)));
@@ -496,6 +496,11 @@ function settleCombo(run, ids, gain) {
   return { id, rate, bonus, reduced:basis<gain };
 }
 
+export function investorChain(state) {
+  return state.characterId==='hand' && [3,5].includes(state.dayInWeek) &&
+    state.queue.filter(c=>CARDS_BY_ID[c.cardId]?.type==='investor').length>=2;
+}
+
 export function executeDay(state, mode = 'trade') {
   if (state.phase !== 'market') return { ok: false, reason: '거래 단계가 아님' };
   if (mode === 'skip' && !canSkipDay(state)) return { ok: false, reason: '이번 주는 SKIP 불가' };
@@ -547,7 +552,18 @@ export function executeDay(state, mode = 'trade') {
     pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
   }
 
-  const fee = Math.round(Math.max(0,profit)*encounter(state).fee/100);
+  // Bound runaway compounding before fees and awards, without reducing existing capital.
+  const ceiling=Math.min(1e12,50*getWeeklyTarget(state));
+  const limited=profit>ceiling;
+  if(limited){
+    profit=ceiling;
+    state.balance=startBalance+profit;
+    pctReturn=+((profit/Math.max(1,startBalance))*100).toFixed(2);
+    log.push('일일 기본 수익 상한 적용 +' + ceiling);
+  }
+  const terms=encounter(state);
+  const baseFee=Math.round(Math.max(0,profit)*Math.max(0,terms.fee-12)/100);
+  const fee = Math.round(Math.max(0,profit)*terms.fee/100);
   if (fee) {
     state.balance-=fee;
     profit-=fee;
@@ -562,9 +578,11 @@ export function executeDay(state, mode = 'trade') {
     log.push(RARE_PLAYS[rarePlay.id][0]+' +$'+rarePlay.bonus);
   }
   const campaign = resolveCampaign(state, [
-    mode==='trade' && closePrice>startPrice && profit>0, mode!=='trade', comboCount>0
+    mode==='trade' && closePrice>startPrice && profit>0, mode!=='trade', comboCount>0 || investorChain(state)
   ], profit-(rarePlay?.bonus||0), rarePlay);
   campaign.fee=fee;
+  settlePact(state,campaign,Math.max(0,fee-baseFee));
+  if(campaign.skill && campaign.route===1) state.tokens+=3;
   if (campaign.reward) state.tokens+=4;
   if (campaign.kill) state.tokens+=1;
   if (campaign.complete) state.tokens+=2;
@@ -605,17 +623,18 @@ export function executeDay(state, mode = 'trade') {
   // Each fill changes marked wealth. Round cumulative values so cents telescope.
   const cards = {};
   let raw = 0;
+  const marked=()=>Math.round(Math.max(-startBalance,Math.min(ceiling,raw)));
   for (const t of ticks) {
-    const prior = Math.round(raw);
+    const prior = marked();
     raw += t.cashDelta;
     if (mode === 'trade') raw += t.closingShares*t.close - t.openingShares*t.open;
     if (mode === 'short') raw += boughtShares*(t.open-t.close);
-    t.contribution = Math.round(raw) - prior;
+    t.contribution = marked() - prior;
     cards[t.cardId] = (cards[t.cardId] ?? 0) + t.contribution;
   }
   const net = state.balance - startBalance;
   state.lastReport = {
-    attribution: { cards, other: net - Math.round(raw), net },
+    limited, attribution: { cards, other: net - marked(), net },
     mode,
     startBalance,
     endBalance: state.balance,

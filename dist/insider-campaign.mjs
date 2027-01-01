@@ -57,11 +57,33 @@ export function weekBoss(run) {
     (['trainee','intern',undefined].includes(run.difficultyId) ? 0 : 1);
   return { id, hp, hit:run.campaign?.week===run.week ? run.campaign.hit : 0 };
 }
+export const techniques = ["이틀 연속 수익 → 오늘 수익 +6%","첫 진입·경로 교체 → +3T","경로 2개 이상 → 피해 +1 (침묵 시 제외)"];
+export function tactics(run) {
+  const b=encounter(run), day=run.dayInWeek;
+  const p=run.campaign?.week===run.week ? run.campaign : {};
+  const live=b.required && b.hit<b.hp;
+  const guard=live && (day===3 || day===5);
+  const rule=day===3 ? '경로 교체' : '두 경로 동시 발동';
+  const left=6-day;
+  const urgent=live && (left===1 || b.hp-b.hit>=left*2);
+  return {guard,day,left,urgent,rule,last:p.route,spent:p.spent||0};
+}
+export function settlePact(run, result, paid) {
+  if(run.pactWeek!==run.week || !result.required)return;
+  const p=run.campaign;
+  p.premium=(p.premium||0)+paid;
+  if(result.reward){
+    const rate=result.day<=3 ? .8 : result.day===4 ? .5 : 0;
+    result.refund=Math.round(p.premium*rate);
+    result.bonus+=result.refund;
+    p.premium=0;
+  }
+}
 export function resolveCampaign(run, active, gain, rare) {
   const p = run.campaign ??= {xp:[0,0,0],week:0,hit:0,daily:0};
   const b = encounter(run);
   const {id,hp} = weekBoss(run);
-  if (p.week!==run.week) { p.week=run.week; p.hit=0; p.legend=false; p.green=false; p.open=false; p.route=-1; }
+  if (p.week!==run.week) { p.week=run.week; p.hit=0; p.legend=false; p.green=false; p.open=false; p.route=-1; p.spent=0; p.premium=0; }
   // Focus breaks ties without wasting days that only qualify for another path.
   const route = active[run.focusPath] ? run.focusPath : active.reduce((best,on,i)=>
     on && (best<0 || p.xp[i]<p.xp[best]) ? i : best,-1);
@@ -74,13 +96,32 @@ export function resolveCampaign(run, active, gain, rare) {
   if (id===0) attack = gain>0 && p.green ? attack+1 : Math.min(1,attack);
   if (id===1 && !active[1] && !p.open) attack = Math.min(1,attack);
   if (id===2 && route>=0 && route===p.route) attack = 0;
+  const {day,guard}=tactics(run);
+  const multi=active.filter(Boolean).length>=2;
+  const switchPath=route>=0 && p.route>=0 && route!==p.route;
+  // A focused route has one technique per week. Passive auto-leveling stays available.
+  const ready=route>=0 && run.focusPath===route && level>=2 && !(p.spent & (1<<route));
+  let skill=ready && p.hit<hp && [p.green && gain>0, p.route!==1, multi && (!b.hard || gain>0)][route];
+  let block=false, pierce=false;
   if (b.required) {
     p.hit = b.hit;
-    const extra = b.cards ? route>=0 && p.route>=0 && p.route!==route : active.filter(Boolean).length>=2;
+    const extra = b.cards ? switchPath : multi;
     attack = Number(gain>0) + Number(route>=0) + Number(extra) + Number(!!rare);
     if (b.hard && gain<=0) attack=Number(active[1]);
-    if (b.final && b.stage===1) attack=Math.min(attack,4-p.hit);
+    const guarded=guard && attack>0 && !rare && !(day===3 ? switchPath : multi);
+    pierce=guarded && skill;
+    if (guarded && !skill) {
+      block=true;
+      attack--;
+    }
   }
+  // Avoid consuming the extra hit on an exact kill or on the phase boundary.
+  if(skill && !pierce && route===2 && (attack>=hp-p.hit || (b.required && b.final && b.stage===1 && attack>=4-p.hit))) skill=false;
+  if(skill){
+    p.spent=(p.spent||0)|(1<<route);
+    if(route===2 && attack<hp-p.hit) attack++;
+  }
+  if (b.required && b.final && b.stage===1) attack=Math.min(attack,4-p.hit);
   p.green = gain>0;
   p.open = !!active[1];
   p.route = route;
@@ -93,7 +134,7 @@ export function resolveCampaign(run, active, gain, rare) {
   const boost = route===0 ? win*power*.01 : route===1 ? Math.max(0,-gain)*power*.02 : 0;
   const transition = b.required && b.final && b.stage===1 && p.hit===4;
   const reward = kill && b.pact;
-  const bonus = Math.round(boost + (legend!==null ? win*.15 : 0));
+  const bonus = Math.round((skill && route===0 ? win*.06 : 0) + boost + (legend!==null ? win*.15 : 0));
   let stamp = false;
   if (run.daily) {
     const [goal,target] = dailyQuest(run.daily);
@@ -101,12 +142,21 @@ export function resolveCampaign(run, active, gain, rare) {
     stamp = p.daily<target && p.daily+add>=target;
     p.daily=Math.min(target,p.daily+add);
   }
-  return {id,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
+  return {id,day,block,skill:!!skill,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
 }
 
 export function keepTrophies(meta,run,result) {
   if (!result) return;
   const a = meta.trophies ??= { bosses:{}, legends:{}, days:{}, mastery:{} };
+  if(result.kill && result.required && result.route>=0 && result.level>=2){
+    const key=run.characterId+'_'+result.route;
+    const marks=a.marks??={};
+    const tier=result.reward?3:result.day<=4?2:1;
+    if((marks[key]||0)<tier){
+      marks[key]=tier;
+      result.mark=tier;
+    }
+  }
   if(result.kill) a.bosses[result.id]=(a.bosses[result.id]||0)+1;
   if(result.legend!==null) a.legends[result.legend]=1;
   if(result.level===3) a.mastery[result.route]=1;
