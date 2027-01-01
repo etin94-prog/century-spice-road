@@ -737,9 +737,51 @@ test('진화 9종 조건과 도감 기록',()=>{
     assert.equal(m.trophies.evolved[n],1);
   }
 });
-test('왕중왕은 세 경로가 필요하며 하위 왕관으로 덮어쓰지 않는다',()=>{
+test('왕중왕 주력과 보조 경로는 둘 다 필요하고 첫 진화는 하루만 인정',()=>{
+  for(const [id,[,,count]] of Object.entries(C.destinies)){
+    const [route,days,support]=C.signatures[id];
+    const r={character:id,characterId:id,phase:'victory',arc:{count,mode:2,season:2},campaign:{xp:[0,0,0]}};
+    r.campaign.xp[route]=days-1;
+    r.campaign.xp[(route+1)%3]=support;
+    assert.equal(C.objective(r).done,false);
+    r.arc.evolved=true;
+    assert.equal(C.objective(r).done,true);
+    r.campaign.xp[(route+1)%3]--;
+    assert.equal(C.objective(r).done,false);
+    r.campaign.xp[(route+2)%3]=support;
+    r.arc.count--;
+    assert.equal(C.objective(r).done,false);
+    const m={};
+    r.arc.count++;
+    for(const seal of [1,1,2,0]){
+      r.arc.seal=seal;
+      C.awardCrown(m,r);
+    }
+    assert.equal(m.seals[id],7);
+    assert.equal(m.crowns[id],3);
+  }
+});
+test('필살기 주 1회, 첫 인장 유지와 전투 경계',()=>{
+  const r={week:5,totalWeeks:8,day:1,dayInWeek:2,focusPath:0,arc:{season:2},
+    campaign:{week:5,xp:[6,6,6],green:true,hit:0,route:1,spent:7}};
+  const close=()=>C.resolveCampaign(r,[true,true,true],1000,false);
+  assert.equal(close().finisher,0);
+  r.focusPath=1;
+  assert.equal(close().finisher,null);
+  r.week=6;r.focusPath=0;
+  assert.equal(close().finisher,null);
+  r.focusPath=1;
+  assert.equal(close().finisher,1);
+  assert.equal(r.arc.seal,0);
+  r.week=8;r.focusPath=2;
+  assert.equal(close().finisher,2);
+  assert.equal(r.campaign.hit,4);
+  assert.equal(r.arc.seal,0);
+});
+test('구버전 왕중왕은 세 경로가 필요하며 하위 왕관으로 덮어쓰지 않는다',()=>{
   for(const [id,[,,count]] of Object.entries(C.destinies)){
     const r={character:id,characterId:id,phase:'victory',arc:{count,mode:2},campaign:{xp:[4,3,2]}};
+    r.arc.count=C.objective(r).target;
     assert.equal(C.objective(r).done,false);
     const m={};C.awardCrown(m,r);
     assert.equal(m.crowns,undefined);

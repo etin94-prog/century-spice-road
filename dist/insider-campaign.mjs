@@ -90,12 +90,12 @@ export const destinies={
   "black_swan": [
     "검은 백조의 서명",
     "표식 카드 선택",
-    16
+    15
   ],
   "falling_knife": [
     "칼날 위의 거래",
     "강화 카드 발동 후 흑자 마감한 날",
-    28
+    29
   ],
   "ape": [
     "유인원의 반란",
@@ -110,7 +110,7 @@ export const destinies={
   "crowd": [
     "거리의 혁명",
     "카드 이동 후 콤보를 낸 날",
-    14
+    17
   ],
   "flies": [
     "부패의 군주",
@@ -125,26 +125,52 @@ export const destinies={
   "big_pharma": [
     "임상 성공",
     "알약 사용",
-    3
+    2
   ],
   "computer": [
     "자동 거래소",
     "시스템 카드가 콤보로 발동한 날",
-    4
+    2
   ],
   "limitless": [
     "경계 너머",
     "한 런에서 발동한 서로 다른 카드 타입",
-    7
+    6
   ]
 };
+// Runs saved before season 2 keep their original targets and qualification.
+const legacyTargets={"insider":24,"black_swan":16,"falling_knife":28,"ape":16,"plutocrat":1,"crowd":14,"flies":5,"hand":9,"big_pharma":3,"computer":4,"limitless":7};
+export const signatures={
+  insider: [0, 15, 8],
+  black_swan: [2, 10, 6],
+  falling_knife: [2, 10, 9],
+  ape: [2, 15, 9],
+  plutocrat: [2, 6, 6],
+  crowd: [2, 15, 12],
+  flies: [1, 7, 6],
+  hand: [2, 13, 11],
+  big_pharma: [0, 16, 8],
+  computer: [2, 8, 11],
+  limitless: [2, 14, 10],
+};
+export const finishers=['연승 · 연속 흑자 시 수익 +5%','재정비 · 경로 교체 시 토큰 +2','협공 · 복합 발동 시 추가 피해 +1'];
 export function objective(run) {
-  const [title,task,target]=destinies[run.characterId]||['','',1];
+  const [title,task,current]=destinies[run.characterId]||['','',1];
+  const id=run.characterId;
+  const modern=run.arc?.season===2;
+  const target=modern?current:legacyTargets[id]??current;
   const count=run.arc?.count||0;
-  const paths=(run.campaign?.xp||[]).filter(x=>x>=3).length;
+  const trained=(run.campaign?.xp||[]).filter(x=>x>=3).length;
   const mode=run.arc?.mode||0;
   const evolved=!!run.arc?.evolved;
-  return {title,task,target,count,paths,mode,evolved,done:count>=target && (mode!==2 || paths===3 || (paths>=2 && evolved))};
+  const [route,days,support]=signatures[id]||[0,0,0];
+  const progress=(run.campaign?.xp?.[route]||0)+Number(evolved);
+  const other=Math.max(0,...(run.campaign?.xp||[]).filter((_,n)=>n!==route));
+  const needMain=Math.max(0,days-progress);
+  const needOther=Math.max(0,support-other);
+  const hint=needMain+needOther===0?'경로 완성':!needMain?'주력 완료 · 다른 경로로 전환':!needOther?'보조 완료 · '+paths[route][0]+' 집중':'주력 '+needMain+'일 · 보조 '+needOther+'일 남음';
+  const qualified=modern ? other>=support && progress>=days : trained===3 || (trained>=2 && evolved);
+  return {title,task,target,count,paths:trained,mode,evolved,route,days,support,other,progress,modern,hint,done:count>=target && (mode!==2 || qualified)};
 }
 export function chronicle(run,result,event){
   const arc=run.arc;
@@ -173,6 +199,10 @@ export function chronicle(run,result,event){
 }
 export function awardCrown(meta,run){
   if(!run.arc || run.endless || !objective(run).done || run.phase!=='victory')return;
+  if(run.arc.seal!=null){
+    const seals=meta.seals??={};
+    seals[run.characterId]=(seals[run.characterId]||0)|(1<<run.arc.seal);
+  }
   const book=meta.crowns??={};
   book[run.characterId]=Math.max(book[run.characterId]||0,1+objective(run).mode);
 }
@@ -266,6 +296,16 @@ export function resolveCampaign(run, active, gain, rare) {
     p.spent=(p.spent||0)|(1<<route);
     if(route===2 && attack<hp-p.hit) attack++;
   }
+  // One finisher per week across all paths. Only the first one defines this run's seal.
+  let finisher=null;
+  if(run.arc?.season===2 && run.week>=5 && p.finishWeek!==run.week && level===3 && run.focusPath===route){
+    if([p.green && gain>0, switchPath, multi && attack<boundary-p.hit && (!b.hard || gain>0)][route]){
+      finisher=route;
+      p.finishWeek=run.week;
+      run.arc.seal??=route;
+      if(route===2)attack++;
+    }
+  }
   const form=evolve(run,active,gain,switchPath,multi,attack<boundary-p.hit && (!b.hard || gain>0));
   attack=Math.min(attack+Number(form.strike),boundary-p.hit);
   p.green = gain>0;
@@ -286,7 +326,7 @@ export function resolveCampaign(run, active, gain, rare) {
   const boost = route===0 ? win*power*.01 : route===1 ? Math.max(0,-gain)*power*.02 : 0;
   const transition = b.required && b.final && b.stage===1 && p.hit===4;
   const reward = kill && b.pact;
-  const bonus = form.bonus+Math.round((skill && route===0 ? win*.06 : 0) + boost + (legend!==null ? win*.15 : 0));
+  const bonus = form.bonus+Math.round((finisher===0 ? win*.05 : 0) + (skill && route===0 ? win*.06 : 0) + boost + (legend!==null ? win*.15 : 0));
   let stamp = false;
   if (run.daily) {
     const [goal,target] = dailyQuest(run.daily);
@@ -294,7 +334,7 @@ export function resolveCampaign(run, active, gain, rare) {
     stamp = p.daily<target && p.daily+add>=target;
     p.daily=Math.min(target,p.daily+add);
   }
-  return {id,advance,evolved:form.effects,day,block,skill:!!skill,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
+  return {id,finisher,advance,evolved:form.effects,day,block,skill:!!skill,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
 }
 
 export function keepTrophies(meta,run,result) {
