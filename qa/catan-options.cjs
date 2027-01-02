@@ -90,6 +90,7 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     await phase(first);
     // A harbour: two bridges that leave its corners and end at a ship off the shore; who built there sees it on the bridge.
     const ports = await page.evaluate(() => { const was = state.nodes.map((v) => v.owner), n = state.edges.find((e) => e.port != null).a; state.nodes[n].owner = 0; render(); const out = [document.querySelectorAll(".rel-pier").length, state.edges.filter((e) => e.port != null).length, document.querySelectorAll(".rel-pier[data-own]").length]; state.nodes.forEach((v, i) => { v.owner = was[i]; }); render(); return [...out, was.filter((o, i) => o >= 0 && state.nodes[i].port != null).length]; });
+    assert.equal(await page.locator("#board .rel-quay").count(), ports[1]); // one piece of coloured water for the two bridges of one harbour
     assert.equal(ports[0], ports[1] * 2); assert.equal(ports[2], ports[3] + 1);
     // Everything is still so the next time.
     await page.reload(); await page.locator("#resume").click(); await open();

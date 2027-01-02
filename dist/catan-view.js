@@ -184,8 +184,9 @@ function board(interactive){
     // Away from the land tile the harbour belongs to.
     const at=islandRelief.berth(a,b,P(s.tiles[e.adjacent.find(j=>s.tiles[j].res!==-2)]),land.map(([,t])=>P(t)));
     signs.push(at);
+    piers.push(islandRelief.quay(a,b,at,e.port));
     // Both corners trade here. The bridge nearer to the eye is drawn last.
-    for(const [n,p] of [[e.a,a],[e.b,b]].sort((p,q)=>p[1][1]-q[1][1]))piers.push(islandRelief.pier(p,at,colors[s.nodes[n].owner],angled));
+    for(const [n,p] of [[e.a,a],[e.b,b]].sort((p,q)=>p[1][1]-q[1][1]))piers.push(islandRelief.pier(p,at,colors[s.nodes[n].owner],angled,e.port));
   }
   for(const [j,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled,j));
   for(const [j,t] of land)ground.push(islandRelief.rim(t,...flat(t),angled,j));

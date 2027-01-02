@@ -152,23 +152,28 @@ const islandRelief = (() => {
   }
   // The footbridge from one corner to that ship: an arched deck on piles with a rail on both sides, and a wooden landing on
   // the corner itself, as that is the place that trades here. Who has built there sees it in the colour of the seat.
-  function pier([ax,ay],[sx,sy],color,angled){
+  // One harbour is one thing: the water between its two bridges has the colour of what it trades, and so have its decks,
+  // its landings (each with the sign of it) and the edge of its sign.
+  const goodsHue=goods=>goods<0?'#f4ead2':hues[goods],goodsInk=goods=>goods<0?'#173f45':ribbons[goods];
+  const quay=(a,b,[x,y],goods)=>'<path class="rel-quay" d="M'+a+'L'+x+' '+(y-12)+'L'+b+'Z" fill="'+goodsHue(goods)+'" fill-opacity=".5" stroke="'+goodsHue(goods)+'" stroke-opacity=".9" stroke-width="2" stroke-linejoin="round"/>';
+  function pier([ax,ay],[sx,sy],color,angled,goods){
     const X=sx,Y=sy-12,far=Math.hypot(X-ax,Y-ay),ux=(X-ax)/far,uy=(Y-ay)/far,len=far-15,n=Math.max(5,Math.round(len/4.2)),f=v=>v.toFixed(1);
     const s=ux<0?-1:1,nx=-uy*5*s,ny=Math.max(Math.abs(ux)*5*(angled?.8:1),0),lift=t=>angled?3+7*Math.sin(Math.PI*t):0;
     // k: -1 the far side, 1 the near side; up: above the deck.
     const at=(t,k,up=0)=>f(ax+ux*len*t+nx*k)+' '+f(ay+uy*len*t+ny*k-lift(t)-up),steps=Array.from({length:n+1},(_,i)=>i/n),side=(k,up)=>steps.map(t=>at(t,k,up)).join('L'),back=(k,up)=>[...steps].reverse().map(t=>at(t,k,up)).join('L');
-    const posts=steps.filter((_,i)=>i%2===0),tall=angled?6.5:0,rail=k=>(tall?'<path d="'+posts.map(t=>'M'+at(t,k)+'L'+at(t,k,tall)).join('')+'" stroke="#3a2312" stroke-width="1.7"/>':'')+'<path d="M'+side(k,tall)+'" stroke="#23140a" stroke-width="3.6"/><path d="M'+side(k,tall)+'" stroke="'+(color||'#e2b777')+'" stroke-width="2.1"/>';
+    const posts=steps.filter((_,i)=>i%2===0),tall=angled?6.5:0,rail=k=>(tall?'<path d="'+posts.map(t=>'M'+at(t,k)+'L'+at(t,k,tall)).join('')+'" stroke="#3a2312" stroke-width="1.7"/>':'')+'<path d="M'+side(k,tall)+'" stroke="#23140a" stroke-width="3.6"/><path d="M'+side(k,tall)+'" stroke="'+(color||goodsHue(goods))+'" stroke-width="2.1"/>';
     return '<g class="rel-pier"'+(color?' data-own':'')+' fill="none" stroke-linejoin="round" stroke-linecap="round">'+
       '<path d="M'+f(ax+2)+' '+f(ay+7)+'L'+f(ax+ux*len+2)+' '+f(ay+uy*len+7)+'" stroke="#06222a" stroke-width="9" opacity=".38"/>'+
       (angled?'<path d="'+posts.slice(1).flatMap(t=>[-1,1].map(k=>'M'+at(t,k)+'V'+f(ay+uy*len*t+ny*k+6))).join('')+'" stroke="#3b2413" stroke-width="2.4"/><path d="'+posts.slice(1).map(t=>{const x=ax+ux*len*t+nx,y=ay+uy*len*t+ny+6.4;return 'M'+f(x-3.4)+' '+f(y)+'h6.8';}).join('')+'" stroke="#d8f6ee" stroke-width="1" opacity=".65"/><path d="M'+side(1,0)+'L'+back(1,-3.4)+'Z" fill="#6a4020" stroke="#2c1a0c" stroke-width=".8"/>':'')+
-      rail(-1)+'<path d="M'+side(-1,0)+'L'+back(1,0)+'Z" fill="'+(color?'#f0c98a':'#c8965a')+'" stroke="#3a2312" stroke-width="1"/><path d="'+steps.slice(1,-1).map(t=>'M'+at(t,-1)+'L'+at(t,1)).join('')+'" stroke="#7a4d26" stroke-width=".9"/>'+rail(1)+
-      '<ellipse cx="'+f(ax)+'" cy="'+f(ay+2.4)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="#3a2312"/><ellipse cx="'+f(ax)+'" cy="'+f(ay)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="#d9a968" stroke="'+(color||'#fff0c2')+'" stroke-width="1.6"/></g>';
+      rail(-1)+'<path d="M'+side(-1,0)+'L'+back(1,0)+'Z" fill="#d9a968" stroke="#3a2312" stroke-width="1"/><path d="M'+side(-1,0)+'L'+back(1,0)+'Z" fill="'+goodsHue(goods)+'" opacity=".72"/><path d="'+steps.slice(1,-1).map(t=>'M'+at(t,-1)+'L'+at(t,1)).join('')+'" stroke="#7a4d26" stroke-width=".9"/>'+rail(1)+
+      '<ellipse cx="'+f(ax)+'" cy="'+f(ay+2.4)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="#3a2312"/><ellipse cx="'+f(ax)+'" cy="'+f(ay)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="'+goodsInk(goods)+'" stroke="'+(color||'#fff6da')+'" stroke-width="1.8"/>'+
+      (goods<0?'<text x="'+f(ax)+'" y="'+f(ay+.3)+'" fill="#fff6da" font-size="8">3:1</text>':'<g fill="#fff6da" stroke="none" transform="translate('+f(ax)+' '+f(ay)+') scale(1.15)">'+signs[goods]+'</g>')+'</g>';
   }
   // A harbour: a moored ship that shows what is traded there (goods: a resource, -1 for everything), and its rate.
   function harbour(x,y,goods,text){
     const shown=pictured&&CatanLook.picture('port-'+(goods<0?'any':lands[goods])),w=text.length*5+9;
     if(!shown)return '<rect x="'+(x-25)+'" y="'+(y-8.5)+'" width="50" height="19" rx="5" fill="#0c2326" opacity=".5"/><rect x="'+(x-25)+'" y="'+(y-10)+'" width="50" height="19" rx="5" fill="#173f45" stroke="#e3c98e" stroke-width="1.2"/><text x="'+x+'" y="'+y+'" fill="#fff2bc" font-size="11">'+text+'</text>';
-    return '<image href="'+shown+'" x="'+(x-27)+'" y="'+(y-37)+'" width="54" height="45"/><rect x="'+(x-w/2)+'" y="'+(y+1.5)+'" width="'+w+'" height="13" rx="4" fill="#173f45" stroke="#e3c98e" stroke-width="1"/><text x="'+x+'" y="'+(y+8.2)+'" fill="#fff2bc" font-size="9.5">'+text+'</text>';
+    return '<image href="'+shown+'" x="'+(x-27)+'" y="'+(y-37)+'" width="54" height="45"/><rect x="'+(x-w/2)+'" y="'+(y+1.5)+'" width="'+w+'" height="13" rx="4" fill="#173f45" stroke="'+goodsHue(goods)+'" stroke-width="1.6"/><text x="'+x+'" y="'+(y+8.2)+'" fill="#fff2bc" font-size="9.5">'+text+'</text>';
   }
   // A land the dice chose prospers, in nine steps that reach to the end of a long game: in forty games of four the best
   // numbers came 16 times (median), 23 to 30 in the long ones, and 44 at most. Looks only.
@@ -192,5 +197,5 @@ const islandRelief = (() => {
   }
   // Every picture the table may need, fetched before it is needed.
   function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,cover,rim,coast,token,building,road,ship,knight,robber,harbour,berth,pier,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
+  return {defs,tile,cover,rim,coast,token,building,road,ship,knight,robber,harbour,berth,pier,quay,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
 })();
