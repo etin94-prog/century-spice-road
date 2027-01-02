@@ -16,7 +16,7 @@ if(!window.BoardTv)try{
   if(saved.kind==='invalid')loadNotice='저장된 대국을 불러올 수 없습니다. 새 게임을 시작할 수 있습니다.';
 }catch{loadNotice='기기 저장 공간을 읽을 수 없습니다.';}
 function lobby(){
-  clearTimeout(timer);window.CatanRoll?.stop();$('game').hidden=true;$('settings').hidden=true;$('lobby').hidden=false;$('resume').hidden=!state||state.phase==='over';
+  clearTimeout(timer);window.CatanRoll?.stop();if(!window.BoardTv)CatanShow.end();$('game').hidden=true;$('settings').hidden=true;$('lobby').hidden=false;$('resume').hidden=!state||state.phase==='over';
   $('summary').textContent=[description[$('edition').value],loadNotice].filter(Boolean).join(' ');
   if(state)$('resume').textContent=modes[state.mode]+' 이어하기';
 }
@@ -41,25 +41,58 @@ addEventListener('pageshow',e=>{if(e.persisted)currentTable()});
 function save(){if(remote){remote.changed?.();return;}if(!currentTable())return;window.MatchHistory?.ensure(state);try{const value=JSON.stringify(state);localStorage.setItem(key,value);lastTable=value;saveFailed=false;}catch{saveFailed=true;}}
 let remote=null;
 if(parent!==window&&new URLSearchParams(location.search).has('remote')){
- window.showFriendTable=(g,me,on,send)=>{
-  const before=remote&&state;remote={me,on,send};state=structuredClone(g);selected=aim=cam=null;waiting=false;
+ const tables=[];let tableTimer=0;
+ const showTable=(g,me,on,send)=>{
+  const before=remote&&state,held=before&&CatanShow.hands();remote={me,on,send};state=g;selected=aim=cam=null;waiting=false;
   $('lobby').hidden=true;$('game').hidden=false;$('settings').hidden=true;
-  if(before&&!before.dice.length&&state.dice.length)throwDice();else render();
- }
+  if(before&&!before.dice.length&&state.dice.length)throwDice(held);else{render();if(before)firstCards(before.nodes,before.phase,held);}
+ };
+ // The others move on while the dice roll and the cards are shown: their tables wait for the end of it. My own move never
+ // waits, and a long row of tables is caught up with at once.
+ const nextTable=()=>{
+  clearTimeout(tableTimer);
+  while(tables.length){
+   const [g,me,on,send]=tables[0],showing=window.CatanRoll?.on||CatanShow.flying.size>0;
+   if(remote&&showing&&tables.length<9){
+    const same=JSON.stringify(g)===JSON.stringify(state);
+    if(same)remote={me,on,send};
+    if(same||window.CatanRoll?.on||Catan.actor(state)!==me){tableTimer=setTimeout(nextTable,120);return;}
+   }
+   tables.shift();
+   if(tables.length>7)CatanRoll?.stop();
+   showTable(g,me,on,send);
+  }
+ };
+ window.showFriendTable=(g,me,on,send)=>{tables.push([structuredClone(g),me,on,send]);nextTable();}
 }
 // A computer player with one neighbour to rob has nothing to choose; people draw the card themselves.
 const onlyVictim=()=>state.phase==='victim'&&state.players[state.turn].ai&&state.victims.length===1?['steal',state.victims[0]]:null;
 // The dice of a throw roll over the screen first; what they brought shows when they lie still.
-function throwDice(){
+function throwDice(held){
   const by=state.turn;
-  CatanRoll.show(state.dice,by,state.players[by].name,!state.players[by].ai).then(done=>{if(done&&!$('game').hidden)render();});
+  CatanRoll.show(state.dice,by,state.players[by].name,!state.players[by].ai).then(done=>{if(!done||$('game').hidden)return;render();showGains(held,{rolled:true});});
 }
+// What a move brought is held up over the island before the next one is made (catan-show.js).
+function showGains(held,what){
+  const ms=CatanShow.gains(held,{...what,holder});
+  if(ms&&thinking)think(ms+GameSpeed.ms(300));
+}
+// The second village brings its first cards. nodes, phase: as they were before it.
+function firstCards(nodes,phase,held){
+  if(phase!=='setupVillage')return;
+  const settled=state.nodes.flatMap((v,n)=>v.owner>=0&&nodes[n].owner<0?[n]:[]);
+  if(settled.length)showGains(held,{settled});
+}
+// A computer player takes its time before it moves.
+let thinking=false,holder=-1;
+function think(ms){clearTimeout(timer);thinking=true;timer=setTimeout(()=>act(Catan.ai(state)),ms);}
 function act(a){
   if(window.CatanRoll?.on)return;
   // The shared screen of TV mode (remote.tv) plays the moves itself; every other remote table sends them.
   if(remote&&!remote.tv){if(remote.on)remote.send(a);return}
   if(!currentTable())return;
   const fresh=!state.dice.length,prior=Catan.actor(state),held=a[0]==='steal'&&!remote&&!state.players[prior].ai?[...state.players[prior].hand]:null;
+  const own=!window.BoardTv,hands=own&&CatanShow.hands(),nodes=own&&state.phase==='setupVillage'?state.nodes.map(v=>({owner:v.owner})):null;
   state.takeBack=true;
   if(!Catan.play(state,a))return;
   if(onlyVictim())Catan.play(state,onlyVictim());
@@ -69,7 +102,7 @@ function act(a){
   if(!thrown&&['village','road','city','ship','roll','recruit','activate'].includes(a[0])&&!CatanLook.sound(a[0]==='roll'?'dice':a[0]))
     window.dispatchEvent(new CustomEvent('island-piece',{detail:a[0]}));
   selected=aim=cam=null;save();
-  const next=Catan.actor(state);waiting=!remote&&state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;if(thrown)throwDice();else render();
+  const next=Catan.actor(state);waiting=!remote&&state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;if(thrown)throwDice(hands);else{render();if(nodes)firstCards(nodes,'setupVillage',hands);}
 }
 function button(txt,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=txt;b.className=cls;b.onclick=fn;return b;}
 const keyArt={road:'road2',village:'village',city:'city',ship:'ship',recruit:'knight',activate:'knight',promote:'knight'},keySign={roll:'🎲',end:'🏁',buy:'🃏',offer:'🤝',bank:'⚓',card:'✨',improve:'🏛️',wall:'🧱',undo:'↩',cancel:'↩'};
@@ -433,9 +466,11 @@ function tradePanel(box){
 }
 function render(){
   if(window.CatanRoll?.on)return;
+  if(!window.BoardTv)CatanShow.end();
+  thinking=false;
   clearTimeout(timer);
   const s=state,i=Catan.actor(s),p=s.players[i],over=s.phase==='over',interactive=!over&&(remote?remote.on:!p.ai&&!waiting);
-  const visible=remote?remote.me:over?i:interactive?i:s.players.filter(q=>!q.ai).length===1?0:-1;
+  const visible=remote?remote.me:over?i:interactive?i:s.players.filter(q=>!q.ai).length===1?0:-1;holder=visible;
   const solo=s.players.filter(q=>!q.ai).length===1;
   if(!remote)window.TableNotes?.update('catan',s.mode+(solo?'':'-shared'),s.players.map((_,j)=>Catan.points(s,j,false)).join(' · ')+'점 / 목표 '+Catan.target(s)+'점',
     s.mode==='knights'&&s.invaders>=4?'침략이 가까워요. 도시 수와 활성 기사 방어력을 비교하세요.':s.mode==='sea'?'새 섬 도착 보너스와 선박 비용을 비교하세요.':s.mode==='ports'?'항구의 마을을 도시로 올리면 항구 경쟁에도 유리해요.':'자주 나오는 숫자를 분산해 자원 수급을 안정시키세요.',
@@ -453,7 +488,7 @@ function render(){
   const prizes={road:'최장 도로',army:'최대 기사단',port:'항구왕'};
   $('scores').replaceChildren(...s.players.map((q,j)=>{
     const seat=document.createElement('span'),name=document.createElement('b');
-    if(i===j)seat.className='current';seat.style.setProperty('--seat',colors[j]);
+    if(i===j)seat.className='current';seat.dataset.seat=j;seat.style.setProperty('--seat',colors[j]);
     name.style.cssText=`background:${colors[j]};color:${inks[j]};padding:0 7px;border-radius:5px`;name.textContent=(j+1)+' · '+q.name;
     const awards=Object.entries(s.awards).filter(([,owner])=>owner===j).map(([k])=>prizes[k]);
     seat.append(name,'　'+Catan.points(s,j,visible===j||over)+'점',awards.length?' · '+awards.join(' · '):'');return seat;
@@ -515,12 +550,12 @@ function render(){
   board(interactive);
   // TV mode frames the map itself, once it has decided whether the phone shows one.
   if(window.BoardTv)remote?.drawn?.();else{frameMap();islandLife();}
-  if(!over&&p.ai&&(!window.BoardTv||remote.tv))timer=setTimeout(()=>act(Catan.ai(state)),remote?.tv?remote.pace():GameSpeed.ms(480));
+  if(!over&&p.ai&&(!window.BoardTv||remote.tv))think(remote?.tv?remote.pace():GameSpeed.ms(480));
 }
 islandRelief.preload();
 window.CatanRoll?.connect($('controls'),()=>!CatanRoll.on&&!waiting&&actions.some(a=>a[0]==='roll')&&(!remote||remote.on),()=>{const i=Catan.actor(state);return [i,state.players[i].name];},()=>act(['roll']));
 // The set of pictures: chosen on any screen but a phone at a TV table, which follows the shared one.
 CatanLook.dress();
-CatanLook.onChange=()=>{board.drawn={};islandRelief.preload();window.BoardTv?.look?.();if(state&&!$('game').hidden)render();};
+CatanLook.onChange=()=>{board.drawn={};islandRelief.preload();CatanShow.faces.clear();window.BoardTv?.look?.();if(state&&!$('game').hidden)render();};
 if(CatanLook.choosing&&window.BoardTv?.mode!=='pad'&&islandRelief.pictured){const b=button('구성품',()=>CatanLook.open());b.id='catanLookKey';mapAngle.before(b);}
 window.BoardTv?.ready();

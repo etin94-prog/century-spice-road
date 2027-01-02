@@ -32,3 +32,9 @@ html:not([data-tv], [data-pad]) .actKey.rollKey { flex-wrap: wrap; align-content
 #mapDice { position: absolute; left: 8px; top: 58px; z-index: 3; display: flex; align-items: center; gap: 5px; pointer-events: none; }
 #mapDice[hidden] { display: none; }
 #mapDice .vdIn { --die: 27px; } #mapDice strong { margin-left: 2px; color: #fff2c8; font: 700 25px/1 Georgia, serif; text-shadow: 0 2px 5px #000, 0 0 3px #000; }
+
+/* What a seat has just earned (catan-show.js). It lies over the seat, so that nothing on the page moves. */
+#scores>span:has(.gained){position:relative}
+.gained{position:absolute;right:3px;top:-7px;z-index:2;padding:0 7px;border-radius:9px;background:#ffe27a;color:#2a1c00;font:800 15px/20px system-ui,sans-serif;box-shadow:0 1px 4px #000a;pointer-events:none}
+@media(max-width:700px){html:not([data-tv],[data-pad]) .tvPlate{font-size:17px;gap:8px;padding:5px 10px}}
+@media(max-width:700px),(max-height:480px){html:not([data-tv],[data-pad]) .tvWorkName{font-size:13px;padding:2px 8px 3px}}
