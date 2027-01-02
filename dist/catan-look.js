@@ -51,19 +51,52 @@ const CatanLook = (() => {
     trade: (t) => { air(t, .3, .05, 900, 2200); note(t + .1, 440, 660, .2, .04, "triangle"); },
     robber: (t) => { note(t, 180, 90, .5, .09, "triangle"); note(t + .12, 140, 70, .5, .07, "triangle"); },
   };
+  function ready() {
+    if (!context) { context = new (window.AudioContext || window.webkitAudioContext)(); out = context.createGain(); out.connect(context.destination); }
+    out.gain.value = CatanOptions.effects;
+    if (context.state !== "running") context.resume().catch(() => {});
+    return context.state === "running";
+  }
+  function fetched(src) {
+    if (!loaded.has(src)) loaded.set(src, fetch(src).then((r) => r.arrayBuffer()).then((b) => context.decodeAudioData(b)).catch(() => null));
+    return loaded.get(src);
+  }
   // True when the set brought a sound of its own for it.
   function sound(name) {
     const s = setFor("snd-" + name), kinds = [".mp3", ".ogg", ".wav"].map((e) => "snd-" + name + e), src = kinds.map((f) => (s.has.has(f) ? path(s, f) : base.has.has(f) ? path(base, f) : null)).find(Boolean);
     if (!audible()) return !!src;
     try {
-      if (!context) { context = new (window.AudioContext || window.webkitAudioContext)(); out = context.createGain(); out.connect(context.destination); }
-      out.gain.value = CatanOptions.effects;
-      if (context.state !== "running") { context.resume().catch(() => {}); if (context.state !== "running") return !!src; }
+      if (!ready()) return !!src;
       if (!src) { voices[name]?.(context.currentTime + .01); return false; }
-      if (!loaded.has(src)) loaded.set(src, fetch(src).then((r) => r.arrayBuffer()).then((b) => context.decodeAudioData(b)).catch(() => null));
-      loaded.get(src).then((b) => { if (!b) return; const n = context.createBufferSource(), g = context.createGain(); g.gain.value = .5; n.buffer = b; n.connect(g).connect(out); n.start(); });
+      fetched(src).then((b) => { if (!b) return; const n = context.createBufferSource(), g = context.createGain(); g.gain.value = .5; n.buffer = b; n.connect(g).connect(out); n.start(); });
     } catch { /* no sound on this device */ }
     return !!src;
+  }
+
+  // What the lands of a roll sound like while they work, one after the other, each for some seconds: who listens knows
+  // what the island yields without looking. list: [{land, seconds, loud}]; the next roll takes over from the last.
+  let working = [];
+  function work(list) {
+    const quiet = () => { for (const { n, g } of working.splice(0)) { const t = context.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .12); try { n.stop(t + .6); } catch { /* it had not begun */ } } };
+    if (context) quiet();
+    const files = list.map((w) => ({ ...w, src: own("snd-work-" + w.land, "snd-work-" + w.land + ".mp3") })).filter((w) => w.src);
+    if (!files.length || !audible()) return;
+    try {
+      if (!ready()) return;
+      const begin = context.currentTime, turn = (work.turn = {});
+      Promise.all(files.map((w) => fetched(w.src))).then((all) => {
+        if (work.turn !== turn || context.currentTime - begin > 2) return;
+        let at = context.currentTime + .05;
+        files.forEach(({ seconds, loud }, i) => {
+          const b = all[i]; if (!b) return;
+          const n = context.createBufferSource(), g = context.createGain(), length = Math.min(seconds, b.duration), fade = Math.min(.9, length * .3);
+          n.buffer = b; g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(loud, at + .06); g.gain.setValueAtTime(loud, at + length - fade); g.gain.linearRampToValueAtTime(.0001, at + length);
+          n.connect(g).connect(out); n.start(at); n.stop(at + length + .05); working.push({ n, g });
+          at += length - fade * .5;
+        });
+        CatanOptions.duck(at - context.currentTime);
+      });
+    } catch { /* no sound on this device */ }
   }
 
   // ---- Choosing ----
@@ -107,6 +140,6 @@ const CatanLook = (() => {
     paint();
     return box;
   }
-  const api = { choosing, file, picture, sound, panel, dress, sets, groupOf, onChange: null, apply, get code() { return JSON.stringify(choice); }, follow: (text) => apply(read(text), false) };
+  const api = { choosing, file, picture, sound, work, panel, dress, sets, groupOf, onChange: null, apply, get code() { return JSON.stringify(choice); }, follow: (text) => apply(read(text), false) };
   return api;
 })();

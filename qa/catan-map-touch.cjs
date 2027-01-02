@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 const base = process.env.GAME_URL || 'http://127.0.0.1:8088/';
-const modes = ['classic', 'friendly', 'ports', 'sea', 'knights'];
+const modes = process.argv[2] ? process.argv[2].split(',') : ['classic', 'friendly', 'ports', 'sea', 'knights'];
 // The last one is a computer with a mouse.
 const viewports = [{ width: 375, height: 812 }, { width: 667, height: 375 }, { width: 1280, height: 800 }];
 

@@ -307,7 +307,7 @@ jobs:
           LOBBY: ${{ steps.scope.outputs.lobby }}
         run: |
           trap 'echo "::error title=Mobile check failed::$BASH_COMMAND"' ERR
-          if [ "$CATAN" = true ]; then node qa/catan-map-touch.cjs; node qa/catan-display.cjs; fi
+          if [ "$CATAN" = true ]; then node qa/catan-map-touch.cjs; node qa/catan-display.cjs; node qa/catan-stage.cjs; fi
           if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ]; then node qa/review-mobile.cjs; fi
           if [ "$SPLENDOR" = true ]; then node qa/guild-mobile.cjs; fi
           if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ] || [ "$CATAN" = true ]; then node qa/board-tv-taps.cjs; fi

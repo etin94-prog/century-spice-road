@@ -29,7 +29,42 @@ const CatanOptions = (() => {
   const effects = () => (silent ? 0 : level.effects / 50);
 
   // ---- The music, and a wooden knock for what has no sound of its own ----
-  let context = null, output = null, player = null;
+  let context = null, output = null, player = null, hushedUntil = 0;
+  const loudness = () => level.music / 100 * .44;
+  // The music steps back for as long as a land is heard (CatanLook.work).
+  function duck(seconds) {
+    if (!output || seconds <= 0) return;
+    const t = context.currentTime; hushedUntil = t + seconds;
+    output.gain.cancelScheduledValues(t); output.gain.setTargetAtTime(loudness() * .42, t, .15); output.gain.setTargetAtTime(loudness(), t + seconds, .5);
+  }
+  // Twelve pieces in a random order, every one once before any comes again. What is left of the round is kept, so that
+  // another evening, or a page opened anew, goes on with a piece that was not heard yet.
+  const tunes = ["village", "settlers", "guild"].flatMap((name) => ["01", "02", "03", "04"].map((n) => name + "-" + n)), ROUND = "catan-music";
+  function jukebox() {
+    const audio = new Audio(); let on = false, failed = 0, again = 0, now = null;
+    audio.preload = "none";
+    context.createMediaElementSource(audio).connect(output);
+    function next() {
+      let round = [];
+      try { round = JSON.parse(localStorage.getItem(ROUND)).filter((v) => tunes.includes(v)); } catch { /* the first time */ }
+      if (!round.length) { round = [...tunes]; for (let i = round.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [round[i], round[j]] = [round[j], round[i]]; } if (round[0] === now) round.push(round.shift()); }
+      now = round.shift(); audio.src = "audio/bgm-" + now + ".mp3";
+      try { localStorage.setItem(ROUND, JSON.stringify(round)); } catch { /* a private window */ }
+      onTune();
+    }
+    function go() {
+      if (!on || document.hidden) return audio.pause();
+      if (Date.now() < again) return;
+      if (!now || audio.ended || audio.error) next();
+      if (audio.paused) audio.play().catch(() => {});
+    }
+    audio.addEventListener("ended", go);
+    audio.addEventListener("playing", () => { failed = 0; });
+    audio.addEventListener("error", () => { if (++failed >= tunes.length) { failed = 0; again = Date.now() + 15000; } go(); });
+    document.addEventListener("visibilitychange", go); addEventListener("pageshow", go); addEventListener("pagehide", () => audio.pause());
+    return { setEnabled(v) { on = v; go(); }, skip() { next(); go(); }, get now() { return now; } };
+  }
+  let onTune = () => {};
   function play() {
     if (silent || document.hidden) return;
     const on = level.music > 0;
@@ -38,9 +73,9 @@ const CatanOptions = (() => {
       if (!Engine) return;
       context = new Engine(); output = context.createGain(); output.connect(context.destination);
     }
-    if (output) output.gain.value = level.music / 100 * .44;
+    if (output) { output.gain.cancelScheduledValues(0); output.gain.value = loudness(); }
     if (context?.state === "suspended") context.resume().catch(() => {});
-    if (on && !player) player = gameBgm.connect(context, output);
+    if (on && !player) player = tableTheme.theme === "original" ? jukebox() : gameBgm.connect(context, output); // a board theme has music of its own
     player?.setEnabled(on);
   }
   for (const type of ["click", "keydown", "pointerup"]) document.addEventListener(type, (e) => { if (e.isTrusted) play(); }, true);
@@ -58,15 +93,22 @@ const CatanOptions = (() => {
 
   // ---- The window ----
   const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || "" });
-  function slider(name, k, said) {
+  function slider(name, k, said, more = "") {
     const row = make("label", "optRow"), head = make("span", "optHead", name), value = make("output", ""), range = make("input", "");
     const tell = () => { value.textContent = level[k] ? level[k] : "끔"; };
     Object.assign(range, { type: "range", min: 0, max: 100, step: 5, value: level[k], name: k });
     range.setAttribute("aria-label", name);
-    range.oninput = () => { level[k] = +range.value; tell(); play(); };
+    range.oninput = () => { level[k] = +range.value; tell(); play(); onTune(); };
     range.onchange = () => { keep(); said?.(); };
-    tell(); head.append(value); row.append(head, range);
+    tell(); head.append(more, value); row.append(head, range);
     return row;
+  }
+  // Which piece is playing, and a key for the next one.
+  function tune() {
+    const key = make("button", "optTune"), names = { village: "마을", settlers: "개척자", guild: "길드" };
+    onTune = () => { const [who, n] = (player?.now || "").split("-"); key.textContent = (names[who] ? "♪ " + names[who] + " " + +n + "번 · " : "♪ ") + "다음 곡"; key.disabled = !player?.skip || !level.music; };
+    key.type = "button"; key.title = tunes.length + "곡을 무작위로 이어서 들려줍니다"; key.onclick = (e) => { e.preventDefault(); player?.skip(); }; onTune();
+    return key;
   }
   function speed() {
     const row = make("div", "optRow"), head = make("span", "optHead", "카드 이동 속도"), value = make("output", ""), steps = make("div", "optSteps"), ends = make("span", "optEnds"), { paces, usual } = CatanShow;
@@ -99,7 +141,7 @@ const CatanOptions = (() => {
     GameSpeed.mount(pace, { label: "전체 게임 속도", note: "주사위, 말, AI 속도. 모든 게임에 적용됩니다." });
     close.type = "button"; close.onclick = () => box.close();
     const left = make("div", "optColumn"), right = make("div", "optColumn"), last = make("div", "optColumn");
-    left.append(speed(), slider("배경 음악", "music"), slider("효과음", "effects", () => CatanLook.sound("give")));
+    left.append(speed(), slider("배경 음악", "music", null, tune()), slider("효과음", "effects", () => CatanLook.sound("give")));
     const map = [clear(),
       toggle("숫자에 자원 이름 보이기", "names", table.names, (v) => { set("names", v); told(); }),
       toggle("평면으로 보기", "flat", !angled, () => { mapAngle.onclick(); told(); }),
@@ -117,5 +159,5 @@ const CatanOptions = (() => {
   }
   const key = document.getElementById("optionsKey");
   if (key) key.onclick = open;
-  return { open, play, level, table, set, follow: dress, get effects() { return effects(); } };
+  return { open, play, duck, get tune() { return player?.now || null; }, level, table, set, follow: dress, get effects() { return effects(); } };
 })();

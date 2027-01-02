@@ -53,7 +53,7 @@ JOBS['dev-back'] = ((336, 470), 'card', '발전 카드 뒷면', ['dev-back'])
 for k, text in {'sheep': '걷다가 풀을 뜯는 양', 'corn': '바람에 흔들리는 벼 한 포기', 'woodcutter': '그루터기에 도끼질하는 나무꾼', 'digger': '점토를 삽으로 퍼내는 사람', 'miner': '바위를 곡괭이로 캐는 광부',
                 'fish': '물 위로 뛰어오르는 물고기', 'dolphin': '물 위로 솟는 돌고래', 'gull': '날갯짓하는 갈매기'}.items():
     JOBS['life-' + k] = ((1280, 160), 'film', text, ['life-' + k])
-for k, text in {'walker': '걸어가는 마을 사람', 'cheer': '두 팔을 들고 환호하는 마을 사람'}.items():
+for k, text in {'walker': '걸어가는 마을 사람', 'cheer': '두 팔을 들고 환호하는 마을 사람', 'weep': '도둑이 온 땅 옆에 서서 눈물을 쏟는 마을 사람', 'bow': '도둑이 온 땅 옆에 엎드려 통곡하는 마을 사람'}.items():
     JOBS['life-' + k] = ((1280, 160), 'film', text, [f'life-{k}-{s}' for s in range(4)])
 for k, steps in {'wood': ('통나무 더미', '오두막', '제재소'), 'brick': ('벽돌 더미', '가마', '벽돌 공장'), 'wool': ('울타리', '헛간', '큰 목장'), 'grain': ('볏단', '곳간', '풍차'), 'ore': ('광석 수레', '광산 입구', '제련소')}.items():
     for v, text in enumerate(steps): JOBS[f'grow-{k}-{v + 1}'] = ((160, 160), 'figure', f'주사위로 발전한 땅 {v + 1}단계: {text}', [f'grow-{k}-{v + 1}'])
@@ -68,7 +68,8 @@ if SET in ('codex', 'now'):
             for view in ('tilt', 'top'): JOBS[f'up-{k}-{n}-{view}'] = ((400, 438), 'land-' + view, f'업그레이드된 땅 {n}단계: {text}', [f'up-{k}-{n}-{view}'])
 SOUNDS = {'grow': ('땅이 발전해 건물이 섬: 망치질 뒤 밝은 소리', 1.5), 'dice': ('주사위가 나무판에 구름', 1.6), 'land': ('나온 땅이 빛남', 1.5), 'cheer': ('마을 사람들의 짧은 환호', 1.5), 'show': ('카드가 떠오름', 1), 'give': ('카드가 손에 들어옴', .8), 'trade': ('교환 성사', 1.5),
           'road': ('도로를 놓음', 1), 'village': ('마을을 놓음', 1), 'city': ('도시를 놓음', 1.5), 'ship': ('배를 띄움', 1.5), 'robber': ('도둑이 움직임', 2), 'recruit': ('기사를 세움', 1.2), 'activate': ('기사가 깨어남', 1.2),
-          'life-wood': ('도끼질', 1.5), 'life-brick': ('삽질', 1.5), 'life-wool': ('양 울음', 1.5), 'life-grain': ('벼가 바람에 스침', 1.5), 'life-ore': ('곡괭이질', 1.5)}
+          'life-wood': ('도끼질', 1.5), 'life-brick': ('삽질', 1.5), 'life-wool': ('양 울음', 1.5), 'life-grain': ('벼가 바람에 스침', 1.5), 'life-ore': ('곡괭이질', 1.5),
+          'work-wood': ('나온 땅에서 일하는 소리: 도끼질과 쓰러지는 나무', 6), 'work-brick': ('벽돌을 쌓고 흙손으로 긁는 소리, 가마 불', 6), 'work-wool': ('양 떼와 방울', 6), 'work-grain': ('바람에 스치는 이삭과 낫질', 6), 'work-ore': ('갱도의 곡괭이질과 광차', 6)}
 
 
 def file(name): return os.path.join(HERE, name + '.webp')

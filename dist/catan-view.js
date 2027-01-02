@@ -165,6 +165,14 @@ mapAngle.onclick=()=>{
   mapAngle.setAttribute('aria-pressed',String(angled));
   render();
 };
+// The berths of the shared screen, reckoned once for an island and the shape of its window.
+function sharedBerths(ports,homes){
+  const box=$('board'),W=box.clientWidth,H=box.clientHeight;
+  if(!W||!H||!islandRelief.pictured)return null;
+  const key=[W,H,angled,ports,homes.length].join();
+  if(sharedBerths.key!==key){sharedBerths.key=key;sharedBerths.found=islandRelief.berths(ports,homes,angled,W,H,[178,58]);}
+  return sharedBerths.found;
+}
 function board(interactive){
   const s=state,P=v=>angled?islandRelief.point(300+v.x*55,277+v.y*55):[300+v.x*55,277+v.y*55];
   const placing=interactive&&locationKinds.includes(selected);
@@ -178,20 +186,21 @@ function board(interactive){
   const flat=v=>[300+v.x*55,277+v.y*55],tiles=[...s.tiles.entries()].sort(([,a],[,b])=>a.y-b.y||a.x-b.x),land=tiles.filter(([,t])=>t.res!==-2);
   const ground=[],signposts=[];
   ground.push(islandRelief.coast(land.map(([,t])=>flat(t)),tiles.filter(([,t])=>t.res===-2).map(([,t])=>flat(t)),angled));
-  const signs=[],piers=[];
-  for(const e of s.edges)if(e.port!=null){
+  const signs=[],piers=[],ports=s.edges.filter(e=>e.port!=null),homes=land.map(([,t])=>P(t)),shared=window.BoardTv?.mode==='tv'?sharedBerths(ports.map(e=>[P(s.nodes[e.a]),P(s.nodes[e.b])]),homes):null;
+  board.berths=[]; // where the ships lie, for those who walk there (catan-life.js)
+  for(const [i,e] of ports.entries()){
     const a=P(s.nodes[e.a]),b=P(s.nodes[e.b]);
     // Away from the land tile the harbour belongs to.
-    const at=islandRelief.berth(a,b,P(s.tiles[e.adjacent.find(j=>s.tiles[j].res!==-2)]),land.map(([,t])=>P(t)));
-    signs.push(at);
+    const at=shared?.at[i]||islandRelief.berth(a,b,P(s.tiles[e.adjacent.find(j=>s.tiles[j].res!==-2)]),homes);
+    signs.push(at);board.berths.push({at,port:e.port,ends:[e.a,e.b]});
     piers.push(islandRelief.quay(a,b,at,e.port));
     // Both corners trade here. The bridge nearer to the eye is drawn last.
-    for(const [n,p] of [[e.a,a],[e.b,b]].sort((p,q)=>p[1][1]-q[1][1]))piers.push(islandRelief.pier(p,at,colors[s.nodes[n].owner],angled,e.port));
+    for(const [n,p,q] of [[e.a,a,b],[e.b,b,a]].sort((p,q)=>p[1][1]-q[1][1]))piers.push(islandRelief.pier(p,at,q,colors[s.nodes[n].owner],angled,e.port));
   }
   for(const [j,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled,j));
   for(const [j,t] of land)ground.push(islandRelief.rim(t,...flat(t),angled,j));
   let sign=0;
-  for(const e of s.edges)if(e.port!=null){const [x,y]=signs[sign++];
+  for(const e of ports){const [x,y]=signs[sign++];
 signposts.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:1'));}
   for(const [j,t] of land)signposts.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled,j));
   // Everything that stands on it, from the back to the front.
@@ -239,6 +248,7 @@ signposts.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+'
   // The whole island with its harbours and the water around it.
   const edge=s.nodes.map(P),xs=[...edge.map(p=>p[0]),...signs.flatMap(p=>[p[0]-18,p[0]+18])],ys=[...edge.map(p=>p[1]),...signs.flatMap(p=>islandRelief.pictured?[p[1]-12,p[1]-4]:[p[1]])],x0=Math.min(...xs)-14,y0=Math.min(...ys)-26;
   cameraHome=[x0,y0,Math.max(...xs)+14-x0,Math.max(...ys)+22-y0].map(Math.round);
+  if(shared)cameraHome=shared.view.map(v=>Math.round(v*10)/10);
   cameraAim=null;
   if(aim&&aimSpot){const [x,y]=P(spotOf(aim)),{fx,fy,w,h}=aimSpot;cameraAim=[x-fx*w,y-fy*h,w,h];}
   // Only the part that changed is drawn again: painting the island would cost the frames of whatever moves over it.

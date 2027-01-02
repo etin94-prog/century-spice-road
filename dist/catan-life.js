@@ -87,6 +87,11 @@ const CatanLife = (() => {
       for (const [c, m] of [[INK, 1.3], ["#eceff3", 0]]) { for (const lx of [3.8, 5.4, 8.6, 10]) line(x, c, 1.2 + m, [lx, 7.4], [lx, 11.2 - (m ? 0 : .5)]); line(x, c, 4 + m, [4.2, 6.4], [9.2, 6.2]); spot(x, c, 11, 4.2, 1.8 + m / 2, 1.6 + m / 2); line(x, c, .9 + m, [11.6, 5.6], [11.4, 7.2]); }
       line(x, INK, 1.5, [10.6, 2.8], [9.4, 1], [7.8, .9]); line(x, "#8b7a5f", .7, [10.6, 2.8], [9.4, 1], [7.8, .9]); spot(x, "#0d0805", 11.5, 3.9, .4);
     } },
+    crate: { w: 9, h: 7.4, draw(x, tint) { x.fillStyle = INK; x.fillRect(0, 0, 9, 7.4); x.fillStyle = tint; x.fillRect(.9, .9, 7.2, 5.6); x.fillStyle = "#ffffff59"; x.fillRect(.9, .9, 7.2, 1.5); line(x, "#3a2312aa", .8, [1, 4], [8, 4]); line(x, "#3a2312aa", .8, [4.5, 1], [4.5, 6.4]); } },
+    haze: { w: 30, h: 17, draw(x) {
+      for (let i = 0; i < 7; i++) { const g = x.createLinearGradient(0, 0, 0, 17), cx = 3 + i * 4; g.addColorStop(0, "#fff7e000"); g.addColorStop(.5, i % 2 ? "#fffbeed0" : "#ffe3b0a8"); g.addColorStop(1, "#fff7e000"); x.strokeStyle = g; x.lineWidth = 2.5; x.beginPath(); for (let y = 0; y <= 17; y++) x.lineTo(cx + Math.sin(y * .75 + i * 1.3) * 1.5, y); x.stroke(); }
+    } },
+    weed: { w: 11, h: 11, draw(x) { spot(x, "#3b291955", 5.5, 5.5, 4.6); for (let i = 0; i < 9; i++) { x.strokeStyle = i % 3 ? "#8a6a42" : "#4b341f"; x.lineWidth = .75; x.beginPath(); x.ellipse(5.5, 5.5, 4.7, 1.2 + (i % 4) * 1, i * .7, 0, 6.3); x.stroke(); } } },
     sparks: { w: 62, h: 34, draw(x) { [[6, 20], [17, 7], [27, 25], [38, 5], [47, 22], [57, 11]].forEach(([a, b], i) => { spot(x, "#ffcf4a40", a, b, 3.6); spot(x, "#ffe98a90", a, b, 1.9); spot(x, i % 2 ? "#fffbe0" : "#fff2a0", a, b, 1); }); } },
     axe: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 5], [10, 5]); line(x, "#c08a4c", 1.2, [1.2, 5], [10, 5]); x.fillStyle = INK; x.fillRect(7.6, 3.2, 4, 4.6); x.fillStyle = "#e4ebee"; x.fillRect(8.2, 3.8, 2.8, 3.4); } },
     pick: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 4], [9.6, 4]); line(x, "#c08a4c", 1.2, [1.2, 4], [9.6, 4]); line(x, INK, 2.5, [8.6, .8], [10.2, 4], [8.6, 7.2]); line(x, "#e4ebee", 1.3, [8.6, 1], [10.2, 4], [8.6, 7]); } },
@@ -96,7 +101,7 @@ const CatanLife = (() => {
     const a = art[name] || { w: 9, h: 16, draw(x) { line(x, INK, 2.6, [2.4, 7.6], [1.6, 10.4]); line(x, INK, 2.6, [6.6, 7.6], [7.4, 10.4]); line(x, "#f0c79a", 1.4, [2.4, 7.6], [1.6, 10.4]); line(x, "#f0c79a", 1.4, [6.6, 7.6], [7.4, 10.4]); body(x, 4.5, 15.5, coat, "#5b3619"); } };
     const sharp = Math.min(3, devicePixelRatio || 1) * unit, c = Object.assign(document.createElement("canvas"), { width: Math.ceil(a.w * sharp), height: Math.ceil(a.h * sharp) }), x = c.getContext("2d");
     x.scale(sharp, sharp); x.lineCap = x.lineJoin = "round";
-    a.draw(x);
+    a.draw(x, coat);
     c.style.width = a.w * unit + "px"; c.style.height = a.h * unit + "px";
     return { c, w: a.w * unit, h: a.h * unit };
   }
@@ -184,6 +189,82 @@ const CatanLife = (() => {
     return [place(f || picture("walker", u * .8, coat), at(0, 12 + i * 5), stroll(u, side), 9500 + chance(k + i * 50) * 3500, chance(k * 3 + i)), ...(f ? [f.steps] : [])];
   });
 
+  // ---- On the roads: whoever has one walks it to its end and back, and who lives at a harbour carries goods to its ship. ----
+  // The longest way over the owner's own roads from a corner, past nobody else's house. not: an edge it may not begin with.
+  function way(s, k, owner, not = -1) {
+    let best = [];
+    const go = (n, seen, edges) => {
+      if (edges.length > best.length) best = edges;
+      if (edges.length > 4) return;
+      s.edges.forEach((e, j) => {
+        if (e.owner !== owner || e.ship || (!edges.length && j === not) || (e.a !== n && e.b !== n)) return;
+        const m = e.a === n ? e.b : e.a;
+        if (!seen.includes(m) && !(s.nodes[m].owner >= 0 && s.nodes[m].owner !== owner)) go(m, [...seen, m], [...edges, j]);
+      });
+    };
+    go(k, [k], []);
+    let at = k;
+    return { first: best[0] ?? -1, nodes: [k, ...best.map((j) => (at = s.edges[j].a === at ? s.edges[j].b : s.edges[j].a))] };
+  }
+  // There and back at an even pace, with a rest at both ends. points: pixels of the layer, the feet.
+  function travel(e, points, unit, k) {
+    const way = [...points, ...points.slice(0, -1).reverse()], turn = points.length - 1, step = way.map((p, i) => (i ? Math.hypot(p.x - way[i - 1].x, p.y - way[i - 1].y) / unit / 11 : 0)), rest = [1.1 + chance(k) * 1.5, 1.6], total = step.reduce((a, b) => a + b, 0) + rest[0] + rest[1];
+    return place(e, { x: 0, y: 0 }, (put) => {
+      const frames = []; let t = 0, side = 1;
+      way.forEach((p, i) => {
+        t += step[i];
+        frames.push([p, side, t]);
+        if (i === turn) { t += rest[1]; frames.push([p, side, t]); }
+        const q = way[i + 1];
+        if (q && Math.abs(q.x - p.x) > .5) { const s = q.x < p.x ? -1 : 1; if (s !== side) { side = s; frames.push([p, side, t + .001]); } }
+      });
+      frames.push([way.at(-1), side, total]);
+      return frames.map(([p, side, t]) => ({ transform: put(p.x, p.y, " scaleX(" + side + ")"), offset: Math.min(1, t / total) }));
+    }, total * 1000, chance(k * 3 + 1));
+  }
+  const walker = (v, u, coat) => film("walker-" + v.owner, u, 15, 900) || picture("walker", u * .8, coat);
+  // The same with a crate of what the harbour trades on the head.
+  function porter(v, u, coat, hue) {
+    const e = walker(v, u, coat), box = document.createElement("div"), crate = picture("crate", u, hue);
+    Object.assign(box.style, { width: e.w + "px", height: e.h + "px" });
+    Object.assign(crate.c.style, { position: "absolute", left: (e.w - crate.w) / 2 + "px", top: -crate.h * .4 + "px" });
+    box.append(e.c, crate.c);
+    return { ...e, c: box };
+  }
+  const hue = (goods) => ["#3f9a4a", "#d8602c", "#eef0e4", "#f0b92e", "#9fb3c8"][goods] || "#e8cf9a";
+  // spot(x, y): a point of the drawing (catan-view.js) as pixels of the layer.
+  function onRoads(s, v, k, at, u, coat, spot) {
+    const made = [], add = (e, points, n) => made.push(travel(e, points, u, n), ...(e.steps ? [e.steps] : []));
+    const corner = (n) => at(n)(0, 5), home = at(k)(0, 10), long = way(s, k, v.owner), roads = long.nodes.length > 1 ? [long] : [];
+    if (v.level > 1 && roads.length) { const other = way(s, k, v.owner, long.first); if (other.nodes.length > 1) roads.push(other); }
+    roads.forEach(({ nodes }, i) => add(walker(v, u, coat), [home, ...nodes.slice(1).map(corner)], k + i * 40));
+    const berth = board.berths?.find((b) => b.ends.includes(k));
+    if (berth) {
+      const p = (n) => { const q = s.nodes[n], x = 300 + q.x * 55, y = 277 + q.y * 55; return angled ? islandRelief.point(x, y) : [x, y]; }, { at: deck } = islandRelief.course(p(k), berth.at, p(berth.ends.find((n) => n !== k)), angled);
+      add(porter(v, u, coat, hue(berth.port)), [home, ...[0, .12, .25, .38, .5, .62, .75, .88, 1].map((t) => spot(...deck(t))), spot(berth.at[0], berth.at[1] - 11)], k + 90);
+    }
+    return made.length ? made : onNode(v, k, at(k), u, coat);
+  }
+  // Beside the land the robber sits on nobody walks: one lies on the ground and wails, another stands there in tears.
+  function inGrief(v, k, at, u, coat) {
+    return (v.level > 1 ? [["bow", -17, 17], ["weep", 14, 15], ["bow", 3, 25]] : [["bow", -13, 18], ["weep", 14, 15]]).flatMap(([name, x, y], i) => {
+      const f = film(name + "-" + v.owner, u, name === "bow" ? 27 : 21, name === "bow" ? 1700 : 1100), e = f || picture("walker", u * .8, coat);
+      if (f) f.steps.motion.currentTime = chance(k + i * 9) * 1700;
+      return [place(e, at(x, y)), ...(f ? [f.steps] : [])];
+    });
+  }
+  // The desert: hot air that trembles over the ground, and a ball of dry twigs the wind drives across. Nothing else moves.
+  const shimmer = (u, high) => (put) => [[0, 3, .2, 1, .6], [.9, -2, .85, 1.06, .9], [-.9, -high * .45, 1, .96, 1.1], [.8, -high * .8, .6, 1.05, 1.25], [0, -high, 0, 1, 1.35]].map(([x, y, opacity, sx, sy], i) => ({ transform: put(x * u, y * u, " scale(" + sx + "," + sy + ")"), opacity: i ? opacity : 0, offset: i / 4 }));
+  const tumble = (u) => (put) => {
+    const frames = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12; frames.push({ transform: put((-36 + 72 * t) * u, (-8 * t - Math.abs(Math.sin(t * Math.PI * 4)) * 5 * (1 - t * .5)) * u, " rotate(" + t * 900 + "deg)"), opacity: i % 12 ? 1 : 0, offset: t * .42 }); }
+    return [...frames, { ...frames.at(-1), offset: 1 }];
+  };
+  const onWaste = (k, at, u) => [
+    ...[[-24, 8, 15], [4, -3, 19], [26, 12, 14], [-6, 25, 13]].map(([x, y, high], i) => place(picture("haze", u), at(x, y), shimmer(u, high), 3600 + chance(k + i) * 1500, chance(k * 3 + i), "50% 100%")),
+    place(picture("weed", u), at(0, 26), tumble(u), 15000 + chance(k) * 4000, .55 + chance(k * 5) * .3),
+  ];
+
   // ---- The sea: now and then a fish leaps, a dolphin rises, and gulls cross the sky. Most of the time it is empty. ----
   const leap = (u, far, high, part, turn) => (put) => {
     const frames = [{ transform: put(-far * u, 0, " rotate(" + -turn + "deg)"), opacity: 0 }];
@@ -231,11 +312,16 @@ const CatanLife = (() => {
     // dx and dy are units of the map around the place, as it is seen on the screen.
     const around = (v) => { const p = to(v.x, v.y); return (dx, dy) => ({ x: p.x - r.left + dx * unit, y: p.y - r.top + dy * unit }); };
     const wanted = new Map();
-    s.tiles.forEach((t, k) => { if (t.res >= 0 && k !== s.robber) wanted.set("t" + k, [where + "/" + t.res, () => onTile(t, k, around(t), unit), k]); });
+    const spot = (x, y) => ({ x: zero.x - r.left + (x - 300) * unit, y: zero.y - r.top + (y - 277) * unit }), robbed = s.tiles[s.robber]?.res >= 0 ? s.robber : -1;
+    s.tiles.forEach((t, k) => { if (t.res === -1) wanted.set("t" + k, [where, () => onWaste(k, around(t), unit), k]); if (t.res >= 0 && k !== s.robber) wanted.set("t" + k, [where + "/" + t.res, () => onTile(t, k, around(t), unit), k]); });
     // The ten richest lands have guests: more would cost frames on a weak television.
     if (!few) s.tiles.map((t, k) => [t, k, t.res >= 0 && k !== s.robber ? islandRelief.wealth(t) : 0]).filter((v) => v[2] > 2).sort((a, b) => b[2] - a[2] || a[1] - b[1]).slice(0, 10)
       .forEach(([t, k, level]) => wanted.set("g" + k, [where + "/" + t.res + "/" + (level > 7 ? 3 : level > 5 ? 2 : 1), () => onGrown(t, k, around(t), unit), k]));
-    s.nodes.forEach((v, k) => { if (v.owner >= 0) wanted.set("n" + k, [where + "/" + v.owner + "/" + v.level, () => onNode(v, k, around(v), unit, colors[v.owner])]); });
+    s.nodes.forEach((v, k) => {
+      if (v.owner < 0) return;
+      const sad = v.tiles.includes(robbed), berth = board.berths?.find((b) => b.ends.includes(k)), ways = sad ? "" : way(s, k, v.owner).nodes.join("-") + (berth ? "@" + berth.at : "");
+      wanted.set("n" + k, [where + "/" + v.owner + "/" + v.level + "/" + (sad ? "sad" : ways), () => (sad ? inGrief(v, k, around(v), unit, colors[v.owner]) : onRoads(s, v, k, (n) => around(s.nodes[n]), unit, colors[v.owner], spot))]);
+    });
     wanted.set("sea", [where + "/" + r.width.toFixed() + "x" + r.height.toFixed(), () => atSea(s, r.width, r.height, unit, (v) => { const p = to(v.x, v.y); return { x: p.x - r.left, y: p.y - r.top }; }, [...String(salt)].reduce((a, c) => a * 31 % 997 + c.charCodeAt(0), 7))]);
     for (const [id, item] of items) if (wanted.get(id)?.[0] !== item.key) { drop(item); items.delete(id); }
     const fresh = items.size > 0;

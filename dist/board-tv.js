@@ -1136,9 +1136,10 @@
       const facts = tag("tvFacts", ""), won = tag("tvPrizes", "");
       facts.append(...pieces(j).map((t) => tag("", t)), tag("", s.mode === "knights" ? "개선 " + q.tracks.join("·") : "기사 " + q.army));
       for (const [k, owner] of Object.entries(s.awards)) if (owner === j) won.append(CatanTrade.award(s, k, false));
-      row.append(facts);
-      if (won.firstChild) facts.append(won);
-      seat.append(tag("tvFlash", ""), name, tag("tvGain", ""), tag("tvPoints", Catan.points(s, j, over()) + "점"), row);
+      const side = tag("tvSide", "");
+      side.append(facts, ...(won.firstChild ? [won] : []), tag("tvGain", ""));
+      row.append(side);
+      seat.append(tag("tvFlash", ""), name, tag("tvPoints", Catan.points(s, j, over()) + "점"), row);
       return seat;
     }));
     const dice = $("tvDice") || Object.assign(document.createElement("div"), { id: "tvDice", className: "pipped" });

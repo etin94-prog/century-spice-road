@@ -448,3 +448,4 @@ html:is([data-tv], [data-pad]) #catanDisplayNote { display: none; }
 /* The number of a land: its disc lets the land through, and the less there is of it, the more the digit brings its own light edge. */
 .rel-disc { opacity: var(--disc, .5); } .rel-digit, .rel-pips { opacity: var(--digit, .85); stroke: #fff6da; paint-order: stroke; stroke-linejoin: round; } .rel-digit { stroke-width: 3.4px; } .rel-pips { stroke-width: 1.8px; }
 #board .starting .dusk { fill-opacity: .2; } .starting .rel-disc, .starting :is(.rel-digit, .rel-pips) { opacity: 1; } html:not(.landNames) .rel-ribbon:not([data-told]) { display: none; }
+.optTune { min-height: 30px; margin: -4px 0 -4px auto; padding: 2px 11px; border-radius: 9px; font-size: 13px; white-space: nowrap; }

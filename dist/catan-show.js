@@ -236,8 +236,24 @@ window.CatanShow = (() => {
     }
     e.animate([{ opacity: 0, transform: "scale(2.2)" }, { opacity: 1, transform: "scale(.9)", offset: .6 }, { opacity: 1, transform: "none" }], { duration: GameSpeed.ms(230), delay, fill: "both" });
     const beat = (x, a, b) => x?.animate([{ transform: "scale(" + a + ")" }, { transform: "scale(" + b + ")", offset: .35 }, { transform: "scale(" + a + ")" }], { duration: GameSpeed.ms(230) });
-    const people = cheer(v, m.a);
-    return { beat: () => { beat(e, 1, 1.4); beat(lit, 1.12, 1.4); }, away: () => { for (const x of [e, lit, ...people]) x?.remove(); } };
+    let people = [];
+    // high: over the land while it turns in the air, so that it never hides who lives there.
+    return { high: (on) => { for (const x of [e, lit]) x?.classList.toggle("high", on); }, cheer: () => { people = cheer(v, m.a); }, keep: (x) => { if (x) people.push(x); }, beat: () => { beat(e, 1, 1.4); beat(lit, 1.12, 1.4); }, away: () => { for (const x of [e, lit, ...people]) x?.remove(); } };
+  }
+  // What a building earns runs to it from the land in small lights, and how many cards it gets stands over its roof.
+  function earn(t, v, count, total) {
+    const a = nodeAt(t), b = nodeAt(v), unit = mapSvg().getScreenCTM().a, ms = Math.max(520, GameSpeed.ms(620)), add = (tag, name, more = {}) => document.body.appendChild(Object.assign(document.createElement(tag), { className: "tvFly " + name, ariaHidden: "true", ...more }));
+    for (let i = 0; i < 5; i++) {
+      const e = add("i", "tvSpark tvFlow"), at = (k, z) => "translate(" + (a.x + (b.x - a.x) * k) + "px," + (a.y + (b.y - a.y) * k - Math.sin(Math.PI * k) * unit * 9) + "px) scale(" + z + ")";
+      e.style.setProperty("--seat", colors[v.owner]);
+      track(e, [{ opacity: 0, transform: at(0, .5) }, { opacity: 1, transform: at(.3, 1.5), offset: .3 }, { opacity: 1, transform: at(.75, 1.3), offset: .75 }, { opacity: 0, transform: at(1, .6) }], i * 70, ms);
+    }
+    if (!count) return;
+    const badge = add("b", "tvEarn", { textContent: "+" + total });
+    badge.style.setProperty("--seat", colors[v.owner]); badge.style.setProperty("--ink", inks[v.owner]);
+    const put = (dy, k) => "translate(" + (b.x - badge.offsetWidth / 2) + "px," + (b.y - unit * 38 + dy) + "px) scale(" + k + ")";
+    badge.animate([{ opacity: 0, transform: put(10, .4) }, { opacity: 1, transform: put(0, 1.25), offset: .6 }, { opacity: 1, transform: put(0, 1) }], { delay: ms * .75, duration: 320, fill: "both" });
+    return badge; // it stays until the lights go on again
   }
   // The seat of a player; pile: the cards on it. Where it is scrolled away: the nearest edge of the screen.
   function seatBox(j, pile = false) {
@@ -263,17 +279,23 @@ window.CatanShow = (() => {
     const total = state.dice[0] + state.dice[1], chosen = rolled && total !== 7 ? state.tiles.filter((t, k) => t.num === total && k !== state.robber && t.res >= 0) : [];
     if (rolled) chosen.forEach((t) => { const k = state.tiles.indexOf(t); state.nodes.forEach((v, n) => { if (v.owner >= 0 && v.tiles.includes(k)) reap(k, n, v.level); }); });
     settled.forEach((n) => state.nodes[n].tiles.forEach((k) => reap(k, n, 1)));
+    const beside = state.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(state.tiles[k])));
+    // Each kind of land once, those that feed somebody first and for five seconds, the others only in passing.
+    const fed = (t) => beside.some((v) => v.tiles.includes(state.tiles.indexOf(t))), five = Math.min(5, Math.max(2.5, GameSpeed.ms(5000) / 1000)), heard = [];
+    for (const t of [...chosen].sort((a, b) => fed(b) - fed(a))) { const land = ["wood", "brick", "wool", "grain", "ore"][t.res === 8 ? 4 : t.res]; if (heard.length < 3 && !heard.some((w) => w.land === land)) heard.push(fed(t) ? { land, seconds: five, loud: .62 } : { land, seconds: five / 2, loud: .34 }); }
     const rings = new Map(), during = (ms, f) => wait(ms, () => { if (!hushed) f(); }); // cut short, nothing new appears
     let dark = null;
     const same = chosen.filter((t) => islandRelief.wealth(t) === islandRelief.wealth({ ...t, grown: t.grown - 1 })), better = rolled && chosen.length && mapSvg() ? prosper(chosen) : null;
     if (chosen.length && mapSvg()) {
-      during(after, () => { dark = lightUp(chosen, 0); sound("land"); for (const t of chosen) sound("life-" + ["wood", "brick", "wool", "grain", "ore"][t.res]); CatanLife.stir(chosen.map((t) => state.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
-      after += GameSpeed.ms(560);
+      during(after, () => { dark = lightUp(chosen, 0); sound("land"); if (!hushed) CatanLook.work(heard); CatanLife.stir(chosen.map((t) => state.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
+      after += GameSpeed.ms(360);
+      // Who lives there is lit before anything moves, and stays in sight over a land that turns.
+      during(after, () => beside.forEach((v) => { const r = ring(v, 0); r.high(true); rings.set(v, r); }));
+      after += GameSpeed.ms(beside.length ? 420 : 200);
       during(after - GameSpeed.ms(300), () => same.forEach(gleam));
       if (better) { const ms = Math.max(800, GameSpeed.ms(1500)); wait(after, () => better(ms)); after += ms; until(after + 60); }
-      const beside = state.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(state.tiles[k])));
-      during(after, () => { beside.forEach((v) => rings.set(v, ring(v, 0))); if (beside.length) sound("cheer"); });
-      if (beside.length) after += GameSpeed.ms(600);
+      during(after, () => { for (const [v, r] of rings) { r.high(false); r.cheer(); r.beat(); const n = state.nodes.indexOf(v), total = yields.filter((y) => y.n === n).length; chosen.filter((t) => v.tiles.includes(state.tiles.indexOf(t))).forEach((t, i) => r.keep(earn(t, v, !i && total, total))); } if (beside.length) sound("cheer"); });
+      if (beside.length) after += GameSpeed.ms(900);
     }
     yields.sort((a, b) => a.j - b.j);
     if (yields.length) wait(after + GameSpeed.ms(200), CatanLife.rest); // everybody looks at the cards now

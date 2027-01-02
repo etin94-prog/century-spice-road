@@ -39,6 +39,11 @@ button:focus-visible,select:focus-visible{outline:3px solid #ffda83;outline-offs
 #barKeys .pips button:disabled{opacity:.45}
 .pipField{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0}
 /* Catan: the turn wears the colour of its seat (catan-view.js colors). */
+/* Catan: a slim bar, the island gets the room. */
+[data-game=catan] #bar{min-height:max(32px,calc(var(--u)*3.8));padding-block:1px}
+[data-game=catan] #barTurn{font-size:max(16px,calc(var(--u)*2.3));line-height:1.25}
+[data-game=catan] :is(#barRound,#barLatest){font-size:max(13px,calc(var(--u)*1.85))}
+[data-game=catan] #barKeys button{min-height:max(28px,calc(var(--u)*3.3));padding-block:0;font-size:max(13px,calc(var(--u)*1.7));border-radius:8px}
 [data-game=catan] #barTurn{padding:2px .7em;border-radius:10px;color:#fff}
 [data-game=catan][data-actor="0"] #barTurn{background:#e5202b}
 [data-game=catan][data-actor="1"] #barTurn{background:#1c6dff}

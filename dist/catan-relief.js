@@ -98,8 +98,12 @@ const islandRelief = (() => {
   // Shallow water, a beach and the ground all tiles lie on. centres: the land tiles; seas: open water one may sail.
   function coast(centres,seas,angled){
     const d=centres.map(([x,y])=>hexagon(x,y,55,angled)).join(''),line=(w,c,o,dy=0)=>'<path d="'+d+'"'+(dy?' transform="translate(0 '+dy+')"':'')+' fill="'+c+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" opacity="'+o+'"/>';
+    // Deep to shallow in small steps, the foam, then the land as a slab: its shadow on the water, the cut earth in four
+    // layers from dark to light, and a sunlit edge of sand.
+    const mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*t))+')',slab=angled?[[17,'#07262c',.16,13],[13,'#07262c',.24,11.5],...Array.from({length:9},(_,i)=>[13,mix([50,31,18],[186,146,94],i/8),1,9.5-i])]:[[17,'#07262c',.26,4],[13,'#86603a',1,2]],shoal=Array.from({length:9},(_,i)=>line(52-i*3.6,mix([52,150,160],[178,236,214],i/8),.13+i*.018));
     return '<path d="'+seas.map(([x,y])=>hexagon(x,y,53,angled)).join('')+'" fill="#4aa3a8" fill-opacity=".16" stroke="#c9f0e4" stroke-opacity=".30" stroke-width="1"/>'+
-      line(44,'#4fb6b4',.28)+line(31,'#7fd3c4',.42)+line(21,'#c4ecd2',.55)+line(13,'#8a6540',1,angled?6:2)+line(13,'#efdca6',1)+line(3,'#66702f',1);
+      shoal.join('')+line(19.5,'#f2fff8',.34)+line(18,'#8fd8c6',.6)+
+      slab.map(([w,c,o,dy])=>line(w,c,o,dy)).join('')+line(13,'#e2c88c',1)+line(10.5,'#f7e9bd',1)+line(5,'#c9ab6c',1)+line(3,'#5d6a2e',1);
   }
   // The name of a land on a ribbon of its colour with the sign of what it yields: the five are told apart without reading.
   const ribbons=['#1d6a2a','#b8441b','#5c961c','#b57a05','#4a628a'],signs=['<path d="M0-4.6l3.6 4.4h-1.9l2.6 3.2h-3.5v1.6h-1.6v-1.6h-3.5l2.6-3.2h-1.9Z"/>','<path d="M-4.4-3.4h4v2.8h-4Zm4.9 0h3.9v2.8h-3.9Zm-2.6 3.6h4.4v2.8h-4.4Zm-2.3 0h1.5v2.8h-1.5Zm7.5 0h1.9v2.8h-1.9Z"/>','<path d="M-3.6 1.9a2 2 0 0 1-.3-3.7a2.2 2.2 0 0 1 3.3-1.6a2.2 2.2 0 0 1 3.4 1.2a2 2 0 0 1 .3 4.1h-.9v2h-1.2v-2h-2.6v2h-1.2v-2Z"/>','<path d="M-.5 4.4v-3.2q-2.7-.2-2.9-2.6q2 0 2.9 1.5v-1.1q-2.4-.6-2.3-2.8q1.7.3 2.3 1.5q-.3-1.5.5-2.7q.8 1.2.5 2.7q.6-1.2 2.3-1.5q.1 2.2-2.3 2.8v1.1q.9-1.5 2.9-1.5q-.2 2.4-2.9 2.6v3.2Z"/>','<path d="M-2.4-3.6h4.8l2.2 2.7l-4.6 5l-4.6-5Zm-.4 2.7l2.8 3l2.8-3Z" fill-rule="evenodd"/>'];
@@ -150,24 +154,78 @@ const islandRelief = (() => {
     const at=far=>[mx+(mx-ox)/d*far,my+(my-oy)/d*far],far=[54,46,38].find(far=>{const [x,y]=at(far);return lands.every(([X,Y])=>Math.hypot(x-X,y-Y)>72);})||32,[x,y]=at(far);
     return [x,y+12];
   }
-  // The footbridge from one corner to that ship: an arched deck on piles with a rail on both sides, and a wooden landing on
-  // the corner itself, as that is the place that trades here. Who has built there sees it in the colour of the seat.
-  // One harbour is one thing: the water between its two bridges has the colour of what it trades, and so have its decks,
-  // its landings (each with the sign of it) and the edge of its sign.
+  // On the shared screen the island shall be as large as the glass allows: no ship lies above or below it if it can lie in
+  // the free water beside it. Finds for every harbour a berth inside the smallest view that holds the whole island.
+  // ports: [a, b] corners; lands: middles; W, H: the map in pixels; dice: [w, h] of what lies in its lower left corner.
+  function berths(ports,lands,angled,W,H,dice=[0,0]){
+    const r=angled?rise:1,inside=(x,y,size)=>lands.some(([X,Y])=>{const dx=Math.abs(x-X),dy=Math.abs(y-Y)/r;return dx<.866*size&&dx*.577+dy<size;});
+    const hull=[[-26,-8],[26,-8],[-26,3],[26,3],[-24,14],[24,14],[0,14],[-20,-22],[20,-22],[-17,-33],[17,-33],[0,-36],[0,-10],[-12,14],[12,14]];
+    const xs=lands.map(v=>v[0]),ys=lands.map(v=>v[1]),x0=Math.min(...xs)-53,x1=Math.max(...xs)+53,y0=Math.min(...ys)-55*r-15,y1=Math.max(...ys)+55*r+17;
+    const mx=(x0+x1)/2,my=(y0+y1)/2,wide=Math.max(x1-x0,(y1-y0)*W/H);
+    // Everywhere a ship could lie, with how much one would like it: bridges of a good length, straight out from the shore.
+    const spots=ports.map(([a,b])=>{
+      const X=(a[0]+b[0])/2,Y=(a[1]+b[1])/2,list=[],own=berth(a,b,lands.reduce((p,q)=>Math.hypot(p[0]-X,p[1]-Y)<Math.hypot(q[0]-X,q[1]-Y)?p:q),lands);
+      for(let x=X-116;x<=X+116;x+=4)for(let y=Y-100;y<=Y+124;y+=4){
+        const la=Math.hypot(x-a[0],y-12-a[1]),lb=Math.hypot(x-b[0],y-12-b[1]),near=Math.min(la,lb),far=Math.max(la,lb);
+        if(near<26||far>118||hull.some(([p,q])=>inside(x+p,y+q,57)))continue;
+        if([a,b].some(p=>[.2,.3,.4,.5,.6,.7,.8].some(t=>inside(p[0]+(x-p[0])*t,p[1]+(y-12-p[1])*t,53))))continue;
+        const turn=Math.abs(Math.atan2((a[0]-x)*(b[1]-y+12)-(a[1]-y+12)*(b[0]-x),(a[0]-x)*(b[0]-x)+(a[1]-y+12)*(b[1]-y+12)));
+        list.push({x,y,cost:Math.max(0,far-66)+Math.max(0,44-near)*1.6+Math.max(0,.55-turn)*60+Math.hypot(x-own[0],y-own[1])*.15});
+      }
+      return list.sort((p,q)=>p.cost-q.cost);
+    });
+    const cross=(p,q,u,v)=>{const s=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);return s(p,q,u)*s(p,q,v)<0&&s(u,v,p)*s(u,v,q)<0;};
+    const clash=(i,p,j,q)=>{
+      if(Math.abs(p.x-q.x)<57&&Math.abs(p.y-q.y)<53)return true;
+      const P=[p.x,p.y-12],Q=[q.x,q.y-12],over=(c,to,s)=>[.15,.3,.45,.6,.75,.9].some(t=>Math.abs(c[0]+(to[0]-c[0])*t-s.x)<30&&Math.abs(c[1]+(to[1]-c[1])*t-s.y+11)<29);
+      return ports[i].some(c=>over(c,P,q)||Math.abs(c[0]-q.x)<30&&Math.abs(c[1]-q.y+11)<30||ports[j].some(d=>cross(c,P,d,Q)))||ports[j].some(d=>over(d,Q,p)||Math.abs(d[0]-p.x)<30&&Math.abs(d[1]-p.y+11)<30);
+    };
+    for(let k=1;k<1.5;k+=.02){
+      const w=wide*k,h=w*H/W,l=mx-w/2,t=my-h/2,dx=l+dice[0]/W*w,dy=t+h-dice[1]/H*h;
+      const free=spots.map(list=>list.filter(({x,y})=>x-28>l&&x+28<l+w&&y-38>t&&y+17<t+h&&!(x-28<dx&&y+15>dy)));
+      if(free.some(list=>!list.length))continue;
+      let order=ports.map((_,i)=>i).sort((i,j)=>free[i].length-free[j].length);
+      for(let tries=0;tries<14;tries++){
+        const at=[];let stuck=-1;
+        for(const i of order){const s=free[i].find(s=>order.every(j=>!at[j]||!clash(i,s,j,at[j])));if(!s){stuck=i;break;}at[i]=s;}
+        if(stuck<0)return {at:at.map(({x,y})=>[x,y]),view:[l,t,w,h]};
+        order=[stuck,...order.filter(i=>i!==stuck)];
+      }
+    }
+    return null;
+  }
+  // The footbridge from one corner to that ship: a slim deck that swings out over the water in a light arch, with rope rails
+  // and lanterns, and a round landing on the corner itself, as that is the place that trades here. Who has built there sees
+  // it in the colour of the seat. One harbour is one thing: both bridges, the landings (each with the sign of it), the
+  // water between them and the edge of its sign have the colour of what it trades.
   const goodsHue=goods=>goods<0?'#f4ead2':hues[goods],goodsInk=goods=>goods<0?'#173f45':ribbons[goods];
-  const quay=(a,b,[x,y],goods)=>'<path class="rel-quay" d="M'+a+'L'+x+' '+(y-12)+'L'+b+'Z" fill="'+goodsHue(goods)+'" fill-opacity=".5" stroke="'+goodsHue(goods)+'" stroke-opacity=".9" stroke-width="2" stroke-linejoin="round"/>';
-  function pier([ax,ay],[sx,sy],color,angled,goods){
-    const X=sx,Y=sy-12,far=Math.hypot(X-ax,Y-ay),ux=(X-ax)/far,uy=(Y-ay)/far,len=far-15,n=Math.max(5,Math.round(len/4.2)),f=v=>v.toFixed(1);
-    const s=ux<0?-1:1,nx=-uy*5*s,ny=Math.max(Math.abs(ux)*5*(angled?.8:1),0),lift=t=>angled?3+7*Math.sin(Math.PI*t):0;
-    // k: -1 the far side, 1 the near side; up: above the deck.
-    const at=(t,k,up=0)=>f(ax+ux*len*t+nx*k)+' '+f(ay+uy*len*t+ny*k-lift(t)-up),steps=Array.from({length:n+1},(_,i)=>i/n),side=(k,up)=>steps.map(t=>at(t,k,up)).join('L'),back=(k,up)=>[...steps].reverse().map(t=>at(t,k,up)).join('L');
-    const posts=steps.filter((_,i)=>i%2===0),tall=angled?6.5:0,rail=k=>(tall?'<path d="'+posts.map(t=>'M'+at(t,k)+'L'+at(t,k,tall)).join('')+'" stroke="#3a2312" stroke-width="1.7"/>':'')+'<path d="M'+side(k,tall)+'" stroke="#23140a" stroke-width="3.6"/><path d="M'+side(k,tall)+'" stroke="'+(color||goodsHue(goods))+'" stroke-width="2.1"/>';
+  // Its course: t 0 to 1, k -1 the far side, 1 the near side, up: above the deck. other: the other corner; it bends away from it.
+  function course([ax,ay],[sx,sy],[ox,oy],angled){
+    const X=sx,Y=sy-12,far=Math.hypot(X-ax,Y-ay)||1,ux=(X-ax)/far,uy=(Y-ay)/far,len=Math.max(8,far-17),side=(ox-ax)*-uy+(oy-ay)*ux>0?-1:1,bow=len*.13*side,s=ux<0?-1:1,high=angled?4+len*.07:0;
+    const at=(t,k=0,up=0)=>{
+      const c=4*t*(1-t),d=bow*4*(1-2*t)/len,tx=ux-uy*d,ty=uy+ux*d,m=Math.hypot(tx,ty);
+      return [ax+ux*len*t-uy*bow*c-ty/m*4.1*s*k,ay+uy*len*t+ux*bow*c+Math.max(Math.abs(tx/m)*4.1*(angled?.76:1),angled?.5:0)*k-(angled?2+high*c:0)-up];
+    };
+    return {len,at,drop:t=>angled?2+high*4*t*(1-t):0};
+  }
+  const quay=(a,b,[x,y],goods)=>'<path class="rel-quay" d="M'+a+'L'+x+' '+(y-12)+'L'+b+'Z" fill="'+goodsHue(goods)+'" fill-opacity=".3" stroke="'+goodsHue(goods)+'" stroke-opacity=".35" stroke-width="5" stroke-linejoin="round"/>';
+  function pier(a,ship,other,color,angled,goods){
+    const {len,at,drop}=course(a,ship,other,angled),[ax,ay]=a,f=v=>v.toFixed(1),p=(t,k,up)=>at(t,k,up).map(f).join(' '),hue=goodsHue(goods),rope=color||hue;
+    const n=Math.max(7,Math.round(len/3.1)),fine=Array.from({length:n+1},(_,i)=>i/n),side=(k,up)=>fine.map(t=>p(t,k,up)).join('L'),back=(k,up)=>[...fine].reverse().map(t=>p(t,k,up)).join('L');
+    const m=Math.max(2,Math.round(len/11)),posts=Array.from({length:m+1},(_,i)=>i/m),tall=angled?5.6:0,water=t=>{const [x,y]=at(t);return [x,y+drop(t)+5];};
+    // The rope hangs a little between its posts.
+    const rail=k=>{const d='M'+p(0,k,tall)+posts.slice(1).map((t,i)=>{const u=(t+posts[i])/2;return 'Q'+p(u,k,tall-(angled?2.6:0))+' '+p(t,k,tall);}).join('');
+      return (tall?'<path d="'+posts.map(t=>'M'+p(t,k)+'L'+p(t,k,tall+.9)).join('')+'" stroke="#2b190c" stroke-width="1.5"/>':'')+'<path d="'+d+'" stroke="#1d110899" stroke-width="2.5"/><path d="'+d+'" stroke="'+rope+'" stroke-width="1.5"/>';};
+    const lamp=(t,k)=>{const [x,y]=at(t,k,tall+2);return '<circle cx="'+f(x)+'" cy="'+f(y)+'" r="4" fill="#ffe08a" opacity=".28"/><circle cx="'+f(x)+'" cy="'+f(y)+'" r="1.6" fill="#fff4c2" stroke="#7a4a12" stroke-width=".6"/>';};
+    const shade=fine.map(t=>water(t).map((v,i)=>f(v+(i?3:2))).join(' ')).join('L'),ry=angled?6.4:8.6;
     return '<g class="rel-pier"'+(color?' data-own':'')+' fill="none" stroke-linejoin="round" stroke-linecap="round">'+
-      '<path d="M'+f(ax+2)+' '+f(ay+7)+'L'+f(ax+ux*len+2)+' '+f(ay+uy*len+7)+'" stroke="#06222a" stroke-width="9" opacity=".38"/>'+
-      (angled?'<path d="'+posts.slice(1).flatMap(t=>[-1,1].map(k=>'M'+at(t,k)+'V'+f(ay+uy*len*t+ny*k+6))).join('')+'" stroke="#3b2413" stroke-width="2.4"/><path d="'+posts.slice(1).map(t=>{const x=ax+ux*len*t+nx,y=ay+uy*len*t+ny+6.4;return 'M'+f(x-3.4)+' '+f(y)+'h6.8';}).join('')+'" stroke="#d8f6ee" stroke-width="1" opacity=".65"/><path d="M'+side(1,0)+'L'+back(1,-3.4)+'Z" fill="#6a4020" stroke="#2c1a0c" stroke-width=".8"/>':'')+
-      rail(-1)+'<path d="M'+side(-1,0)+'L'+back(1,0)+'Z" fill="#d9a968" stroke="#3a2312" stroke-width="1"/><path d="M'+side(-1,0)+'L'+back(1,0)+'Z" fill="'+goodsHue(goods)+'" opacity=".72"/><path d="'+steps.slice(1,-1).map(t=>'M'+at(t,-1)+'L'+at(t,1)).join('')+'" stroke="#7a4d26" stroke-width=".9"/>'+rail(1)+
-      '<ellipse cx="'+f(ax)+'" cy="'+f(ay+2.4)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="#3a2312"/><ellipse cx="'+f(ax)+'" cy="'+f(ay)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="'+goodsInk(goods)+'" stroke="'+(color||'#fff6da')+'" stroke-width="1.8"/>'+
-      (goods<0?'<text x="'+f(ax)+'" y="'+f(ay+.3)+'" fill="#fff6da" font-size="8">3:1</text>':'<g fill="#fff6da" stroke="none" transform="translate('+f(ax)+' '+f(ay)+') scale(1.15)">'+signs[goods]+'</g>')+'</g>';
+      '<path d="M'+shade+'" stroke="#06222a" stroke-width="11" opacity=".14"/><path d="M'+shade+'" stroke="#06222a" stroke-width="6.5" opacity=".26"/>'+
+      (angled?posts.slice(1).map(t=>{const [x,y]=water(t),[u,v]=at(t,.5);return '<path d="M'+f(u)+' '+f(v)+'L'+f(x)+' '+f(y)+'" stroke="#2b190c" stroke-width="2.6"/><path d="M'+f(u-.5)+' '+f(v)+'L'+f(x-.5)+' '+f(y)+'" stroke="#8d6038" stroke-width=".9"/><ellipse cx="'+f(x)+'" cy="'+f(y+.4)+'" rx="3.6" ry="1.2" stroke="#e2fbf4" stroke-width=".7" opacity=".6"/>';}).join('')+
+        '<path d="M'+side(1,0)+'L'+back(1,-2.6)+'Z" fill="#5a3519" stroke="#26150a" stroke-width=".7"/>':'')+
+      rail(-1)+'<path d="M'+side(-1,0)+'L'+back(1,0)+'Z" fill="#c4935a" stroke="#2e1b0d" stroke-width=".9"/><path d="M'+side(-.5,0)+'L'+back(.3,0)+'Z" fill="#ecc98f"/><path d="'+fine.slice(1,-1).map(t=>'M'+p(t,-1)+'L'+p(t,1)).join('')+'" stroke="#6b4422" stroke-width=".55" opacity=".75"/><path d="M'+side(.9,0)+'" stroke="#ffe9bd" stroke-width=".6" opacity=".8"/>'+rail(1)+
+      (angled?lamp(1,1)+lamp(posts[Math.round(m/2)],1):'')+
+      '<ellipse cx="'+f(ax)+'" cy="'+f(ay+2.6)+'" rx="9" ry="'+ry+'" fill="#06100d" opacity=".5"/><ellipse cx="'+f(ax)+'" cy="'+f(ay+1.3)+'" rx="8.6" ry="'+ry+'" fill="#7a5222"/><ellipse cx="'+f(ax)+'" cy="'+f(ay)+'" rx="8.6" ry="'+ry+'" fill="'+goodsInk(goods)+'" stroke="'+(color||'#f3d58e')+'" stroke-width="'+(color?2.1:1.4)+'"/><path d="M'+f(ax-6.2)+' '+f(ay-ry*.42)+'A7 '+f(ry*.8)+' 0 0 1 '+f(ax+6.2)+' '+f(ay-ry*.42)+'" stroke="#fff" stroke-width=".9" opacity=".5"/>'+
+      (goods<0?'<text x="'+f(ax)+'" y="'+f(ay+.3)+'" fill="#fff6da" font-size="7.4">3:1</text>':'<g fill="#fff6da" stroke="none" transform="translate('+f(ax)+' '+f(ay)+')">'+signs[goods]+'</g>')+'</g>';
   }
   // A harbour: a moored ship that shows what is traded there (goods: a resource, -1 for everything), and its rate.
   function harbour(x,y,goods,text){
@@ -197,5 +255,5 @@ const islandRelief = (() => {
   }
   // Every picture the table may need, fetched before it is needed.
   function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,cover,rim,coast,token,building,road,ship,knight,robber,harbour,berth,pier,quay,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
+  return {defs,tile,cover,rim,coast,token,building,road,ship,knight,robber,harbour,berth,berths,course,pier,quay,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
 })();
