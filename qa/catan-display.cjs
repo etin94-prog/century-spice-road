@@ -23,9 +23,17 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:8088/', shots = process.a
     const full = page.locator('#catanFull'), wide = page.locator('#catanWide'), note = page.locator('#catanDisplayNote');
     const on = () => page.evaluate(() => !!document.fullscreenElement), lit = key => key.getAttribute('aria-pressed');
     // Every key of the bar is whole, on one line and inside the map.
-    const keys = await page.locator('.mapViewBar button:visible').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(), m = b.closest('.map').getBoundingClientRect(); return { name: b.textContent, y: Math.round(r.y), tall: r.height, inside: r.left >= m.left && r.right <= m.right, whole: b.scrollWidth <= b.clientWidth + 1 }; }));
+    const keys = await page.locator('.mapViewBar button:visible').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(), m = b.closest('.map, header').getBoundingClientRect(); return { name: b.textContent, y: Math.round(r.y), tall: r.height, inside: r.left >= m.left && r.right <= m.right, whole: b.scrollWidth <= b.clientWidth + 1 }; }));
     assert.equal(keys.length, phone ? 4 : 3, JSON.stringify(keys));
-    assert(keys.every(k => k.inside && k.whole && k.tall >= 40 && k.y === keys[0].y), JSON.stringify(keys));
+    const long = phone && width > height;
+    assert(keys.every(k => k.inside && k.whole && k.tall >= (long ? 36 : 40) && k.y === keys[0].y), JSON.stringify(keys));
+    // On the long side everything stands on one line, and the map has all the height below it.
+    if (long) {
+      const at = await page.evaluate(() => { const h = document.querySelector('main > header'), m = document.querySelector('.map').getBoundingClientRect(); return { rows: [...h.querySelectorAll('a, button')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.y + r.height / 2); }), wide: h.scrollWidth - h.clientWidth, top: m.top, map: m.height, seats: document.querySelector('#scores').scrollHeight - document.querySelector('#scores').clientHeight }; });
+      assert(Math.max(...at.rows) - Math.min(...at.rows) <= 2 && at.wide <= 0 && at.top <= 44 && at.map >= height - 48 && at.seats <= 0, JSON.stringify(at));
+    }
+    // Every player's cards, knights and points can be read, and they are right.
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#scores > span')].map(e => ['.res b', '.dev b', '.army b', '.seatPoints'].map(q => e.querySelector(q).textContent))), await page.evaluate(() => state.players.map((p, j) => [p.hand, [...p.dev, ...p.fresh]].map(h => String(h.reduce((a, n) => a + n, 0))).concat(String(p.army), Catan.points(state, j, j === 0) + '점'))));
     if (shots) await page.screenshot({ path: shots + '/display-' + kind + '-' + width + '.png' });
     await full.click();
     await page.waitForTimeout(300);
@@ -51,7 +59,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:8088/', shots = process.a
     const back = page.locator('#mapNavigation button:visible').first();
     await back.waitFor();
     assert(await back.evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
-    assert.deepEqual([await full.isVisible(), await wide.isVisible()], [false, false]);
+    assert.deepEqual([await full.isVisible(), await wide.isVisible()], [long, long]); // on the long side they are not in its way
     assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#board .dusk').length, document.querySelectorAll('#board .halo').length > 0]), [1, true]);
     await back.click();
     assert(await full.isVisible());

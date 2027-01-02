@@ -322,13 +322,13 @@ const DiceKit=(()=>{
   const cut=()=>live?.end();
   // Height over the table in the course of a throw (0-1): one flight and ever smaller bounces. Then they roll.
   const HOPS=[[0,.27,1],[.27,.43,.4],[.43,.53,.15],[.53,.59,.05]],ROLLS=.5;
-  const height=u=>{for(const [a,b,h] of HOPS)if(u>=a&&u<b){const t=(u-a)/(b-a);return 4*h*t*(1-t);}return 0;};
+  const height=(u,hops)=>{for(const [a,b,h] of hops)if(u>=a&&u<b){const t=(u-a)/(b-a);return 4*h*t*(1-t);}return 0;};
   // A rolling cube hangs on its sides and falls over its edges.
   const tumble=(deg,much)=>deg-much*Math.sin(4*deg*RAD)/4/RAD;
   // spots: the dice as they will lie (lay). from: rects they leave (the hand), or one rect (a seat). area: the table, a
   // rect of the window they may cross. ms: how long they roll. landed(last): called as each one stops.
   // Returns {done, still}: done resolves when all lie; they then are exactly where the spots are.
-  function roll({spots,area,from,ms=1400,parent,landed}){
+  function roll({spots,area,from,ms=1400,parent,landed,hops=HOPS}){
     cut();rest();
     const n=spots.length,quiet=calm(),starts=Array.isArray(from)?from:[],one=Array.isArray(from)?null:from;
     const order=spots.map((_,i)=>i).sort(()=>Math.random()-.5),dice=lift(spots).map((d,k)=>{
@@ -337,7 +337,7 @@ const DiceKit=(()=>{
         big:Math.max(1.15,Math.min(2.3,area.height*some(.24,.3)/d.size)),small:starts[k]?starts[k].width/ROOM/d.size:.4,
         // Over a point in the open table, then back to where it comes to lie.
         mx:area.left+area.width*(.1+.8*(order.indexOf(k)+Math.random())/n),my:area.top+area.height*some(.25,.55),up:Math.min(area.height*.2,d.size*1.3),
-        spinX:-some(1150,1500),spinY:side*some(500,820),knocks:HOPS.map(h=>h[1]),side:null,beat:0,down:false};
+        spinX:-some(1150,1500),spinY:side*some(500,820),knocks:hops.map(h=>h[1]),side:null,beat:0,down:false};
     });
     let finish;const done=new Promise(ok=>finish=ok);
     const job={end(){if(live!==job)return;live=null;clearTimeout(late);air.end();finish();}};
@@ -353,11 +353,11 @@ const DiceKit=(()=>{
           if(u<1&&t-d.beat>85){d.beat=t;d.face=1+Math.floor(Math.random()*6);}
           to.put(u<1?{...d,value:d.face||1}:d,{});
         }else{
-          const g=1-Math.pow(1-u,2.5),h=height(u),w=(1-g)*(1-g),m=2*g*(1-g),much=.72*Math.min(1,Math.max(0,(u-.3)/.3)),ax=tumble(d.spinX*Math.pow(1-u,2),much),ay=d.spinY*Math.pow(Math.max(0,1-u/.72),2);
+          const g=1-Math.pow(1-u,2.5),h=height(u,hops),w=(1-g)*(1-g),m=2*g*(1-g),much=.72*Math.min(1,Math.max(0,(u-.3)/.3)),ax=tumble(d.spinX*Math.pow(1-u,2),much),ay=d.spinY*Math.pow(Math.max(0,1-u/.72),2);
           // On its edge a cube stands higher than on its side.
           const edge=d.size*.16*Math.abs(Math.sin(2*ax*RAD))*(much/.72);
           to.put(d,{x:w*d.ax0+m*d.mx+g*g*d.x,y:w*d.ay0+m*d.my+g*g*d.y,up:d.up*h+edge,z:(1+(d.big-1)*Math.min(1,h+m*.9))*(d.small+(1-d.small)*Math.min(1,u/.16)),dim:Math.min(1,u/.1)*(1-.6*h),ax,ay});
-          if(u>=d.knocks[0]){const k=HOPS.length-d.knocks.length;d.knocks.shift();play('land',{gain:[.8,.45,.25,.14][k],pan,pitch:some(-3,3)});}
+          if(u>=d.knocks[0]){const k=hops.length-d.knocks.length;d.knocks.shift();play('land',{gain:[.8,.45,.25,.14][k],pan,pitch:some(-3,3)});}
           const side=Math.round(ax/90);
           if(u>ROLLS&&d.side!==null&&side!==d.side)play('tip',{gain:.2+.35*u,pan,pitch:some(-2,2)});
           d.side=side;

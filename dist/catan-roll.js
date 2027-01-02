@@ -41,7 +41,8 @@ window.CatanRoll = (() => {
       const felt = open(seat, name), spots = white(DiceKit.lay(felt, { values: dice, player: 0, key, max: 84 }), dice[1]), home = document.querySelector('#scores [data-seat="' + seat + '"]') || document.getElementById("scores");
       felt.classList.add("rolling");
       const start = from?.length ? from : home.getBoundingClientRect(), seen = start.bottom > 0 || from ? start : { left: innerWidth / 2 - 20, top: 0, width: 40, height: 20 };
-      await DiceKit.roll({ spots, area: felt.getBoundingClientRect(), from: seen, ms: GameSpeed.ms(person ? 1250 : 850) }).done;
+      // One flight and then they roll to where they lie: they do not jump up again.
+      await DiceKit.roll({ spots, area: felt.getBoundingClientRect(), from: seen, ms: GameSpeed.ms(person ? 1250 : 850), hops: [[0, .36, 1]] }).done;
       if (mine !== turn) return false;
       felt.classList.remove("rolling");
       const sum = dice[0] + dice[1];

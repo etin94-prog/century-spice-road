@@ -300,16 +300,19 @@ window.CatanShow = (() => {
     const seat = $("scores").querySelector('[data-seat="' + j + '"]');
     if (!seat) return;
     let e = seat.querySelector(".gained");
-    if (!e) { e = Object.assign(document.createElement("i"), { className: "gained", ariaHidden: "true" }); seat.append(e); }
+    const count = seat.querySelector(".res b");
+    if (count) count.textContent = +count.textContent + 1;
+    if (!e) { e = Object.assign(document.createElement("i"), { className: "gained", ariaHidden: "true" }); (seat.querySelector(".res") || seat).append(e); }
     e.textContent = "+" + n;
     e.animate([{ transform: "scale(1.7)" }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+    e.animate([{ opacity: 1 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: GameSpeed.ms(3200), fill: "forwards" });
     seat.animate([{ filter: "brightness(1.7)" }, { filter: "none" }], { duration: 420 });
   }
   // Shows what the last move brought, over the island as it is drawn now. Returns how long it takes.
   function gains(before, { rolled = false, settled = [], holder = -1 }) {
     end();
     if (!mapSvg() || $("game").hidden || matchMedia("(prefers-reduced-motion:reduce)").matches) return 0;
-    const gain = state.players.map((p, j) => p.hand.map((n, r) => Math.max(0, n - before[j][r]))), got = gain.map(() => 0), held = [];
+    const gain = state.players.map((p, j) => p.hand.map((n, r) => Math.max(0, n - before[j][r]))), coming = gain.map((g) => g.reduce((a, n) => a + n, 0)), got = gain.map(() => 0), held = [];
     for (const card of holder < 0 ? [] : $("hand").querySelectorAll(".ccCard[data-res]")) {
       const r = +card.dataset.res, count = card.querySelector(".ccCount");
       if (count && gain[holder][r]) { held[r] = { count, n: state.players[holder].hand[r] - gain[holder][r] }; count.textContent = held[r].n; }
@@ -319,6 +322,8 @@ window.CatanShow = (() => {
       if (j === holder && held[r]) held[r].count.textContent = ++held[r].n;
     } });
     if (!crop.shown) return 0;
+    // The seats count up as the cards arrive.
+    coming.forEach((n, j) => { const b = $("scores").querySelector('[data-seat="' + j + '"] .res b'); if (b) b.textContent -= n; });
     crop.away(crop.after);
     wait(crop.after + 60, CatanLife.calm);
     return crop.after + 120;

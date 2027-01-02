@@ -489,9 +489,16 @@ function render(){
   $('scores').replaceChildren(...s.players.map((q,j)=>{
     const seat=document.createElement('span'),name=document.createElement('b');
     if(i===j)seat.className='current';seat.dataset.seat=j;seat.style.setProperty('--seat',colors[j]);
-    name.style.cssText=`background:${colors[j]};color:${inks[j]};padding:0 7px;border-radius:5px`;name.textContent=(j+1)+' · '+q.name;
-    const awards=Object.entries(s.awards).filter(([,owner])=>owner===j).map(([k])=>prizes[k]);
-    seat.append(name,'　'+Catan.points(s,j,visible===j||over)+'점',awards.length?' · '+awards.join(' · '):'');return seat;
+    name.style.cssText=`background:${colors[j]};color:${inks[j]};padding:0 7px;border-radius:5px`;const no=document.createElement('span');no.className='seatNo';no.textContent=(j+1)+' · ';name.append(no,q.name);
+const awards=Object.entries(s.awards).filter(([,owner])=>owner===j).map(([k])=>prizes[k]);
+    // What lies before a player for all to see: how many cards, face down, the knights that were played, and the prizes.
+    const sum=h=>h.reduce((a,n)=>a+n,0),won=q.dev[1]+q.fresh[1],tag=(cls,text,n)=>{const e=document.createElement('span'),b=document.createElement('b');e.className='seatCount '+cls;b.textContent=n;e.append(text+' ',b);return e;};
+    const points=document.createElement('strong'),cards=document.createElement('span');points.className='seatPoints';points.textContent=Catan.points(s,j,visible===j||over)+'점';cards.className='seatCards';
+    cards.append(tag('res','자원',sum(q.hand)),tag('dev',ck?'진보':'발전',ck?q.progress.length:sum(q.dev)+sum(q.fresh)),tag('army','기사',ck?s.nodes.filter(n=>n.knight?.owner===j).length:q.army));
+    // Cards with a point stay hidden until the end; I know my own.
+    if(won&&!ck&&(over||visible===j))cards.append(tag('vp','승점',won));
+    cards.append(...awards.map(t=>{const e=document.createElement('span');e.className='seatCount prize';e.textContent=t;return e;}));
+    seat.append(name,points,cards);return seat;
   }));
   $('who').textContent=over?p.name+' 승리':p.name+' 차례';
   const o=s.offer,bags=s.phase==='offer'?Catan.offerBags(o,p.hand.length):null;

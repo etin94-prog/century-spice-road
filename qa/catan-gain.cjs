@@ -50,6 +50,7 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     assert.deepEqual(after.told, after.more, label + ": every seat shows what it got");
     if (after.grown === 1) { assert(after.seen.tile >= 2, label + ": the land turns over"); assert.match(after.href, /up-\w+-1/, label); }
     assert.deepEqual(after.hand, after.held.filter((_, r) => r < after.hand.length), label + ": the hand is right again");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#scores .res b")].map((e) => +e.textContent)), await page.evaluate(() => state.players.map((p) => p.hand.reduce((a, n) => a + n))), label + ": the seats have counted up");
     assert.deepEqual(await clean(), [], label);
     // The next move does not wait: a tap ends the show, and the island is as it should be.
     await number();

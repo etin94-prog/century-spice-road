@@ -34,4 +34,10 @@
   for (const e of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(e, () => { if (!isFull()) turned = false; paint(); });
   full.type = wide.type = "button";
   bar.prepend(full, wide); bar.after(note); paint();
+  // On its long side a phone has no height to spare: the name of the game and the keys of the map join the one line on top.
+  if (window.parent !== window && /[?&](tv|pad)\b/.test(location.search)) return;
+  const header = document.querySelector("main > header"), low = matchMedia("(orientation: landscape) and (max-height: 600px)");
+  const guests = [document.querySelector(".heading"), document.getElementById("expansion"), bar].map((e) => { const home = document.createComment(""); e.before(home); return [e, home]; });
+  const settle = () => { const first = header.querySelector("a").nextSibling; for (const [e, home] of guests) low.matches ? header.insertBefore(e, first) : home.after(e); };
+  low.addEventListener("change", settle); settle();
 })();
