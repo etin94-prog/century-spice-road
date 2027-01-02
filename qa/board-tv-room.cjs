@@ -108,9 +108,14 @@ const secrets = (seat) => {
         stage = "bar";
         // The keys of the island are in the bar above it; two sets of pictures can be chosen there.
         const key = (name) => tv.getByRole("button", { name, exact: true });
-        await key("평면 보기").click();
-        await key("입체 보기").click();
-        await key("옵션").click();
+        await key("⚙ 옵션").click();
+        for (const on of [true, false]) {
+          await inner(tv).locator(".optDialog [name=flat]").setChecked(on);
+          await inner(phones[0]).waitForFunction((on) => angled !== on, on);
+        }
+        await inner(tv).locator(".optDialog [name=names]").setChecked(true);
+        await inner(phones[0]).waitForFunction(() => document.documentElement.classList.contains("landNames"));
+        await inner(tv).locator(".optDialog [name=names]").setChecked(false);
         assert.deepEqual(await inner(tv).locator(".lookCard").evaluateAll((all) => all.map((e) => e.dataset.look)), ["codex", "now"]);
         await inner(tv).locator('[data-look="now"]').click();
         await inner(phones[0]).waitForFunction(() => /art\/catan\//.test(CatanLook.file("village-0"))); // every phone follows
@@ -119,7 +124,7 @@ const secrets = (seat) => {
         // How fast the cards are shown, and both volumes, for everybody in the room.
         await inner(tv).locator(".optSteps button").nth(1).click();
         assert.equal(await inner(tv).evaluate(() => CatanShow.showPace()), 1.4);
-        assert.equal(await inner(tv).locator(".optDialog input[type=range]").count(), 2);
+        assert.equal(await inner(tv).locator(".optDialog input[type=range]").count(), 3);
         await shot(tv, "2-options");
         await inner(tv).locator(".optDialog > .primary").click();
       }

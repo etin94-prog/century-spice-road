@@ -3,7 +3,7 @@
 // art/catan/; catan-sets.js lists what each one holds (written by tools/catan-art.py). Whatever a set does not have yet
 // comes from the first one, so a half-finished set can be played with. Land, pieces, cards ... may come from different sets.
 const CatanLook = (() => {
-  const KEY = "catan-look", sets = (window.CATAN_SETS || []).map((s) => ({ ...s, has: new Set(s.files) }));
+  const KEY = "catan-look-2", sets = (window.CATAN_SETS || []).map((s) => ({ ...s, has: new Set(s.files) }));
   if (!sets.length) sets.push({ id: "now", name: "입체 구성품", files: [], has: new Set() });
   const base = sets[0], groups = { land: "땅과 바다", piece: "말과 건물", port: "항구", card: "카드", life: "움직이는 것들", sound: "효과음" };
   const groupOf = (name) => (/^(land-|up-|grow-|sea$|token$)/.test(name) ? "land" : /^port-/.test(name) ? "port" : /^(card-|dev-|prize-)/.test(name) ? "card" : /^life-/.test(name) ? "life" : /^snd-/.test(name) ? "sound" : "piece");

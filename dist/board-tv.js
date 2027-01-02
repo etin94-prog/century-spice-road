@@ -199,7 +199,7 @@
     render();
   }
   const views = () => Array.from({ length: plan.phones }, (_, seat) => ({
-    state: redact(seat), count, names: plan.names, phones: plan.phones, total: plan.total, salt: plan.salt, ...(catan ? { look: CatanLook.code, flat: !angled } : {}),
+    state: redact(seat), count, names: plan.names, phones: plan.phones, total: plan.total, salt: plan.salt, ...(catan ? { look: CatanLook.code, flat: !angled, names: CatanOptions.table.names, clear: CatanOptions.table.clear } : {}),
     ...(catan && actor() === seat ? { actions: Catan.choices(state) } : {}),
   }));
 
@@ -293,6 +293,7 @@
       state = view.state;
       if (view.look) CatanLook.follow(view.look); // the phone shows the pictures and the slant of the shared screen
       if (view.flat != null) angled = !view.flat;
+      if (view.clear != null) CatanOptions.follow(view);
       remote = { me: view.seat, on: actor() === view.seat && !view.toss, send: submit, actions: view.actions, drawn };
       if (moved) { selected = aim = cam = null; toldOf = "0"; }
       waiting = false;
@@ -1205,8 +1206,7 @@
     begin, views, actor, over, status, endMotion, moving,
     // The keys of the bar that belong to this game: [name, what it does].
     tools: () => (!catan || !live ? [] : [
-      [angled ? "평면 보기" : "입체 보기", () => { angled = !angled; render(); api.onChange?.(); }],
-      ["옵션", () => CatanOptions.open()],
+      ["⚙ 옵션", () => CatanOptions.open()],
     ]),
     look() { faces.clear(); if (tv && live) api.onChange?.(); },
     sound() { openPreferences(); },

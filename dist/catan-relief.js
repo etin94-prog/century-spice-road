@@ -113,9 +113,9 @@ const islandRelief = (() => {
   function token(t,x,y,name,robbed,angled,index=''){
     const [X,Y0]=angled?point(x,y):[x,y],Y=Y0+(angled?8:9),ry=angled?12.6:15.5,n=6-Math.abs(7-t.num),ink=hot(t)?'#c8231a':'#283632';
     const disc=pictured&&t.num&&CatanLook.picture('token'); // a set may bring a disc of its own
-    return (t.num?'<g class="rel-token"'+(robbed?' opacity=".62"':'')+'><ellipse cx="'+X+'" cy="'+(Y+4.5)+'" rx="17" ry="'+(ry+1)+'" fill="#10180f" opacity=".35"/>'+(disc?'<image href="'+disc+'" x="'+(X-18)+'" y="'+(Y-ry*1.16)+'" width="36" height="'+ry*2.32+'" preserveAspectRatio="none"/>':'<ellipse cx="'+X+'" cy="'+(Y+2.6)+'" rx="15.5" ry="'+ry+'" fill="#a98652"/><ellipse cx="'+X+'" cy="'+Y+'" rx="15.5" ry="'+ry+'" fill="#fff3d2" stroke="#d9bb80" stroke-width="1.2"/>')+''+
-      '<text x="'+X+'" y="'+(Y-2.2)+'" fill="'+ink+'" font-size="17.5">'+t.num+'</text><g fill="'+ink+'">'+Array.from({length:n},(_,i)=>'<circle cx="'+(X+(i-(n-1)/2)*4).toFixed(1)+'" cy="'+(Y+8)+'" r="1.5"/>').join('')+'</g></g>':'')+
-      ribbon(t,X,Y-(t.num?ry+7:0),name)+stars(t,X,Y+ry+3.6,index);
+    return (t.num?'<g class="rel-token"'+(robbed?' opacity=".62"':'')+'><g class="rel-disc"><ellipse cx="'+X+'" cy="'+(Y+4.5)+'" rx="17" ry="'+(ry+1)+'" fill="#10180f" opacity=".35"/>'+(disc?'<image href="'+disc+'" x="'+(X-18)+'" y="'+(Y-ry*1.16)+'" width="36" height="'+ry*2.32+'" preserveAspectRatio="none"/>':'<ellipse cx="'+X+'" cy="'+(Y+2.6)+'" rx="15.5" ry="'+ry+'" fill="#a98652"/><ellipse cx="'+X+'" cy="'+Y+'" rx="15.5" ry="'+ry+'" fill="#fff3d2" stroke="#d9bb80" stroke-width="1.2"/>')+'</g>'+
+      '<text class="rel-digit" x="'+X+'" y="'+(Y-2.2)+'" fill="'+ink+'" font-size="17.5">'+t.num+'</text><g class="rel-pips" fill="'+ink+'">'+Array.from({length:n},(_,i)=>'<circle cx="'+(X+(i-(n-1)/2)*4).toFixed(1)+'" cy="'+(Y+8)+'" r="1.5"/>').join('')+'</g></g>':'')+
+      '<g class="rel-ribbon"'+(name.includes('·')?' data-told':'')+'>'+ribbon(t,X,Y-(t.num?ry+7:0),name)+'</g>'+stars(t,X,Y+ry+3.6,index);
   }
   // The pieces: what part of its picture stands where. [left, right, below, above] the point it stands on, and board units per picture unit.
   const pieces={village:[-.62,.74,-.42,.78,34],city:[-.84,.96,-.52,1.10,31],road:[-.84,.90,-.66,.80,30],ship:[-.70,.82,-.36,.92,31],knight:[-.42,.62,-.34,.76,33],robber:[-.46,.76,-.36,1.02,38]};
@@ -143,6 +143,27 @@ const islandRelief = (() => {
   const ship=(x,y,owner)=>piece('ship','ship-'+owner,x,y+4);
   const knight=(x,y,owner,level,active)=>'<g'+(active?'':' opacity=".82"')+'>'+(active?'<ellipse cx="'+x+'" cy="'+(y+3)+'" rx="14" ry="8.5" fill="none" stroke="#ffe27a" stroke-width="2.5"/>':'')+piece('knight','knight-'+owner,x,y+3)+'<text x="'+x+'" y="'+(y+11)+'" font-size="9.5" fill="'+(active?'#ffe27a':'#fff')+'" stroke="#141d1e" stroke-width="2.6" paint-order="stroke">'+(active?'▲':'△')+level+'</text></g>';
   const robber=(x,y)=>piece('robber','robber',x,y);
+  // Where the ship of a harbour lies: well off the shore, straight out from the edge a-b of the land whose middle is own.
+  // Closer in where another island (lands: the middles of all lands) lies opposite.
+  function berth([ax,ay],[bx,by],[ox,oy],lands){
+    const mx=(ax+bx)/2,my=(ay+by)/2,d=Math.hypot(mx-ox,my-oy)||1;
+    const at=far=>[mx+(mx-ox)/d*far,my+(my-oy)/d*far],far=[54,46,38].find(far=>{const [x,y]=at(far);return lands.every(([X,Y])=>Math.hypot(x-X,y-Y)>72);})||32,[x,y]=at(far);
+    return [x,y+12];
+  }
+  // The footbridge from one corner to that ship: an arched deck on piles with a rail on both sides, and a wooden landing on
+  // the corner itself, as that is the place that trades here. Who has built there sees it in the colour of the seat.
+  function pier([ax,ay],[sx,sy],color,angled){
+    const X=sx,Y=sy-12,far=Math.hypot(X-ax,Y-ay),ux=(X-ax)/far,uy=(Y-ay)/far,len=far-15,n=Math.max(5,Math.round(len/4.2)),f=v=>v.toFixed(1);
+    const s=ux<0?-1:1,nx=-uy*5*s,ny=Math.max(Math.abs(ux)*5*(angled?.8:1),0),lift=t=>angled?3+7*Math.sin(Math.PI*t):0;
+    // k: -1 the far side, 1 the near side; up: above the deck.
+    const at=(t,k,up=0)=>f(ax+ux*len*t+nx*k)+' '+f(ay+uy*len*t+ny*k-lift(t)-up),steps=Array.from({length:n+1},(_,i)=>i/n),side=(k,up)=>steps.map(t=>at(t,k,up)).join('L'),back=(k,up)=>[...steps].reverse().map(t=>at(t,k,up)).join('L');
+    const posts=steps.filter((_,i)=>i%2===0),tall=angled?6.5:0,rail=k=>(tall?'<path d="'+posts.map(t=>'M'+at(t,k)+'L'+at(t,k,tall)).join('')+'" stroke="#3a2312" stroke-width="1.7"/>':'')+'<path d="M'+side(k,tall)+'" stroke="#23140a" stroke-width="3.6"/><path d="M'+side(k,tall)+'" stroke="'+(color||'#e2b777')+'" stroke-width="2.1"/>';
+    return '<g class="rel-pier"'+(color?' data-own':'')+' fill="none" stroke-linejoin="round" stroke-linecap="round">'+
+      '<path d="M'+f(ax+2)+' '+f(ay+7)+'L'+f(ax+ux*len+2)+' '+f(ay+uy*len+7)+'" stroke="#06222a" stroke-width="9" opacity=".38"/>'+
+      (angled?'<path d="'+posts.slice(1).flatMap(t=>[-1,1].map(k=>'M'+at(t,k)+'V'+f(ay+uy*len*t+ny*k+6))).join('')+'" stroke="#3b2413" stroke-width="2.4"/><path d="'+posts.slice(1).map(t=>{const x=ax+ux*len*t+nx,y=ay+uy*len*t+ny+6.4;return 'M'+f(x-3.4)+' '+f(y)+'h6.8';}).join('')+'" stroke="#d8f6ee" stroke-width="1" opacity=".65"/><path d="M'+side(1,0)+'L'+back(1,-3.4)+'Z" fill="#6a4020" stroke="#2c1a0c" stroke-width=".8"/>':'')+
+      rail(-1)+'<path d="M'+side(-1,0)+'L'+back(1,0)+'Z" fill="'+(color?'#f0c98a':'#c8965a')+'" stroke="#3a2312" stroke-width="1"/><path d="'+steps.slice(1,-1).map(t=>'M'+at(t,-1)+'L'+at(t,1)).join('')+'" stroke="#7a4d26" stroke-width=".9"/>'+rail(1)+
+      '<ellipse cx="'+f(ax)+'" cy="'+f(ay+2.4)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="#3a2312"/><ellipse cx="'+f(ax)+'" cy="'+f(ay)+'" rx="9.5" ry="'+(angled?7:9.5)+'" fill="#d9a968" stroke="'+(color||'#fff0c2')+'" stroke-width="1.6"/></g>';
+  }
   // A harbour: a moored ship that shows what is traded there (goods: a resource, -1 for everything), and its rate.
   function harbour(x,y,goods,text){
     const shown=pictured&&CatanLook.picture('port-'+(goods<0?'any':lands[goods])),w=text.length*5+9;
@@ -171,5 +192,5 @@ const islandRelief = (() => {
   }
   // Every picture the table may need, fetched before it is needed.
   function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,cover,rim,coast,token,building,road,ship,knight,robber,harbour,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
+  return {defs,tile,cover,rim,coast,token,building,road,ship,knight,robber,harbour,berth,pier,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
 })();

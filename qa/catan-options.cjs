@@ -63,9 +63,24 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     assert.equal(await page.locator(".tvLife > *").count(), 0);
     await page.locator('.optDialog select[name="gameSpeed"]').selectOption("3");
     assert.equal(await page.evaluate(() => GameSpeed.factor), 3);
+    // The map: the discs under the numbers are solid while the first places are chosen and let the land through afterwards;
+    // the names of the lands are only there when somebody wants them; the slant is in this window too.
+    const disc = () => page.evaluate(() => [".rel-disc", ".rel-digit"].map((q) => +getComputedStyle(document.querySelector("#board " + q)).opacity)), names = () => page.evaluate(() => [...document.querySelectorAll("#board .rel-ribbon")].filter((e) => getComputedStyle(e).display !== "none").length);
+    const phase = (to) => page.evaluate((to) => { const was = state.phase; state.phase = to; render(); return was; }, to), first = await phase("setupVillage");
+    assert.deepEqual(await disc(), [1, 1]);
+    await phase("turn"); assert.deepEqual(await disc(), [.5, .85]); assert.equal(await names(), 0);
+    await slide("clear", 100); assert.deepEqual(await disc(), [0, .7]);
+    await slide("clear", 30);
+    await page.locator('.optDialog [name="names"]').setChecked(true); assert.equal(await names(), 19);
+    await page.locator('.optDialog [name="flat"]').setChecked(true); assert.equal(await page.locator("#board .angledMap").count(), 0);
+    await phase(first);
+    // A harbour: two bridges that leave its corners and end at a ship off the shore; who built there sees it on the bridge.
+    const ports = await page.evaluate(() => { const was = state.nodes.map((v) => v.owner), n = state.edges.find((e) => e.port != null).a; state.nodes[n].owner = 0; render(); const out = [document.querySelectorAll(".rel-pier").length, state.edges.filter((e) => e.port != null).length, document.querySelectorAll(".rel-pier[data-own]").length]; state.nodes.forEach((v, i) => { v.owner = was[i]; }); render(); return [...out, was.filter((o, i) => o >= 0 && state.nodes[i].port != null).length]; });
+    assert.equal(ports[0], ports[1] * 2); assert.equal(ports[2], ports[3] + 1);
     // Everything is still so the next time.
     await page.reload(); await page.locator("#resume").click(); await open();
     assert.deepEqual(await page.evaluate(() => [CatanOptions.level.music, CatanOptions.level.effects, CatanShow.showPace(), CatanLife.on, GameSpeed.factor]), [70, 30, .34, false, 3]);
+    assert.deepEqual(await page.evaluate(() => [angled, CatanOptions.table.clear, CatanOptions.table.names, mapAngle.getAttribute('aria-pressed')]), [false, 30, true, "false"]);
     await close();
     assert.deepEqual(errors, [], label);
     await context.close();

@@ -222,26 +222,26 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const T = x.tv, figures = () => T.locator(".tvLife :is(canvas, .film)").count(), tools = () => T.evaluate(() => BoardTv.tools().map((t) => t[0])), press = (name) => T.evaluate((name) => BoardTv.tools().find((t) => t[0] === name)[1](), name);
     // Nothing to press lies over the map: these keys are in the bar above it.
     assert.equal(await T.locator(".map button:visible").count(), 0);
-    assert.deepEqual(await tools(), ["평면 보기", "옵션"]);
+    assert.deepEqual(await tools(), ["⚙ 옵션"]);
     for (let i = 0; i < 80 && !(await T.evaluate(() => Catan.choices(state).some((c) => c[0] === "roll"))); i++) await x.p.evaluate(() => (tv.actor() < tv.plan.phones ? tv.auto() : 0)), await x.p.waitForTimeout(20);
     await x.show("tv");
     await T.evaluate(() => { BoardTv.fast = false; render(); });
     const many = await figures(), moods = () => T.evaluate(() => [...new Set([...document.querySelectorAll(".tvLife :is(canvas, .film)")].flatMap((c) => c.getAnimations()).filter((a) => a.effect.getTiming().iterations === Infinity).map((a) => a.playState))]);
     assert(many > 15 && many < 130, "figures on the island: " + many);
     await x.p.waitForFunction(() => tv.hold() === 0);
-    const moves = async (on) => { await press("옵션"); await T.locator(".optDialog [name=life]").setChecked(on); await T.locator(".optDialog > .primary").click(); };
-    await moves(false);
+    const turn = async (name, on) => { await press("⚙ 옵션"); await T.locator(".optDialog [name=" + name + "]").setChecked(on); await T.locator(".optDialog > .primary").click(); };
+    await turn("life", false);
     assert.equal(await figures(), 0);
-    await moves(true);
+    await turn("life", true);
     assert.equal(await figures(), many);
     await x.shot("life", "tv");
     const spot = () => T.locator(".tvLife :is(canvas, .film)").last().evaluate((c) => c.style.transform), before = await spot();
-    await press("평면 보기");
+    await turn("flat", true);
     assert.notEqual(await spot(), before);
     // Seen flat the sea has other empty places: up to five fish and dolphins may come or go, nobody on land.
     assert(Math.abs(await figures() - many) <= 5, "figures seen flat: " + await figures() + " of " + many);
     await x.shot("life-flat", "tv");
-    await press("입체 보기");
+    await turn("flat", false);
     // Nine steps to the end of a long game, each with a picture of its own, and the next one is there before it is needed.
     const steps = await T.evaluate(async () => {
       const out = [], full = state.tiles.filter((t) => t.res >= 0 && t.num).length;

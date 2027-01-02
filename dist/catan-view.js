@@ -146,7 +146,7 @@ const compactMap=matchMedia('(max-width:600px), (orientation:landscape) and (max
 // Choosing a place on the island takes two taps: the first moves the map close to the place, the second one there settles it.
 // aim is that place, as the action it stands for. The place stays where it was touched while the map comes closer
 // (aimSpot: where in the frame, and how much of the island is in sight), so the same touch again means the same place.
-let aim=null, aimedAt=0, aimSpot=null, touchedAt=null, angled=true;
+let aim=null, aimedAt=0, aimSpot=null, touchedAt=null, angled=!CatanOptions.table.flat;
 const same=(a,b)=>!!a&&!!b&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 const careful=()=>compactMap.matches||window.BoardTv?.mode==='pad'||state.phase==='setupVillage'||state.phase==='setupRoad';
 // The three free corners whose numbers come up most, for the first settlements; ties go to the more varied land.
@@ -157,9 +157,11 @@ function richest(){
   return new Set(actions.filter(a=>a[0]==='village').map(a=>a[1]).sort((a,b)=>worth(b)-worth(a)).slice(0,3));
 }
 const mapAngle=$('mapAngle');
+mapAngle.setAttribute('aria-pressed',String(angled));
 mapAngle.onclick=()=>{
   cam=null;
   angled=!angled;
+  CatanOptions.set('flat',!angled);
   mapAngle.setAttribute('aria-pressed',String(angled));
   render();
 };
@@ -176,13 +178,14 @@ function board(interactive){
   const flat=v=>[300+v.x*55,277+v.y*55],tiles=[...s.tiles.entries()].sort(([,a],[,b])=>a.y-b.y||a.x-b.x),land=tiles.filter(([,t])=>t.res!==-2);
   const ground=[],signposts=[];
   ground.push(islandRelief.coast(land.map(([,t])=>flat(t)),tiles.filter(([,t])=>t.res===-2).map(([,t])=>flat(t)),angled));
-  const signs=[];
+  const signs=[],piers=[];
   for(const e of s.edges)if(e.port!=null){
-    const v=mid(e),a=P(s.nodes[e.a]),b=P(s.nodes[e.b]);
+    const a=P(s.nodes[e.a]),b=P(s.nodes[e.b]);
     // Away from the land tile the harbour belongs to.
-    const own=s.tiles[e.adjacent.find(j=>s.tiles[j].res!==-2)],out=Math.hypot(v.x-own.x,v.y-own.y),[x,y]=P({x:v.x+(v.x-own.x)/out*.55,y:v.y+(v.y-own.y)/out*.55});
-    signs.push([x,y]);
-    for(const [w,c] of [[5,'#4b3520'],[3,'#b98d58']])ground.push(`<path d="M${a} L${x},${y} L${b}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`);
+    const at=islandRelief.berth(a,b,P(s.tiles[e.adjacent.find(j=>s.tiles[j].res!==-2)]),land.map(([,t])=>P(t)));
+    signs.push(at);
+    // Both corners trade here. The bridge nearer to the eye is drawn last.
+    for(const [n,p] of [[e.a,a],[e.b,b]].sort((p,q)=>p[1][1]-q[1][1]))piers.push(islandRelief.pier(p,at,colors[s.nodes[n].owner],angled));
   }
   for(const [j,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled,j));
   for(const [j,t] of land)ground.push(islandRelief.rim(t,...flat(t),angled,j));
@@ -233,7 +236,7 @@ signposts.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+'
     if(careful())$('hint').append(aim?' 같은 자리를 한 번 더 누르면 확정합니다.':(best.size?' 빨간 자리는 자원이 잘 나오는 곳입니다.':'')+' 지도에서 자리를 두 번 누르면 놓입니다.');
   }
   // The whole island with its harbours and the water around it.
-  const edge=s.nodes.map(P),xs=[...edge.map(p=>p[0]),...signs.flatMap(p=>[p[0]-22,p[0]+22])],ys=[...edge.map(p=>p[1]),...signs.flatMap(p=>islandRelief.pictured?[p[1]-12,p[1]]:[p[1]])],x0=Math.min(...xs)-14,y0=Math.min(...ys)-26;
+  const edge=s.nodes.map(P),xs=[...edge.map(p=>p[0]),...signs.flatMap(p=>[p[0]-18,p[0]+18])],ys=[...edge.map(p=>p[1]),...signs.flatMap(p=>islandRelief.pictured?[p[1]-12,p[1]-4]:[p[1]])],x0=Math.min(...xs)-14,y0=Math.min(...ys)-26;
   cameraHome=[x0,y0,Math.max(...xs)+14-x0,Math.max(...ys)+22-y0].map(Math.round);
   cameraAim=null;
   if(aim&&aimSpot){const [x,y]=P(spotOf(aim)),{fx,fy,w,h}=aimSpot;cameraAim=[x-fx*w,y-fy*h,w,h];}
@@ -241,9 +244,10 @@ signposts.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+'
   const tall=!angled?[]:land.map(([j,t])=>islandRelief.cover(t,...flat(t),j,choosing?[]:s.edges.flatMap(e=>{
     const a=s.nodes[e.a],b=s.nodes[e.b];return e.owner>=0&&!e.ship&&e.adjacent.includes(j)&&Math.abs(a.x-b.x)>.1&&(a.y+b.y)/2<t.y?[[P(a),P(b),colors[e.owner]]]:[];})));
   let svg=mapSvg();
-  if(!svg){$('board').innerHTML='<svg viewBox="'+cameraHome.join(' ')+'" aria-label="카탄 섬 지도">'+islandRelief.defs+'<g class="ground"></g><g class="roads"></g><g class="tall"></g><g class="signposts"></g><g class="grown"></g><g class="things"></g></svg>';svg=mapSvg();board.drawn={};}
-  svg.setAttribute('class',angled?'angledMap':'');
-  for(const [part,text] of [['ground',ground.join('')],['roads',roads.sort((a,b)=>a[0]-b[0]).map(v=>v[1]).join('')],['tall',tall.join('')],['signposts',signposts.join('')],['grown',land.map(([j,t])=>islandRelief.grown(t,j,...flat(t),angled)).join('')],['things',bits.join('')]])if(board.drawn[part]!==text){svg.querySelector('.'+part).innerHTML=text;board.drawn[part]=text;}
+  if(!svg){$('board').innerHTML='<svg viewBox="'+cameraHome.join(' ')+'" aria-label="카탄 섬 지도">'+islandRelief.defs+'<g class="ground"></g><g class="piers"></g><g class="roads"></g><g class="tall"></g><g class="signposts"></g><g class="grown"></g><g class="things"></g></svg>';svg=mapSvg();board.drawn={};}
+  // At the start, when the first places are chosen, the numbers stand on their full discs (catan-options.js).
+  svg.setAttribute('class',(angled?'angledMap':'')+(/^setup/.test(s.phase)?' starting':''));
+  for(const [part,text] of [['ground',ground.join('')],['piers',piers.join('')],['roads',roads.sort((a,b)=>a[0]-b[0]).map(v=>v[1]).join('')],['tall',tall.join('')],['signposts',signposts.join('')],['grown',land.map(([j,t])=>islandRelief.grown(t,j,...flat(t),angled)).join('')],['things',bits.join('')]])if(board.drawn[part]!==text){svg.querySelector('.'+part).innerHTML=text;board.drawn[part]=text;}
   mapKeys(placing);
 }
 // The keys over the map: settle or leave the aimed place, take the last settlement back, or see the whole island.

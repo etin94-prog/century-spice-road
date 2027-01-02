@@ -198,7 +198,7 @@ const CatanLife = (() => {
   function atSea(s, W, H, u, px, k) {
     const land = s.tiles.filter((t) => t.res !== -2).map(px), ports = s.edges.filter((e) => e.port != null).map((e) => { const a = px(s.nodes[e.a]), b = px(s.nodes[e.b]); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; });
     const open = [], far = (p, all, d) => all.every((q) => Math.hypot(p.x - q.x, (p.y - q.y) * 1.25) > d * u);
-    for (let i = 0; i < 70; i++) { const p = { x: (.05 + .9 * chance(k + i * 3.1)) * W, y: (.09 + .85 * chance(k + i * 5.7)) * H }; if (far(p, land, 86) && far(p, ports, 62) && far(p, open, 95)) open.push(p); }
+    for (let i = 0; i < 70; i++) { const p = { x: (.05 + .9 * chance(k + i * 3.1)) * W, y: (.09 + .85 * chance(k + i * 5.7)) * H }; if (far(p, land, 86) && far(p, ports, 96) && far(p, open, 95)) open.push(p); }
     const made = [];
     open.slice(0, 5).forEach((p, i) => {
       const big = i % 3 === 0, name = big ? "dolphin" : "fish", f = film(name, u, big ? 30 : 15, big ? 1500 : 900), ms = (big ? 17000 : 11000) + chance(i + k) * 6000;

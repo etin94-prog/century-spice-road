@@ -13,6 +13,18 @@ const CatanOptions = (() => {
     if (saved) for (const k in level) { if (loud(saved[k])) level[k] = saved[k]; }
     else if (localStorage.getItem("board-bgm:catan.html") === "off") level.music = level.effects = 0; // the one switch there was before
   } catch { /* a private window */ }
+  // How the map looks: seen flat, the names of the lands beside their numbers, and how clear the discs under the numbers are
+  // (0: solid, 100: the number alone). At the start of a game they are always solid.
+  const LOOK = "catan-map", table = { flat: false, names: false, clear: 50 };
+  try { const saved = JSON.parse(localStorage.getItem(LOOK)) || {}; for (const k in table) if (typeof saved[k] === typeof table[k] && (k !== "clear" || loud(saved[k]))) table[k] = saved[k]; } catch { /* a private window */ }
+  const dress = ({ names, clear }) => {
+    const root = document.documentElement;
+    root.classList.toggle("landNames", !!names);
+    root.style.setProperty("--disc", String(1 - clear / 100)); root.style.setProperty("--digit", String(1 - clear * .003));
+  };
+  const set = (k, v) => { table[k] = v; try { localStorage.setItem(LOOK, JSON.stringify(table)); } catch { /* a private window */ } dress(table); };
+  const told = () => window.BoardTv?.onChange?.(); // the phones of a TV room show the same map
+  dress(table);
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(level)); } catch { /* a private window */ } };
   const effects = () => (silent ? 0 : level.effects / 50);
 
@@ -57,17 +69,26 @@ const CatanOptions = (() => {
     return row;
   }
   function speed() {
-    const row = make("div", "optRow"), head = make("span", "optHead", "카드 보여 주는 속도"), value = make("output", ""), steps = make("div", "optSteps"), ends = make("span", "optEnds"), { paces, usual } = CatanShow;
+    const row = make("div", "optRow"), head = make("span", "optHead", "카드 이동 속도"), value = make("output", ""), steps = make("div", "optSteps"), ends = make("span", "optEnds"), { paces, usual } = CatanShow;
     const paint = () => { const at = paces.indexOf(CatanShow.showPace()); value.textContent = at + 1 + "단계" + (at === usual ? " · 기본" : ""); [...steps.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === at))); };
     steps.append(...paces.map((v, i) => { const b = make("button", "", String(i + 1)); b.type = "button"; b.setAttribute("aria-label", "카드 속도 " + (i + 1) + "단계"); b.onclick = () => { CatanShow.setPace(v); paint(); }; return b; }));
     ends.append(make("small", "", "느리게"), make("small", "", "빠르게"));
     head.append(value); row.append(head, steps, ends); paint();
     return row;
   }
-  function life() {
-    const row = make("label", "optRow optSwitch", "섬의 동물과 사람 움직임"), on = make("input", "");
-    Object.assign(on, { type: "checkbox", checked: CatanLife.on, name: "life" });
-    on.onchange = () => { CatanLife.on = on.checked; render(); };
+  function clear() {
+    const row = make("label", "optRow"), head = make("span", "optHead", "숫자 카드 투명도"), value = make("output", ""), range = make("input", ""), tell = () => { value.textContent = table.clear + "%"; };
+    Object.assign(range, { type: "range", min: 0, max: 100, step: 10, value: table.clear, name: "clear" });
+    range.setAttribute("aria-label", "숫자 카드 투명도");
+    range.oninput = () => { set("clear", +range.value); tell(); };
+    range.onchange = told;
+    tell(); head.append(value); row.append(head, range, make("small", "", "100%면 숫자만 보입니다. 처음 마을을 놓을 때는 항상 진하게 보입니다."));
+    return row;
+  }
+  function toggle(text, name, checked, change) {
+    const row = make("label", "optRow optSwitch", text), on = make("input", "");
+    Object.assign(on, { type: "checkbox", checked, name });
+    on.onchange = () => change(on.checked);
     row.append(on);
     return row;
   }
@@ -77,13 +98,19 @@ const CatanOptions = (() => {
     const pace = make("div", "optRow"), close = make("button", "primary", "닫기");
     GameSpeed.mount(pace, { label: "전체 게임 속도", note: "주사위, 말 이동, AI 차례의 속도입니다. 모든 게임에 함께 적용됩니다." });
     close.type = "button"; close.onclick = () => box.close();
-    const left = make("div", "optColumn"), right = make("div", "optColumn");
+    const left = make("div", "optColumn"), right = make("div", "optColumn"), last = make("div", "optColumn");
     left.append(speed(), slider("배경 음악", "music"), slider("효과음", "effects", () => CatanLook.sound("give")));
-    right.append(...(CatanLook.choosing && islandRelief.pictured ? [make("h3", "", "구성품"), CatanLook.panel()] : []), pace, life());
-    box.replaceChildren(make("h2", "", "옵션"), left, right, close);
+    const map = [clear(),
+      toggle("숫자에 자원 이름 보이기", "names", table.names, (v) => { set("names", v); told(); }),
+      toggle("평면으로 보기", "flat", !angled, () => { mapAngle.onclick(); told(); }),
+      toggle("섬의 동물과 사람 움직임", "life", CatanLife.on, (v) => { CatanLife.on = v; render(); }),
+    ];
+    right.append(...(CatanLook.choosing && islandRelief.pictured ? [make("h3", "", "구성품"), CatanLook.panel()] : []), pace);
+    last.append(...map);
+    box.replaceChildren(make("h2", "", "옵션"), left, right, last, close);
     if (!box.open) box.showModal();
   }
   const key = document.getElementById("optionsKey");
   if (key) key.onclick = open;
-  return { open, play, level, get effects() { return effects(); } };
+  return { open, play, level, table, set, follow: dress, get effects() { return effects(); } };
 })();
