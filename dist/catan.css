@@ -19,6 +19,7 @@
 .zoomed #board { touch-action: none; }
 #board [data-index] { cursor: pointer; }
 #board .spot { fill: #fff3b0; stroke: #1c1206; stroke-width: 2.2; stroke-dasharray: none; }
+#board .behind { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 5 4.5; opacity: .9; }
 #board .halo { fill: none; stroke: #ffe27a; stroke-width: 2.4; pointer-events: none; }
 #board .dusk { fill: #04100d; fill-opacity: .4; pointer-events: none; }
 /* First settlements: the corners whose numbers come up most. */
@@ -376,3 +377,19 @@ header > a[href^="index.html"] { display: inline-flex; align-items: center; min-
 @media (hover: hover) and (pointer: fine) { #catanWide { display: none; } #catanFull { margin-right: auto; } }
 #catanDisplayNote { margin: 4px 8px 0; padding: 8px 12px; border-radius: 8px; background: #102e30e6; font-size: 14px; }
 html:is([data-tv], [data-pad]) #catanDisplayNote { display: none; }
+
+/* ---- The robber: a hand held out face down, from which one card is pulled (catan-trade.js) ---- */
+.robbery { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; min-height: 250px; }
+.robHead { margin: 0; text-align: center; font-size: 17px; font-weight: 700; line-height: 1.5; }
+.robHead small { display: block; letter-spacing: 0; font-size: 14px; font-weight: 500; color: #d9e6df; }
+.robHead .seatName { padding: 1px 10px; border-radius: 8px; background: var(--seat); color: var(--ink); }
+.robFan { --card: clamp(64px, min(31vw, 21dvh), 140px); position: relative; flex: 1 1 auto; min-height: calc(var(--card) * 2.35); touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; }
+.robFan.held { cursor: grabbing; }
+#controls .robCard, .robCard { position: absolute; left: 50%; bottom: max(calc(var(--card) * .5), 24%); width: var(--card); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 9px; background: none; box-shadow: none; transform-origin: 50% 100%; transition: transform .16s ease-out; will-change: transform; }
+.robFan.held .robCard { transition-duration: .07s; }
+.robCard > .ccCard { width: 100%; max-width: none; margin: 0; pointer-events: none; }
+.robCard[aria-pressed=true] .ccFace { box-shadow: 0 0 0 3px #ffd677, 0 0 0 4px #0008, 0 10px 18px #0009; }
+.robFan[data-out] .robCard[aria-pressed=true] .ccFace { box-shadow: 0 0 0 4px #fff3b0, 0 0 24px #ffd24d; }
+.robCard.gone { opacity: 0; transition: opacity .3s .1s, transform .25s; }
+.robFoot { display: flex; gap: 8px; } #controls .robFoot button { flex: 1 1 0; min-height: 48px; }
+@media (prefers-reduced-motion: reduce) { .robCard { transition: none; } }

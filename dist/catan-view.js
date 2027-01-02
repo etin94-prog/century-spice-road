@@ -44,19 +44,19 @@ if(parent!==window&&new URLSearchParams(location.search).has('remote')){
  window.showFriendTable=(g,me,on,send)=>{
   remote={me,on,send};state=structuredClone(g);selected=aim=cam=null;waiting=false;
   $('lobby').hidden=true;$('game').hidden=false;$('settings').hidden=true;render();
-  if(on&&onlyVictim())send(onlyVictim());
  }
 }
-// With one neighbour to rob there is nothing to choose.
-const onlyVictim=()=>state.phase==='victim'&&state.victims.length===1?['steal',state.victims[0]]:null;
+// A computer player with one neighbour to rob has nothing to choose; people draw the card themselves.
+const onlyVictim=()=>state.phase==='victim'&&state.players[state.turn].ai&&state.victims.length===1?['steal',state.victims[0]]:null;
 function act(a){
   // The shared screen of TV mode (remote.tv) plays the moves itself; every other remote table sends them.
   if(remote&&!remote.tv){if(remote.on)remote.send(a);return}
   if(!currentTable())return;
-  const prior=Catan.actor(state);
+  const prior=Catan.actor(state),held=a[0]==='steal'&&!remote&&!state.players[prior].ai?[...state.players[prior].hand]:null;
   state.takeBack=true;
   if(!Catan.play(state,a))return;
   if(onlyVictim())Catan.play(state,onlyVictim());
+  if(held){const r=state.players[prior].hand.findIndex((n,j)=>n>held[j]);if(r>=0)CatanTrade.peek(r,state.players[a[1]].name+' 님에게서 가져온 카드');}
   if(a[0]==='robber')CatanLook.sound('robber');
   if(['village','road','city','ship','roll','recruit','activate'].includes(a[0])&&!CatanLook.sound(a[0]==='roll'?'dice':a[0]))
     window.dispatchEvent(new CustomEvent('island-piece',{detail:a[0]}));
@@ -130,9 +130,11 @@ function board(interactive){
   const spotOf=([k,n])=>['road','ship','sail','relocate'].includes(k)?mid(s.edges[n]):['robber','pirate'].includes(k)?s.tiles[n]:s.nodes[n];
   board.places=placing?actions.flatMap((a,index)=>a[0]===selected?[{a,index,at:P(spotOf(a))}]:[]):[];
   board.placing=placing;
+  const choosing=placing&&!['robber','pirate'].includes(selected);
   // The ground: it only changes with the slant and the merchant, so it is not painted again for every piece.
   const flat=v=>[300+v.x*55,277+v.y*55],tiles=[...s.tiles.entries()].sort(([,a],[,b])=>a.y-b.y||a.x-b.x),land=tiles.filter(([,t])=>t.res!==-2);
-  const ground=[islandRelief.coast(land.map(([,t])=>flat(t)),tiles.filter(([,t])=>t.res===-2).map(([,t])=>flat(t)),angled)];
+  const ground=[],signposts=[];
+  ground.push(islandRelief.coast(land.map(([,t])=>flat(t)),tiles.filter(([,t])=>t.res===-2).map(([,t])=>flat(t)),angled));
   const signs=[];
   for(const e of s.edges)if(e.port!=null){
     const v=mid(e),a=P(s.nodes[e.a]),b=P(s.nodes[e.b]);
@@ -142,18 +144,21 @@ function board(interactive){
     for(const [w,c] of [[5,'#4b3520'],[3,'#b98d58']])ground.push(`<path d="M${a} L${x},${y} L${b}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`);
   }
   for(const [j,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled,j));
+  for(const [j,t] of land)ground.push(islandRelief.rim(t,...flat(t),angled,j));
   let sign=0;
   for(const e of s.edges)if(e.port!=null){const [x,y]=signs[sign++];
-ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:1'));}
-  for(const [j,t] of land)ground.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled,j));
+signposts.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:1'));}
+  for(const [j,t] of land)signposts.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled,j));
   // Everything that stands on it, from the back to the front.
   // How rich the lands around a corner have become: the nine steps of up to three lands together.
   const fine=v=>{const n=v.tiles.reduce((a,j)=>a+islandRelief.wealth(s.tiles[j]),0);return n>=17?3:n>=11?2:n>=6?1:0;};
-  const standing=[],stand=(y,text)=>standing.push([y,text]);
+  const standing=[],stand=(y,text)=>standing.push([y,text]),roads=[];
+  // Roads lie on the ground, between the lands and what stands tall on the land in front of them. While a corner or an edge
+  // is chosen they come to the front, as the whole net of roads matters then.
   for(const [k,e] of s.edges.entries())if(e.owner>=0){
     const a=P(s.nodes[e.a]),b=P(s.nodes[e.b]),y=(a[1]+b[1])/2;
-    // Roads lie flat on the ground: every building, knight and the robber stands over them.
-    stand(y-9999,`<g data-edge="${k}">`+(e.ship?islandRelief.ship((a[0]+b[0])/2,y,e.owner):islandRelief.road(a,b,e.owner,colors[e.owner],angled))+'</g>');
+    const text=`<g data-edge="${k}">`+(e.ship?islandRelief.ship((a[0]+b[0])/2,y,e.owner):islandRelief.road(a,b,e.owner,colors[e.owner],angled))+'</g>';
+    if(e.ship||choosing)stand(y-9999,text);else roads.push([y,text]);
   }
   for(const [k,v] of s.nodes.entries()){
     const [x,y]=P(v);
@@ -174,7 +179,7 @@ ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:
   for(const {node} of open){const [x,y]=P(s.nodes[node]);bits.push(`<g class="soon" data-soon="${node}"><circle cx="${x}" cy="${y}" r="15" stroke="${colors[who]}"/>`+islandRelief.building(x,y,who,false)+'</g>');}
   if(open.length)$('hint').append((window.BoardTv?.mode==='pad'&&!placing?' TV의':'')+' 흐린 집은 점선을 따라 '+(s.mode==='sea'?'도로나 배를':'도로를')+' 놓으면 마을을 지을 수 있는 자리입니다.');
   // While a corner or an edge is chosen the lands step back: the pieces and the free places stand in the light.
-  if(placing&&!['robber','pirate'].includes(selected))bits.unshift('<path class="dusk" d="'+land.map(([,t])=>islandRelief.hexagon(...flat(t),58,angled)).join('')+'"/>');
+  if(choosing)bits.unshift('<path class="dusk" d="'+land.map(([,t])=>islandRelief.hexagon(...flat(t),58,angled)).join('')+'"/>');
   if(placing){
     const best=richest(),number=!careful()||aim;
     for(const {a,index,at:[x,y]} of board.places){
@@ -192,10 +197,12 @@ ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:
   cameraAim=null;
   if(aim&&aimSpot){const [x,y]=P(spotOf(aim)),{fx,fy,w,h}=aimSpot;cameraAim=[x-fx*w,y-fy*h,w,h];}
   // Only the part that changed is drawn again: painting the island would cost the frames of whatever moves over it.
+  const tall=!angled?[]:land.map(([j,t])=>islandRelief.cover(t,...flat(t),j,choosing?[]:s.edges.flatMap(e=>{
+    const a=s.nodes[e.a],b=s.nodes[e.b];return e.owner>=0&&!e.ship&&e.adjacent.includes(j)&&Math.abs(a.x-b.x)>.1&&(a.y+b.y)/2<t.y?[[P(a),P(b),colors[e.owner]]]:[];})));
   let svg=mapSvg();
-  if(!svg){$('board').innerHTML='<svg viewBox="'+cameraHome.join(' ')+'" aria-label="카탄 섬 지도">'+islandRelief.defs+'<g class="ground"></g><g class="grown"></g><g class="things"></g></svg>';svg=mapSvg();board.drawn={};}
+  if(!svg){$('board').innerHTML='<svg viewBox="'+cameraHome.join(' ')+'" aria-label="카탄 섬 지도">'+islandRelief.defs+'<g class="ground"></g><g class="roads"></g><g class="tall"></g><g class="signposts"></g><g class="grown"></g><g class="things"></g></svg>';svg=mapSvg();board.drawn={};}
   svg.setAttribute('class',angled?'angledMap':'');
-  for(const [part,text] of [['ground',ground.join('')],['grown',land.map(([j,t])=>islandRelief.grown(t,j,...flat(t),angled)).join('')],['things',bits.join('')]])if(board.drawn[part]!==text){svg.querySelector('.'+part).innerHTML=text;board.drawn[part]=text;}
+  for(const [part,text] of [['ground',ground.join('')],['roads',roads.sort((a,b)=>a[0]-b[0]).map(v=>v[1]).join('')],['tall',tall.join('')],['signposts',signposts.join('')],['grown',land.map(([j,t])=>islandRelief.grown(t,j,...flat(t),angled)).join('')],['things',bits.join('')]])if(board.drawn[part]!==text){svg.querySelector('.'+part).innerHTML=text;board.drawn[part]=text;}
   mapKeys(placing);
 }
 // The keys over the map: settle or leave the aimed place, take the last settlement back, or see the whole island.
@@ -444,7 +451,7 @@ function render(){
   }));
   $('who').textContent=over?p.name+' 승리':p.name+' 차례';
   const o=s.offer,bags=s.phase==='offer'?Catan.offerBags(o,p.hand.length):null;
-  const hints={spy:'확인한 상대의 진보 카드 중 한 장을 고르세요.',pillage:'마을로 강등할 도시를 고르세요.',reward:'공동 방어 보상으로 받을 진보 카드 계열을 고르세요.',returnProgress:'보유 한도를 넘어 반납할 진보 카드를 고르세요.',gold:'금광에서 받을 자원을 고르세요.',smith:'무료로 승급할 기사를 고르세요.',loot:'상대에게서 가져올 카드를 고르세요.',sail:'배를 옮길 항로를 고르세요.',march:'기사를 보낼 교차점을 고르세요.',aqueduct:'수로로 받을 자원 한 장을 고르세요.',retreat:'밀려난 기사의 후퇴 지점을 고르세요.',dismiss:'반환할 기사를 고르세요.',place:'기사를 배치할 지점을 고르세요.',gift:'전달할 카드를 고르세요.',setupVillage:'첫 정착지를 지을 꼭짓점을 고르세요.',setupRoad:'방금 세운 마을에 연결할 도로를 고르세요.',turn:s.rolled?'건설·교역을 하거나 차례를 마치세요.':'주사위를 굴려 자원을 생산하세요.',robber:'도둑을 옮길 땅을 고르세요.',victim:'무작위 자원 1장을 가져올 상대를 고르세요.',discard:'버릴 자원 '+(s.discard[0]?.n||0)+'장을 고르세요.',freeRoad:'무료 도로를 놓을 위치를 고르세요.',monopoly:'상대에게서 모두 가져올 자원을 고르세요.',plenty:'은행에서 받을 자원을 고르세요.',offer:bags?`${s.players[o.from].name}의 제안 · ${CatanTrade.say(bags.gives)}을(를) 받고 ${CatanTrade.say(bags.wants)}을(를) 줍니다.`:''};
+  const hints={spy:'확인한 상대의 진보 카드 중 한 장을 고르세요.',pillage:'마을로 강등할 도시를 고르세요.',reward:'공동 방어 보상으로 받을 진보 카드 계열을 고르세요.',returnProgress:'보유 한도를 넘어 반납할 진보 카드를 고르세요.',gold:'금광에서 받을 자원을 고르세요.',smith:'무료로 승급할 기사를 고르세요.',loot:'상대에게서 가져올 카드를 고르세요.',sail:'배를 옮길 항로를 고르세요.',march:'기사를 보낼 교차점을 고르세요.',aqueduct:'수로로 받을 자원 한 장을 고르세요.',retreat:'밀려난 기사의 후퇴 지점을 고르세요.',dismiss:'반환할 기사를 고르세요.',place:'기사를 배치할 지점을 고르세요.',gift:'전달할 카드를 고르세요.',setupVillage:'첫 정착지를 지을 꼭짓점을 고르세요.',setupRoad:'방금 세운 마을에 연결할 도로를 고르세요.',turn:s.rolled?'건설·교역을 하거나 차례를 마치세요.':'주사위를 굴려 자원을 생산하세요.',robber:'도둑을 옮길 땅을 고르세요.',victim:s.victims?.length===1?'도둑이 카드 1장을 가져옵니다.':'무작위 자원 1장을 가져올 상대를 고르세요.',discard:'버릴 자원 '+(s.discard[0]?.n||0)+'장을 고르세요.',freeRoad:'무료 도로를 놓을 위치를 고르세요.',monopoly:'상대에게서 모두 가져올 자원을 고르세요.',plenty:'은행에서 받을 자원을 고르세요.',offer:bags?`${s.players[o.from].name}의 제안 · ${CatanTrade.say(bags.gives)}을(를) 받고 ${CatanTrade.say(bags.wants)}을(를) 줍니다.`:''};
   $('hint').textContent=(saveFailed?'자동 저장 불가 · ':'')+(over?'목표 승점에 도달했습니다.':waiting?'기기를 건네고 아래 버튼을 누르세요.':p.ai?'AI가 수를 고르고 있습니다.':(s.dice.length?'주사위 '+s.dice.join(' + ')+' · ':'')+hints[s.phase]);
   showHand(s,visible,i,ck);
   if(ck&&s.phase==='setupVillage'&&s.step>=s.players.length&&!waiting&&!p.ai)$('hint').textContent='두 번째 정착지에 도시를 세우세요.';
@@ -480,7 +487,7 @@ function render(){
   const trading=incoming||interactive&&CatanTrade.KINDS.includes(selected);
   if(trading&&window.BoardTv?.mode!=='pad'){const panel=document.createElement('section');bar.append(panel);tradePanel(panel);}
   const robbed=actions.filter(a=>a[0]==='steal');
-  if(robbed.length)bar.append(CatanTrade.victims(s,robbed.map(a=>a[1]),j=>act(['steal',j])));
+  if(robbed.length)bar.append(CatanTrade.robbery(s,robbed.map(a=>a[1]),(j,pick)=>act(window.BoardTv?.mode==='pad'?['steal',j,pick]:['steal',j]),()=>render()));
   else if(selected==='card'){
     const pick=ccRow('ccPick',...actions.filter(a=>a[0]==='card').map(([,k])=>CatanTrade.telling(CatanCards.emblemCard(CatanCards.devKinds[k],cards[k],null,{label:cards[k]}),()=>openDev(s,i,k))));
     pick.prepend(ccNote('사용할 카드를 누르세요'));bar.append(pick);

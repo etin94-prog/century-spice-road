@@ -50,6 +50,7 @@ const server = http.createServer((req, res) => {
       if (ripe()) break;
     }
     s.players.forEach((p, i) => { p.name = state.players[i].name; p.ai = i > 1; });
+    s.players[0].fresh.fill(0); // a card bought a moment ago would be held up on the phone
     s.players[0].hand = [6, 6, 6, 6, 6]; s.players[1].hand = [2, 2, 2, 2, 2];
     s.tiles.forEach((t, i) => { if (t.res >= 0) t.grown = islandRelief.steps[i % 9]; });
     state = s;
@@ -107,6 +108,27 @@ const server = http.createServer((req, res) => {
     await T.waitForFunction((n) => BoardTv.count > n, before);
   }
   await box.waitFor({ state: "detached" });
+  // The robber: the phone pulls one card out of the other hand, and the TV shows that fan and the card that is touched.
+  await T.evaluate(() => {
+    const s = state, k = s.tiles.findIndex((t, k) => k !== s.robber && t.res >= 0 && t.ns.every((n) => s.nodes[n].owner < 0 || s.nodes[n].owner === 1));
+    if (k < 0) throw Error("no land for the robber");
+    Object.assign(s.nodes[s.tiles[k].ns[0]], { owner: 1, level: 1 });
+    s.phase = "robber";
+    if (!BoardTv.act(0, BoardTv.pack(["robber", k]))) throw Error("the robber did not move");
+  });
+  const total = () => T.evaluate(() => state.players.slice(0, 2).map((p) => p.hand.reduce((x, y) => x + y)));
+  await a.locator(".robCard").nth(9).waitFor();
+  await inner(phones[1]).locator("#tvRobbed .robCard").nth(9).waitFor();
+  const had = await total(), fan = await a.locator(".robFan").boundingBox(), x = fan.x + fan.width / 2, size = (await a.locator(".robCard").first().boundingBox()).height, y = fan.y + fan.height * .6;
+  await phones[0].mouse.move(x, y); await phones[0].mouse.down(); await phones[0].mouse.move(x, y - 10, { steps: 2 }); await phones[0].mouse.up();
+  await T.locator("#tvFan .tvCard[data-up]").waitFor();
+  assert.equal(await T.locator("#tvFan .tvCard").count(), 10);
+  await shot(tv, "robbery"); await shot(phones[0], "phone-robbery"); await shot(phones[1], "phone-robbed");
+  await phones[0].mouse.move(x, y); await phones[0].mouse.down(); await phones[0].mouse.move(x, y - size * 1.1, { steps: 5 }); await phones[0].mouse.up();
+  await T.waitForFunction(() => state.phase === "turn");
+  assert.deepEqual(await total(), [had[0] + 1, had[1] - 1]);
+  for (const p of phones) await inner(p).locator(".tvPeek").waitFor();
+  assert.equal(await T.locator("#tvFan").count(), 0);
   assert.deepEqual(errors, []);
   console.log("ok busy");
   await browser.close(); server.close();

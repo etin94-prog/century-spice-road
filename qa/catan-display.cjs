@@ -24,7 +24,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:8088/', shots = process.a
     const on = () => page.evaluate(() => !!document.fullscreenElement), lit = key => key.getAttribute('aria-pressed');
     // Every key of the bar is whole, on one line and inside the map.
     const keys = await page.locator('.mapViewBar button:visible').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(), m = b.closest('.map').getBoundingClientRect(); return { name: b.textContent, y: Math.round(r.y), tall: r.height, inside: r.left >= m.left && r.right <= m.right, whole: b.scrollWidth <= b.clientWidth + 1 }; }));
-    assert.equal(keys.length, phone ? 3 : 2, JSON.stringify(keys));
+    assert.equal(keys.length, phone ? 4 : 3, JSON.stringify(keys));
     assert(keys.every(k => k.inside && k.whole && k.tall >= 40 && k.y === keys[0].y), JSON.stringify(keys));
     if (shots) await page.screenshot({ path: shots + '/display-' + kind + '-' + width + '.png' });
     await full.click();

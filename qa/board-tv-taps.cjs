@@ -140,14 +140,43 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     assert.deepEqual(await x.tv.evaluate(() => [...state.players[0].hand, ...state.players[1].hand]), [0, 1, 0, 0, 2, 3, 0, 0, 0, 0]);
     const tile = await x.tv.evaluate(() => { state.phase = "robber"; const k = state.tiles.findIndex((t, k) => k !== state.robber && t.res >= 0 && t.ns.every((n) => state.nodes[n].owner < 0)); for (const n of state.tiles[k].ns) state.nodes[n].owner = -1; state.nodes[state.tiles[k].ns[0]].owner = 1; state.nodes[state.tiles[k].ns[0]].level = 1; return k; });
     await x.p.evaluate((k) => tv.act(0, "[robber," + k), tile);
-    assert.deepEqual(await x.tv.evaluate(() => [state.phase, state.players[1].hand.reduce((p, n) => p + n)]), ["turn", 2]);
-    // Two neighbours: both are shown side by side and one tap takes a card from one of them.
+    // One neighbour: his hand is held out face down on the phone and on the TV, face up on his own phone, and a card is
+    // pulled out of it upwards. The TV shows which one is being looked at.
+    await x.show("pad0");
+    assert.equal(await x.tv.evaluate(() => state.phase), "victim");
+    assert.deepEqual([await a.locator(".robFan .robCard").count(), await a.locator(".robFan .ccPile").count(), await b.locator("#tvRobbed .robCard .ccCard[data-res]").count(), await x.tv.locator("#tvFan .tvCard").count()], [3, 3, 3, 3]);
+    await x.shot("robbed", "pad1");
+    await x.show("pad0");
+    const card = await a.locator(".robCard").nth(2).boundingBox(), cx = card.x + card.width * .8, cy = card.y + card.height / 2;
+    await x.p.mouse.move(cx, cy); await x.p.mouse.down(); await x.p.mouse.move(cx, cy - 20, { steps: 3 });
+    assert.equal(await a.locator('.robCard[aria-pressed="true"]').getAttribute("aria-label"), "3번째 카드");
+    await x.p.mouse.move(cx, cy - card.height * .5, { steps: 4 });
+    await x.p.waitForTimeout(150);
+    await x.shot("pulling", "pad0");
+    await x.p.evaluate(() => tv.doing(0, ["steal", 1, 2]));
+    assert.equal(await x.tv.locator("#tvFan .tvCard[data-up]").count(), 1);
+    await x.shot("robbery", "tv");
+    await x.show("pad0");
+    await x.p.mouse.move(cx, cy - card.height * 1.1, { steps: 3 }); await x.p.mouse.up();
+    await x.p.waitForFunction(() => tv.test.table().phase === "turn");
+    assert.equal(await x.tv.evaluate(() => state.players[1].hand.reduce((p, n) => p + n)), 2);
+    assert.equal(await x.tv.locator("#tvFan").count(), 0);
+    assert.match(await b.locator(".tvPeek").textContent(), /님이 가져간 카드/);
+    for (const f of [a, b]) await f.evaluate(() => document.querySelector(".tvPeek").click());
+    assert.equal(await b.locator("#tvRobbed").count(), 0);
+    // Two neighbours: first whom, side by side, then the card; a small pull leaves it where it is.
     const k = await x.tv.evaluate(() => { const s = state; s.phase = "robber"; const k = s.tiles.findIndex((t, k) => k !== s.robber && t.res >= 0 && t.ns.every((n) => s.nodes[n].owner < 0)); [1, 2].forEach((o, i) => Object.assign(s.nodes[s.tiles[k].ns[i * 2]], { owner: o, level: 1 })); if (!s.players[2].hand.some(Boolean)) { s.players[2].hand[2] = 1; s.bank[2]--; } return k; });
     await x.p.evaluate((k) => tv.act(0, "[robber," + k), k);
     await x.show("pad0");
     assert.equal(await a.locator(".people .who").count(), 2);
     await x.shot("victim", "pad0");
     await a.getByRole("button", { name: "AI 1에게서 가져오기" }).tap();
+    await a.getByRole("button", { name: "다른 사람 고르기" }).tap();
+    await a.getByRole("button", { name: "AI 1에게서 가져오기" }).tap();
+    assert(await a.getByRole("button", { name: "이 카드 뽑기" }).isDisabled());
+    await a.locator(".robCard").first().tap();
+    assert.equal(await x.tv.evaluate(() => state.phase), "victim");
+    await a.getByRole("button", { name: "이 카드 뽑기" }).tap();
     await x.p.waitForFunction(() => tv.test.table().phase === "turn");
     assert.match(await a.locator(".tvPeek").textContent(), /AI 1 님에게서 가져온 카드/);
     assert.equal(await b.locator(".tvPeek").count(), 0, "the third one learns nothing");
@@ -193,7 +222,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const T = x.tv, figures = () => T.locator(".tvLife :is(canvas, .film)").count(), tools = () => T.evaluate(() => BoardTv.tools().map((t) => t[0])), press = (name) => T.evaluate((name) => BoardTv.tools().find((t) => t[0] === name)[1](), name);
     // Nothing to press lies over the map: these keys are in the bar above it.
     assert.equal(await T.locator(".map button:visible").count(), 0);
-    assert.deepEqual(await tools(), ["움직임 끄기", "평면 보기"]);
+    assert.deepEqual(await tools(), ["움직임 끄기", "평면 보기", "구성품"]);
     for (let i = 0; i < 80 && !(await T.evaluate(() => Catan.choices(state).some((c) => c[0] === "roll"))); i++) await x.p.evaluate(() => (tv.actor() < tv.plan.phones ? tv.auto() : 0)), await x.p.waitForTimeout(20);
     await x.show("tv");
     await T.evaluate(() => { BoardTv.fast = false; render(); });

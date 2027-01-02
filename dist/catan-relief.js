@@ -64,10 +64,21 @@ const islandRelief = (() => {
       const kind=t.res===8?4:t.res<0?5:t.res,edge=angled?'<path d="M-45 26L0 52v13l-45-26Z" fill="url(#rel-cliff-lit)"/><path d="M0 52l45-26v13L0 65Z" fill="url(#rel-cliff-shade)"/>':'';
       return '<g transform="'+(angled?flat:'')+' translate('+x+' '+y+')">'+edge+use('tile'+kind,0,0)+detail(kind,x,y)+'</g>';
     }
-    const k=kindOf(t),name=k===6?'gold-0':lands[k]+'-'+(k<5?Math.abs(Math.round(x*7+y*3))%2:0),[,Y]=angled?point(x,y):[x,y];
+    const [,Y]=angled?point(x,y):[x,y];
     const view=angled?'-tilt':'-top';
     ahead(t,view);
-    return '<image data-land="'+index+'" href="'+(raised(t,wealth(t),view)||file('land-'+name+view))+'" x="'+(x-57.75)+'" y="'+(Y-(angled?79.75:63.25))+'" width="115.5" height="126.5"/>'+rim(t,x,y,angled,index);
+    return picture(seen(t,x,y,view),x,Y,angled,' data-land="'+index+'"');
+  }
+  const seen=(t,x,y,view)=>{const k=kindOf(t);return raised(t,wealth(t),view)||file('land-'+(k===6?'gold-0':lands[k]+'-'+(k<5?Math.abs(Math.round(x*7+y*3))%2:0))+view);};
+  const picture=(href,x,Y,angled,more='')=>'<image'+more+' href="'+href+'" x="'+(x-57.75)+'" y="'+(Y-(angled?79.75:63.25))+'" width="115.5" height="126.5"/>';
+  // What stands tall at the back of a land (catan-cover.js) once more, over the roads and edges behind it: a road runs
+  // behind a palace, not across its walls. ways: [a, b, colour] of the roads there; they shine through as a thin line.
+  function cover(t,x,y,index,ways){
+    if(!pictured||t.res===-2)return '';
+    const href=seen(t,x,y,'-tilt'),[,Y]=point(x,y),tall=(window.CATAN_COVER||{})[href.replace(/^art\//,'').replace(/-tilt\.webp$/,'')];
+    if(!tall)return '';
+    const d=tall.map(v=>'M'+v.map((n,i)=>((i%2?Y:x)+n).toFixed(1)).join(' ')+'Z').join('');
+    return '<g data-grown="'+index+'a"><clipPath id="tall'+index+'"><path d="'+d+'"/></clipPath><g clip-path="url(#tall'+index+')">'+picture(href,x,Y,true)+ways.map(([a,b,c])=>'<path class="behind" d="M'+a+'L'+b+'" stroke="'+c+'"/>').join('')+'</g></g>';
   }
   // However many buildings a rich land carries, its edge keeps the colour of what it yields; the edge grows with the steps.
   const hues=['#2f8f3a','#e0622c','#a6e05a','#f0b92e','#9fb3c8'];
@@ -126,7 +137,7 @@ const islandRelief = (() => {
   function road([ax,ay],[bx,by],owner,color,angled){
     const x=(ax+bx)/2,y=(ay+by)/2;
     const cut=(p,q)=>p+(q-p)*.15,line=(w,c,dy=0)=>'<line x1="'+cut(ax,bx)+'" y1="'+(cut(ay,by)+dy)+'" x2="'+cut(bx,ax)+'" y2="'+(cut(by,ay)+dy)+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
-    if(angled)return line(15,'#06100d9c',2)+line(12.5,color,1.6)+piece('road','road'+(Math.abs(ax-bx)<2?0:(bx-ax)*(by-ay)>0?1:2)+'-'+owner,x,y+1);
+    if(angled)return line(13,'#06100d8c',1.6)+line(10.5,color,1.2)+piece('road','road'+(Math.abs(ax-bx)<2?0:(bx-ax)*(by-ay)>0?1:2)+'-'+owner,x,y+1);
     return line(15,'#06100d8c',1)+line(11,'#10181a88',2.5)+line(10,'#151c1c')+line(7.5,color)+line(2,'#ffffff66',-1.5);
   }
   const ship=(x,y,owner)=>piece('ship','ship-'+owner,x,y+4);
@@ -160,5 +171,5 @@ const islandRelief = (() => {
   }
   // Every picture the table may need, fetched before it is needed.
   function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
+  return {defs,tile,cover,rim,coast,token,building,road,ship,knight,robber,harbour,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
 })();

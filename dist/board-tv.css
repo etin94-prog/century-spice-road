@@ -526,3 +526,12 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
   .tvSpots{animation:tvSpots .8s ease-in-out infinite alternate;will-change:opacity}@keyframes tvSpots{from{opacity:1}to{opacity:.45}}
   .tvGhost{animation:tvGhost .6s ease-in-out infinite alternate;will-change:transform}@keyframes tvGhost{from{transform:translateY(-5px)}to{transform:none}}
 }
+
+/* The robber draws a card: the hand of the other one over the island, and the cards on the phone of its owner. */
+#tvFan{position:fixed;z-index:19;border-radius:14px;background:#03100eb8;pointer-events:none}
+#tvFan .tvCard{position:absolute;left:0;top:0;transition:transform .18s ease-out;will-change:transform;filter:drop-shadow(0 3px 4px #0008)}
+#tvFan .tvCard[data-up]{outline:5px solid #ffe27a;border-radius:9px}
+@media (prefers-reduced-motion:no-preference){#tvFan{animation:tvFanIn .35s .55s ease-out both}@keyframes tvFanIn{from{opacity:0}}}
+.tvTaken{box-shadow:0 0 0 4px #ffe27a,0 0 44px #ffc94a;border-radius:10px}
+#tvRobbed{min-height:0;padding:8px 10px;border:1px solid #547172;border-radius:14px;background:#17393b;overflow:hidden}
+[data-table=catan][data-robbed] #game aside{display:none!important}

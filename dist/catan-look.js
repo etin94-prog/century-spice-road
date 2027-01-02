@@ -7,16 +7,17 @@ const CatanLook = (() => {
   if (!sets.length) sets.push({ id: "now", name: "입체 구성품", files: [], has: new Set() });
   const base = sets[0], groups = { land: "땅과 바다", piece: "말과 건물", port: "항구", card: "카드", life: "움직이는 것들", sound: "효과음" };
   const groupOf = (name) => (/^(land-|up-|grow-|sea$|token$)/.test(name) ? "land" : /^port-/.test(name) ? "port" : /^(card-|dev-|prize-)/.test(name) ? "card" : /^life-/.test(name) ? "life" : /^snd-/.test(name) ? "sound" : "piece");
-  // One table for everybody: the codex set. The others are there to compare pictures with (catan.html?sets), not to choose from.
-  const choosing = new URLSearchParams(location.search).has("sets");
-  const find = (id) => sets.find((s) => s.id === id && (s === base || s.files.length));
+  // Two to choose from: the painted set and the sculpted one. The others, and mixing them, are there to compare pictures
+  // with (catan.html?sets).
+  const every = new URLSearchParams(location.search).has("sets"), offered = every ? sets : sets.filter((s) => s === base || s.id === "codex"), choosing = offered.length > 1;
+  const find = (id) => offered.find((s) => s.id === id && (s === base || s.files.length));
   let choice, box = null;
   // The set a table starts with until somebody chooses: the painted one, as soon as it is complete.
   const first = (find("codex") || base).id;
-  const clean = (c) => { const out = { all: find(c?.all) ? c.all : first }; for (const g in groups) if (find(c?.[g])) out[g] = c[g]; return out; };
+  const clean = (c) => { const out = { all: find(c?.all) ? c.all : first }; if (every) for (const g in groups) if (find(c?.[g])) out[g] = c[g]; return out; };
   const read = (text) => { try { return clean(JSON.parse(text)); } catch { return clean(); } };
   choice = clean();
-  try { if (choosing) choice = read(localStorage.getItem(KEY)); } catch { /* a private window */ }
+  try { choice = read(localStorage.getItem(KEY)); } catch { /* a private window */ }
   const setFor = (name) => find(choice[groupOf(name)] || choice.all) || base;
   const path = (s, file) => "art/catan" + (s === base ? "" : "-" + s.id) + "/" + file;
   // The picture that is always there, and one that a set may or may not bring (null: the table draws it itself).
@@ -82,9 +83,9 @@ const CatanLook = (() => {
     box ??= document.body.appendChild(make("dialog", "lookDialog"));
     const paint = () => {
       const grid = make("div", "lookGrid"), mix = make("details", "lookMix"), close = make("button", "primary", "닫기");
-      for (const s of sets) {
+      for (const s of [...offered].sort((a, b) => (b.id === first) - (a.id === first))) {
         const ready = s === base || s.files.length > 0, b = make("button", "lookCard"), scene = make("span", "lookScene");
-        for (const name of ["land-ore-0-tilt", "village-0", "robber"]) { const i = make("img"); i.alt = ""; i.src = path(s.has.has(name + ".webp") ? s : base, name + ".webp"); scene.append(i); }
+        for (const name of ["up-wood-5-tilt", "village-0", "robber"]) { const i = make("img"); i.alt = ""; i.src = path(s.has.has(name + ".webp") ? s : base, name + ".webp"); scene.append(i); }
         b.type = "button"; b.disabled = !ready; b.dataset.look = s.id;
         b.setAttribute("aria-pressed", String(choice.all === s.id && !Object.keys(groups).some((g) => choice[g])));
         b.append(scene, make("b", "", s.name), make("small", "", ready ? s.note || "" : "그림 준비 중"));
@@ -100,7 +101,7 @@ const CatanLook = (() => {
         l.append(sel); mix.append(l);
       }
       close.type = "button"; close.onclick = () => box.close();
-      box.replaceChildren(make("h2", "", "구성품 고르기"), grid, mix, close);
+      box.replaceChildren(make("h2", "", "구성품 고르기"), grid, ...(every ? [mix] : []), close);
     };
     paint();
     if (!box.open) box.showModal();
