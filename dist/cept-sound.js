@@ -176,7 +176,7 @@ document.addEventListener('pointerdown',e=>{
   if(!e.isTrusted||!e.isPrimary||e.button>0)return;
   const target=e.target.closest?.('#game :is(button,summary,.rail-card),#game #map .tile.targetable,#turnPicker button,#quickDialog button,#matchInfo button');
   if(!target||target.closest(':disabled,[aria-disabled="true"],[inert]'))return;
-  try{tapTick(target.matches('.primary,#mapRoll,.dice-spin,[data-action="roll"]'));}catch{}
+  try{tapTick(target.matches('.primary,#mapRoll,[data-action="roll"]'));}catch{}
 },{capture:true,passive:true});
 // A sound that cannot be made is left out; it never stops the game.
 function playEffect(name){if(typeof tableWarming!=='undefined'&&tableWarming?.box)return;try{soundEffect(name);}catch(error){console.warn(error);}}

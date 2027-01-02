@@ -65,11 +65,41 @@ function tableLobby(data){
   warmTable();
 }
 
+// The roll key of a phone: held, the dice shake here and on the big screen; let go, they are thrown on both. A short
+// press is only a roll. While they are in the hand the page is not drawn anew, which would take the key away.
+let padTold=0,padShaking=false;
+const padRollReady=()=>CeptDice.held||!!room?.pad&&!room.busy&&!CeptDice.busy&&C.actor(s)===room.seat&&padWaitUntil<=Date.now()&&room.choices.some(a=>a[0]==='roll');
+function padHoldDice(){padShaking=false;padTold=setTimeout(()=>{padShaking=true;CepterCloudRoom.shake(true);},160);}
+function padLetGo(power){
+  clearTimeout(padTold);CeptDice.free(power);
+  const roll=room.choices.find(a=>a[0]==='roll');if(roll)padAct(roll);else{CeptDice.close();render();}
+}
+function padKeepDice(){clearTimeout(padTold);if(padShaking)CepterCloudRoom.shake(false);CeptDice.drop();render();}
+// On the big screen. The phone may go away with the dice in its hand: they are put down after a while.
+let tableGrip=0;
+function tableShake(on){
+  clearTimeout(tableGrip);
+  if(!on){CeptDice.drop();return;}
+  // The phone may be ahead of what is still being shown here, such as the card just played: the dice come up after it.
+  const until=Date.now()+15000,key=rollKey(),take=()=>{
+    if(!room?.table||s.battle||rollKey()!==key||!C.choices(s).some(a=>a[0]==='roll'))return;
+    if(activeWalk||mapPlayback||CeptDice.busy){if(Date.now()<until)tableGrip=setTimeout(take,80);return;}
+    CeptDice.hold(.55);tableGrip=setTimeout(CeptDice.drop,30000);
+  };
+  take();
+}
+
 // What the big screen is still showing when a new state reaches the phone: a walk or a battle. The next choice waits
 // for it, so a quick thumb does not cut short what everyone is watching.
 function padArrived(before,after){
-  let wait=0;const move=after.lastMove;
-  if(before&&move&&move.sequence!==before.lastMove?.sequence)wait=1400+Math.max(0,move.path.length-1)*paced(340);
+  let wait=0;const move=after.lastMove,pace=room.pace||paceFactor;
+  // The dice let go here come to rest at the same time as on the big screen.
+  const seen=before?.mapEffect?.sequence,roll=before&&(CeptDice.waiting?CeptDice.rollOf(after,seen):after.mapEffect?.type==='roll'&&after.mapEffect.sequence!==seen?after.mapEffect:null);
+  const falling=roll?CeptDice.time(before.turn,false,true,pace)+Math.round(460*pace):0;
+  if(CeptDice.waiting&&roll)CeptDice.roll(roll,CeptDice.time(before.turn,false,true,pace)).then(()=>setTimeout(CeptDice.close,1100));
+  else if(CeptDice.busy)CeptDice.close();
+  if(falling)wait=falling;
+  if(before&&move&&move.sequence!==before.lastMove?.sequence)wait=(falling||900)+500+Math.max(0,move.path.length-1)*Math.round(340*pace);
   // A creature on its way and a card falling apart are watched to the end as well.
   const shown=after.mapEffect;if(before&&shown&&shown.sequence!==before.mapEffect?.sequence&&(shown.card!=null||shown.type==='march'))wait=Math.max(wait,2300);
   if(after.phase==='result'&&after.battle&&before?.phase!=='result')wait=Math.max(wait,Math.min(12000,battlePlan(after.battle).end));
@@ -95,7 +125,7 @@ function padMap(actions){
 }
 
 function padButton(action,p,text){
-  const button=btn('',()=>padAct(action),'pad-action'+(['roll','continue'].includes(action[0])?' primary':''));button.dataset.action=action[0];
+  const button=btn('',()=>{if(action[0]!=='roll')padAct(action);else if(!CeptDice.busy&&!room.busy){CeptDice.hold();padLetGo(0);}},'pad-action'+(['roll','continue'].includes(action[0])?' primary':''));button.dataset.action=action[0];
   button.append(el('b',text||opts(action,p)));
   const note=decisionText(action,p);if(note)button.append(el('small',note));
   return button;
@@ -223,9 +253,11 @@ new MutationObserver(padShape).observe(document.documentElement,{attributes:true
 
 function paintPad(){
   clearTimeout(padTimer);
+  if(CeptDice.held&&padRoot&&padKey===[room.revision,s.phase,C.actor(s)].join(':'))return;
   const mine=room.seat,p=s.players[mine],actor=C.actor(s),over=s.phase==='over',my=!over&&actor===mine;
   if(!padRoot){
     padRoot=el('div',null,'pad');padRoot.id='pad';document.body.append(padRoot);document.body.classList.add('cept-pad');
+    DiceKit.holdToShake(padRoot,padRollReady,()=>CeptDice.hold().hand,padLetGo,{start:padHoldDice,drop:padKeepDice,keys:'.pad-action[data-action=roll]'});
     // The big screen makes the sound.
     $('musicOn').checked=$('effectsOn').checked=false;setLevels();audio.pause();
     $('notice').textContent='';
@@ -293,7 +325,7 @@ function paintPad(){
   });
   body.append(hand);
   padRoot.classList.toggle('reading',p.hand[padCard]!=null);
-  padRoot.replaceChildren(head,body,commands,...(padRival>=0?[padRivals()]:[]));padShape();
+  padRoot.replaceChildren(head,body,commands,...(padRival>=0?[padRivals()]:[]),...padRoot.querySelectorAll(':scope>:is(.cept-dice,.vdFly)'));padShape();
   body.scrollTop=scroll;
   // The commands stay where they were; what was just opened begins at their top.
   commands.scrollTop=same?listed:0;padRoot.dataset.list=key+padOpen+'/'+padPart;

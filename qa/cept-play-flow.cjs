@@ -148,7 +148,7 @@ async function play(browser,edition,[width,height]){
 
     // The dice send the hand away, open or not, and it does not come back open.
     await table('roll');await page.evaluate(()=>{handPanel.open=true;});await page.locator('#mapRoll').click();
-    await until('the dice',()=>!!document.querySelector('.dice-spin')||!!mapPlayback);assert.deepEqual(await open(),[],label+' open at the dice');
+    await until('the dice',()=>!!document.querySelector('.cept-dice')||!!mapPlayback);assert.deepEqual(await open(),[],label+' open at the dice');
     await page.waitForTimeout(300);const below=await page.evaluate(()=>handPeek.offsetHeight?handPeek.getBoundingClientRect().top-$('mapViewport').getBoundingClientRect().bottom:0);
     assert.ok(below>-12,label+' the hand is down '+below);
     assert.equal(await page.evaluate(()=>handPanel.open),false);

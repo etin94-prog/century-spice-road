@@ -88,10 +88,7 @@
 .bolt .map-burst,.invade .map-burst,.shatter .map-burst{background:conic-gradient(from 20deg,transparent,#fff4cd,transparent,#e96935,transparent);clip-path:polygon(50% 0,58% 33%,90% 9%,70% 43%,100% 49%,68% 58%,88% 93%,55% 67%,44% 100%,38% 68%,3% 88%,31% 53%,0 40%,35% 36%,22% 4%,47% 33%)}
 .heal,.summon{--glow:#98ffd1}.word,.fly,.cast{--glow:#d8adff}
 .map-effect.roll{display:grid;place-content:center;justify-items:center;gap:6px;background:radial-gradient(ellipse at center,#21192e66,transparent 54%)}
-.map-dice{display:flex;gap:6px;perspective:280px}
-.map-die{width:clamp(52px,11cqw,88px);aspect-ratio:1;display:grid;place-content:center;clip-path:polygon(25% 0,76% 0,100% 40%,87% 79%,49% 100%,11% 78%,0 36%);background:conic-gradient(from 25deg at 47% 45%,#38205b,#8142ae,#382047,#ae70c6,#653a87,#e6c887,#38205b);font:900 clamp(28px,6cqw,46px) Georgia,serif;color:#fff4c5;text-shadow:0 2px 4px #20112a;animation:cept-dice-turn .36s linear infinite}
-.settled .map-die{animation:none}.roll-result{background:#20182ce8;border:1px solid #ceab65;border-radius:5px;color:#ffebaa;padding:2px 9px;visibility:hidden}.settled .roll-result{visibility:visible}
-@keyframes cept-dice-turn{to{transform:rotateY(360deg) rotateZ(12deg)}}
+.roll-result{background:#20182ce8;border:1px solid #ceab65;border-radius:5px;color:#ffebaa;padding:2px 9px;visibility:hidden}.settled .roll-result{visibility:visible}
 @keyframes cept-burst{from{opacity:0;transform:scale(.2)}35%{opacity:1}to{opacity:0;transform:scale(1.35)}}
 @keyframes cept-badge{from{opacity:0;transform:translateY(6px)}35%,100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.map-effect *{animation:none!important}}
@@ -113,11 +110,6 @@
 #map.source-map .tile.altered .tile-surface{opacity:.8}
 #map.source-map .tile:is(.exit,.chosen,:focus-visible)::after{opacity:.7}
 #map.source-map .tile>b{opacity:0}#map.source-map .tile:is(:hover,:focus-visible,.exit,.chosen)>b{opacity:1;z-index:4}
-.dice-setting{display:grid;place-items:center;position:relative;width:clamp(64px,14cqw,100px);aspect-ratio:1;border-radius:50%;background:conic-gradient(from 24deg,#332014,#ffd781 9%,#583219 18%,#dac48b 30%,#25172a 45%,#e2a753 64%,#fff5bd 78%,#573525 96%);box-shadow:inset 0 0 0 2px #4a3020,0 4px 8px #130d26a8;transform:rotate(-12deg)}
-.dice-setting::before,.dice-setting::after{content:"";position:absolute;inset:-5% 15%;border:3px double #ffe4a2;border-radius:50%;transform:rotate(49deg);pointer-events:none}.dice-setting::after{transform:rotate(-45deg)}
-.dice-setting .map-die{width:83%;aspect-ratio:1;clip-path:none;border-radius:50%;background:radial-gradient(ellipse at 29% 21%,#fff9 0,transparent 19%),radial-gradient(ellipse at 45% 34%,#d33af0 0,#73119a 38%,#260435 72%,#130c26 92%);box-shadow:inset 0 -3px 5px #090411,inset 0 1px 2px #ffeccc;transform:rotate(12deg);color:white;font-style:italic}
-.settled .dice-setting{animation:orb-settle .3s ease-out}@keyframes orb-settle{50%{scale:1.08}to{scale:1}}
-@media(prefers-reduced-motion:reduce){.settled .dice-setting{animation:none}}
 
 #mapViewport{position:relative;overflow:clip;border-radius:6px;isolation:isolate}
 #mapViewport #map{transform-origin:0 0;transition:transform .46s ease-in-out}
@@ -416,3 +408,4 @@ html:not(.cept-full,.cept-wide) main:has(#game:not([hidden])){max-width:1440px}
 .evo-workshop select,.evo-workshop button{min-height:44px;max-width:100%}
 .evo-tabs button[aria-pressed="true"]{border-color:#e0b777;color:#ffe0a3}
 .evo-workshop p[role="status"]:empty{display:none}
+@keyframes orb-settle{50%{scale:1.08}to{scale:1}}

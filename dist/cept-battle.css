@@ -401,23 +401,6 @@
 .new-voyage #map .tile.tile::after{background:linear-gradient(145deg,#f4daae,#886947 72%,#664933)}
 .new-voyage #map .tile.tile .tile-surface{inset:3px 4px;background:linear-gradient(145deg,#fff6,transparent 39%,#19132338 84%),var(--land)}
 .new-voyage #map .tile.special .tile-surface{background:linear-gradient(145deg,#ddc7a1,#ad9168 55%,#927859)}
-.voyage-throw{width:max-content;translate:-50% -70%;text-align:center}
-.voyage-dice-group{--size:clamp(26px,5cqw,44px);display:flex;justify-content:center;gap:9px;perspective:320px}
-.voyage-die{position:relative;display:block;width:var(--size);height:var(--size);transform-style:preserve-3d;transform:rotateX(-16deg) rotateY(-20deg) rotateZ(var(--cant))}
-.voyage-die b{position:absolute;inset:0;display:grid;place-items:center;backface-visibility:hidden;border:1px solid #ae936b;border-radius:17%;background:linear-gradient(145deg,#fff9e6,#dfc9a6);color:#362b27;font:bold calc(var(--size)*.68)/1 Georgia,serif;box-shadow:inset 0 1px 2px #fff}
-.voyage-die b:nth-child(1){transform:translateZ(calc(var(--size)*.5))}
-.voyage-die b:nth-child(2){transform:rotateY(90deg) translateZ(calc(var(--size)*.5))}
-.voyage-die b:nth-child(3){transform:rotateY(180deg) translateZ(calc(var(--size)*.5))}
-.voyage-die b:nth-child(4){transform:rotateY(-90deg) translateZ(calc(var(--size)*.5))}
-.voyage-die b:nth-child(5){transform:rotateX(90deg) translateZ(calc(var(--size)*.5))}
-.voyage-die b:nth-child(6){transform:rotateX(-90deg) translateZ(calc(var(--size)*.5))}
-.voyage-roll-result{display:inline-block;margin-top:7px;padding:2px 7px;border-radius:5px;background:#302822;color:#fff3d7;white-space:nowrap}
-@media(prefers-reduced-motion:no-preference){
-.voyage-die{animation:voyage-toss .58s cubic-bezier(.24,.65,.35,1) both}
-.voyage-roll-result{animation:voyage-read .18s .52s both}
-}
-@keyframes voyage-toss{0%{transform:translate(-22px,-18px) rotateX(-285deg) rotateY(-210deg)}38%{transform:translate(-8px,-25px) rotateX(-140deg) rotateY(-95deg)}62%{transform:translateY(2px) rotateX(-52deg) rotateY(-44deg)}77%{transform:translateY(-5px) rotateX(-22deg) rotateY(-30deg)}100%{transform:rotateX(-16deg) rotateY(-20deg) rotateZ(var(--cant))}}
-@keyframes voyage-read{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 
 .new-voyage #map .shared-land .pawn i{visibility:hidden}
 .new-voyage #map .tile:has(.shared-land){z-index:4}

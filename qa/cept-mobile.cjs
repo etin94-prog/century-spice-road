@@ -76,12 +76,12 @@ async function checkMapTools(browser){
     assert(await page.evaluate(()=>inspect>=0));
     assert.deepEqual(errors,[]);
     await page.emulateMedia({reducedMotion:'no-preference'});
-    const clicks=await page.evaluate(()=>{
+    const clicks=await page.evaluate(async()=>{
       const old=act;let count=0;
       act=()=>{count++};
       try{
         fastPlay=false;spinThenRoll(['roll']);spinThenRoll(['roll']);
-        document.querySelector('.dice-spin')?.click();
+        await new Promise(ok=>setTimeout(ok,700));
         return count;
       }finally{act=old;cancelSpin?.()}
     });

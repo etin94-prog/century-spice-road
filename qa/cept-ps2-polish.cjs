@@ -1,5 +1,5 @@
 // What the PS2 original offers and the web build now matches (full video audit, 2026-11-30): the temple's one sheet of
-// prices and every cepter's symbols with buying and selling side by side, a die the player stops, the road to a newly
+// prices and every cepter's symbols with buying and selling side by side, a die the player throws, the road to a newly
 // opened chapter drawn on the journey map, and a replay kept under a name right after the match.
 const assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -51,20 +51,11 @@ const url=pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href;
     await page.keyboard.press('Escape');
     console.log('temple: one sheet of prices and every cepter\'s symbols by area, a tap on a column chooses, buying and selling side by side');
 
-    // The die spins until it is stopped, and the roll is the engine's.
-    await page.evaluate(()=>{clearTimeout(timer);s.turn=0;s.phase='spell';s.die=0;render();clearTimeout(timer);});
-    await page.evaluate(()=>{clearTimeout(timer);s.phase='roll';render();clearTimeout(timer);});
-    await page.locator('#mapRoll').tap();
-    await page.locator('.dice-spin').waitFor();
-    const faces=new Set();for(let i=0;i<12;i++){faces.add(await page.locator('.dice-spin b').innerText());await page.waitForTimeout(40);}
-    assert.ok(faces.size>1,'the faces turn');assert.equal(await page.evaluate(()=>s.phase),'roll','nothing is rolled while it spins');
-    await page.touchscreen.tap(200,420);
-    await page.waitForFunction(()=>!document.querySelector('.dice-spin')&&s.die>0);
-    // Left alone, it stops by itself.
-    await page.evaluate(()=>{cancelMapEffect();stopWalk();clearTimeout(timer);s.phase='roll';s.die=0;pending=false;render();clearTimeout(timer);});
-    await page.locator('#mapRoll').tap();await page.locator('.dice-spin').waitFor();
-    await page.waitForFunction(()=>!document.querySelector('.dice-spin')&&s.die>0,null,{timeout:5000});
-    console.log('die: spins until a tap stops it, or stops by itself; the roll is the engine\'s');
+    // The die is shaken by holding the button and thrown by letting go (qa/cept-dice.cjs); a touch is enough to roll it.
+    await page.evaluate(()=>{clearTimeout(timer);s.turn=0;s.phase='roll';s.die=0;render();clearTimeout(timer);});
+    await page.locator('#mapRoll').tap();await page.locator('.cept-dice').waitFor();
+    await page.waitForFunction(()=>!document.querySelector('.cept-dice')&&s.die>0);
+    console.log('die: thrown by a touch, and the roll is the engine\'s');
 
     // A replay is kept under a name when the match ends.
     await page.evaluate(()=>{cancelMapEffect();stopWalk();clearTimeout(timer);pending=false;localStorage.removeItem('cept-replay-shelf-v1');

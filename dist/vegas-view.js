@@ -296,13 +296,17 @@ function holdToShake(area,ready,hand,go,{start,drop}={}){
     const on=e.target.closest('.rollKey,.vdHand');
     if(!on||e.button||held||!ready())return;
     e.stopPropagation();
-    held={on,id:e.pointerId};on.classList.add('held');
+    held={on,id:e.pointerId,r:on.getBoundingClientRect()};on.classList.add('held');
     VegasDice.shake(hand(),true);start?.();
   });
   const end=e=>{
     if(!held||e.pointerId!==held.id)return;
-    const {on}=held,r=on.getBoundingClientRect(),near=e.type==='pointerup'&&e.clientX>r.left-40&&e.clientX<r.right+40&&e.clientY>r.top-40&&e.clientY<r.bottom+40;
+    // Measured where the key was pressed: shaking may make the page move it.
+    const {on,r}=held,near=e.type==='pointerup'&&e.clientX>r.left-40&&e.clientX<r.right+40&&e.clientY>r.top-40&&e.clientY<r.bottom+40;
     held=null;on.classList.remove('held');
+    // The click that ends this press is spent: with the key gone from under the finger it would touch what lies below.
+    const spent=c=>{if(c.detail>0){c.preventDefault();c.stopImmediatePropagation();}};
+    addEventListener('click',spent,{capture:true,once:true});setTimeout(()=>removeEventListener('click',spent,true),350);
     if(near&&ready())go(Math.min(1,(performance.now()-(VegasDice.since||performance.now()))/1200));else{VegasDice.rest();drop?.();}
   };
   addEventListener('pointerup',end);addEventListener('pointercancel',end);

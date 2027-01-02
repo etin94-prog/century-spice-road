@@ -65,11 +65,11 @@ const median=values=>{
           while(performance.now()<end&&s.phase!=='over'){
             const now=await new Promise(resolve=>requestAnimationFrame(resolve));
             const walking=!!activeWalk||!!mapPlayback,game=document.getElementById('game');
-            if(!s.battle&&!walking&&!document.querySelector('.turn-cue,.draw-show,.dice-spin'))frames.push(now-last);
+            if(!s.battle&&!walking&&!document.querySelector('.turn-cue,.draw-show,.cept-dice'))frames.push(now-last);
             last=now;
             if(s.turn!==0)rivalSince??=now;
             else if(rivalSince!==null){rivalWaits.push(now-rivalSince);readySince=rivalSince;rivalSince=null;}
-            if(C.actor(s)!==0||walking||game.inert||document.querySelector('.turn-cue,.draw-show,.dice-spin,.lap-bonus'))continue;
+            if(C.actor(s)!==0||walking||game.inert||document.querySelector('.turn-cue,.draw-show,.cept-dice,.lap-bonus'))continue;
             if(s.turn===0&&readySince!==null){readyWaits.push(now-readySince);readySince=null;}
             if(++steps%4!==0)continue;
             const choice=voyageSeeded(s.newVoyage,'aiRng',()=>C.ai(s));

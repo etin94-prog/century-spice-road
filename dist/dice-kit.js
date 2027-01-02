@@ -119,6 +119,8 @@ const DiceKit=(()=>{
   // ---- One die ------------------------------------------------------------------------------------------------------------
   let INKS=['#bd233a','#1759ae','#edb327','#693e9e','#2b2a33'],DOTS=['#fff5de','#fff5de','#291a12','#fff5de','#fff5de'];
   const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]},SIDE=144;
+  // Dice that do not count from one to six carry numerals instead of dots: for a seat, the six words on its sides.
+  const MARKS=[];
   const sheets=[];let veil;
   const plate=(draw,r=.17)=>{const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=SIDE;g.beginPath();g.roundRect(0,0,SIDE,SIDE,SIDE*r);g.clip();draw(g,SIDE);return c;};
   // The six sides of a seat's dice, painted once.
@@ -129,6 +131,13 @@ const DiceKit=(()=>{
       let light=g.createLinearGradient(0,0,S,S);light.addColorStop(0,'#ffffff4d');light.addColorStop(.42,'#ffffff00');light.addColorStop(1,'#00000038');g.fillStyle=light;g.fillRect(0,0,S,S);
       light=g.createRadialGradient(S/2,S/2,S*.38,S/2,S/2,S*.74);light.addColorStop(0,'#0000');light.addColorStop(1,'#0008');g.fillStyle=light;g.fillRect(0,0,S,S);
       g.strokeStyle='#ffffff60';g.lineWidth=S*.035;g.beginPath();g.roundRect(0,0,S,S,S*.17);g.stroke();
+      const word=MARKS[player]?.[n-1];
+      if(word!=null){
+        g.fillStyle=DOTS[player]||'#fff5de';g.textAlign='center';g.textBaseline='middle';g.font='900 '+S*(String(word).length>1?.56:.7)+'px Georgia,serif';
+        g.shadowColor='#0007';g.shadowBlur=S*.03;g.shadowOffsetY=S*.02;g.fillText(word,S/2,S*.53);
+        if(word===6||word===9)g.fillRect(S*.36,S*.84,S*.28,S*.045); // which of the two, however it lies
+        return;
+      }
       for(const at of PIPS[n]){
         const x=S*(.24+.26*(at%3)),y=S*(.24+.26*Math.floor(at/3));
         g.fillStyle='#0006';g.beginPath();g.arc(x,y,S*.108,0,7);g.fill();
@@ -169,6 +178,9 @@ const DiceKit=(()=>{
   }
   // How many dots of the screen one length of this page covers: the shared screen enlarges it.
   function density(){let k=devicePixelRatio||1;try{if(parent!==window&&frameElement)k*=frameElement.getBoundingClientRect().width/innerWidth;}catch{}return Math.max(1,Math.min(3,k));}
+  // A page that is drawn turned on its side says how: box(element) and size() in its own directions, and the element
+  // (home) inside which the canvas lies.
+  let VIEW={box:el=>el.getBoundingClientRect(),size:()=>[innerWidth,innerHeight],home:()=>null};
   const ROOM=1.7; // the canvas of a die is this much wider than its edge: a turned one with its shine just fits
   function show(el,extra={}){
     const s=Object.assign(el.vd,extra),W=el.width,g=el.getContext('2d');
@@ -274,9 +286,9 @@ const DiceKit=(()=>{
   };
   // A canvas over the page on which each(time) draws until it returns false. Only what was drawn is wiped again.
   function sky(each,parent){
-    const box=document.createElement('canvas'),k=Math.min(density(),Math.sqrt(2200000/(innerWidth*innerHeight)));
+    const box=document.createElement('canvas'),[wide,high]=VIEW.size(),k=Math.min(density(),Math.sqrt(2200000/(wide*high)));
     box.className='vdFly';box.setAttribute('aria-hidden','true');
-    box.width=Math.round(innerWidth*k);box.height=Math.round(innerHeight*k);
+    box.width=Math.round(wide*k);box.height=Math.round(high*k);box.style.width=wide+'px';box.style.height=high+'px';
     const g=box.getContext('2d');let frame=0,last=0,now=0,seen=0,used=[];
     const api={box,end(){cancelAnimationFrame(frame);box.remove();},
       put(d,{x=d.x,y=d.y,z=1,up=0,alpha=1,dim=1,...turn}){
@@ -296,13 +308,13 @@ const DiceKit=(()=>{
       used=[];
       if(each(now,api)!==false&&box.isConnected)frame=requestAnimationFrame(step);
     };
-    (parent||document.fullscreenElement||document.body).append(box);
+    (parent||VIEW.home()||document.fullscreenElement||document.body).append(box);
     frame=requestAnimationFrame(step);
     return api;
   }
   // Where dice that lie are in the window.
   const lift=spots=>spots.map(spot=>{
-    const r=spot.getBoundingClientRect(),el=spot.querySelector('.vd');
+    const r=VIEW.box(spot),el=spot.querySelector('.vd');
     return {...el.vd,x:r.left+r.width/2,y:r.top+r.height/2,size:parseFloat(getComputedStyle(spot).getPropertyValue('--die'))||r.width};
   });
 
@@ -392,19 +404,23 @@ const DiceKit=(()=>{
       const on=e.target.closest(keys);
       if(!on||e.button||held||!ready())return;
       e.stopPropagation();
-      held={on,id:e.pointerId};on.classList.add('held');
+      held={on,id:e.pointerId,r:on.getBoundingClientRect()};on.classList.add('held');
       shake(hand(),true);start?.();
     });
     const end=e=>{
       if(!held||e.pointerId!==held.id)return;
-      const {on}=held,r=on.getBoundingClientRect(),near=e.type==='pointerup'&&e.clientX>r.left-40&&e.clientX<r.right+40&&e.clientY>r.top-40&&e.clientY<r.bottom+40;
+      // Measured where the key was pressed: shaking may make the page move it.
+      const {on,r}=held,near=e.type==='pointerup'&&e.clientX>r.left-40&&e.clientX<r.right+40&&e.clientY>r.top-40&&e.clientY<r.bottom+40;
       held=null;on.classList.remove('held');
+      // The click that ends this press is spent: with the key gone from under the finger it would touch what lies below.
+      const spent=c=>{if(c.detail>0){c.preventDefault();c.stopImmediatePropagation();}};
+      addEventListener('click',spent,{capture:true,once:true});setTimeout(()=>removeEventListener('click',spent,true),350);
       if(near&&ready())go(Math.min(1,(performance.now()-((shaking?.since)||performance.now()))/1200));else{rest();drop?.();}
     };
     addEventListener('pointerup',end);addEventListener('pointercancel',end);
     area.addEventListener('contextmenu',e=>{if(e.target.closest(keys))e.preventDefault();});
   }
-  // One entry for each seat: the colour of its dice and of their dots.
-  function colors(list){INKS=list.map(c=>c.ink||c);DOTS=list.map(c=>c.dots||'#fff5de');sheets.length=0;}
-  return {holdToShake,colors,synth,set bus(to){bus=to;},sound:play,die,paint,hand,shake,rest,lay,mark,lift,roll,carry,sky,cut,get busy(){return !!live;},get since(){return shaking?.since||0;},get shaking(){return !!shaking;}};
+  // One entry for each seat: the colour of its dice, of their dots, and (marks) six words to stand on the sides instead of dots.
+  function colors(list){INKS=list.map(c=>c.ink||c);DOTS=list.map(c=>c.dots||'#fff5de');MARKS.length=0;list.forEach((c,i)=>{MARKS[i]=c.marks;});sheets.length=0;}
+  return {holdToShake,colors,synth,set bus(to){bus=to;},set view(to){VIEW=to;},sound:play,die,paint,hand,shake,rest,lay,mark,lift,roll,carry,sky,cut,get busy(){return !!live;},get since(){return shaking?.since||0;},get shaking(){return !!shaking;}};
 })();

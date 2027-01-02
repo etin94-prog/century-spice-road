@@ -16,6 +16,8 @@ const CepterCloudRoom=(()=>{
     return service;
   }
   const path=(id,child='')=>service.db.ref(service.database,'ceptRooms/'+id+(child?'/'+child:''));
+  // A phone holding its roll key tells the shared screen so, in the place of a request (see shake).
+  const shaken=r=>{try{const a=r&&JSON.parse(r.action);return a?.[0]==='shake'?a:null;}catch{return null;}};
   const warn=e=>{$('notice').textContent='초대방 연결을 확인하세요. '+e.message;};
   // A table room is opened by a shared screen that takes no seat: every cepter, the first one too, joins from a phone.
   async function create(game,needed,table=false){
@@ -109,7 +111,7 @@ const CepterCloudRoom=(()=>{
       if(!r?.seats)return;
       const transferred=transferSeats(r);
       if(Object.keys(r.seats).length!==r.meta.needed)return transferred?r:undefined;
-      const game=JSON.parse(r.state),request=r.pending;
+      const game=JSON.parse(r.state),request=shaken(r.pending)?null:r.pending;
       if(!r.views){
         for(let seat=r.meta.table?0:1;seat<r.meta.needed;seat++){
           const called=r.meta.table&&r.names?.['s'+seat];
@@ -138,7 +140,7 @@ const CepterCloudRoom=(()=>{
       }
       r.state=JSON.stringify(game);delete r.pending;r.views={};
       for(let seat=0;seat<r.meta.needed;seat++){
-        r.views['s'+seat]=JSON.stringify({id,seat,revision:r.revision,serverNow:now,...CepterRoomState.view(C,game,seat),...(seat===0&&!r.meta.table?{recoverable:recoverySeats(r.seats)}:{}),...(r.meta.table?{pad:true}:{})});
+        r.views['s'+seat]=JSON.stringify({id,seat,revision:r.revision,serverNow:now,...CepterRoomState.view(C,game,seat),...(seat===0&&!r.meta.table?{recoverable:recoverySeats(r.seats)}:{}),...(r.meta.table?{pad:true,pace:paceFactor}:{})});
       }
       return r;
     },{applyLocally:false});
@@ -200,9 +202,16 @@ const CepterCloudRoom=(()=>{
         clearTimeout(clockTimer);clearTimeout(watchTimer);
         if(!r)return;
         onRoom?.(r);
+        const shake=shaken(r.pending);
+        if(shake){
+          // Taken at once, so that the roll itself can follow: a room holds one request at a time.
+          if(meta.table&&r.views&&r.pending.revision===r.revision&&r.pending.seat===r.actor)tableShake(!!shake[1]);
+          db.runTransaction(path(id,'pending'),p=>p===null||shaken(p)?null:undefined,{applyLocally:false}).catch(warn);
+          return;
+        }
         // A choice made on a phone while a cepter is still walking on the shared screen waits for the last step.
-        if(meta.table&&r.views&&r.pending&&activeWalk){
-          const until=Date.now()+8000,wait=()=>{if(activeWalk&&Date.now()<until)watchTimer=setTimeout(wait,60);else advance(id).catch(warn);};
+        if(meta.table&&r.views&&r.pending&&(activeWalk||mapPlayback?.rolling)){
+          const until=Date.now()+8000,wait=()=>{if((activeWalk||mapPlayback?.rolling)&&Date.now()<until)watchTimer=setTimeout(wait,60);else advance(id).catch(warn);};
           wait();return;
         }
         const requested=Object.values(r.recoveryTickets||{}).some(t=>t.claims?.[t.proof]&&!t.redeemed);
@@ -242,7 +251,14 @@ const CepterCloudRoom=(()=>{
     const {id,seat}=session,{db}=service;
     if(room.busy||room.seat!==C.actor(s))return;
     const revision=room.revision;room.busy=true;render();
-    try{await db.set(path(id,'pending'),{seat,revision,action:JSON.stringify(move)});}
+    try{
+      for(let tries=shakes?16:0;;tries--){
+        // The shared screen may not have taken the news of the shaking yet.
+        try{await db.set(path(id,'pending'),{seat,revision,action:JSON.stringify(move)});break;}
+        catch(e){if(tries<1||room?.revision!==revision)throw e;await new Promise(ok=>setTimeout(ok,150));}
+      }
+      shakes=0;
+    }
     catch(e){
       try{const snap=await db.get(path(id,'views/s'+seat));if(snap.exists()){
         const latest=JSON.parse(snap.val());if(session&&room&&latest.revision>=room.revision)applyRoom(latest);
@@ -250,10 +266,20 @@ const CepterCloudRoom=(()=>{
       finally{if(room?.revision===revision){room.busy=false;render();warn(e);}}
     }
   }
+  // On a phone: the dice shake on the shared screen for as long as the key is held.
+  let shakes=0;
+  async function shake(on){
+    if(!session||session.table||!room?.pad||room.busy)return;
+    const {id,seat}=session,revision=room.revision;shakes++;
+    for(let tries=12;;tries--){
+      try{await service.db.set(path(id,'pending'),{seat,revision,action:JSON.stringify(['shake',on?1:0])});return;}
+      catch{if(tries<1||!room||room.revision!==revision||room.busy||on&&!CeptDice.held)return;await new Promise(ok=>setTimeout(ok,150));}
+    }
+  }
   async function loadReplay(id){
     const value=(await service.db.get(path(id,'replay'))).val();
     if(!value)throw Error('방 리플레이를 불러오지 못했습니다.');
     return JSON.parse(value);
   }
-  return {create,join,action,computerTurn,local,loadReplay,issueRecovery,claimRecovery};
+  return {create,join,action,shake,computerTurn,local,loadReplay,issueRecovery,claimRecovery};
 })();

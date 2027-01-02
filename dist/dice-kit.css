@@ -19,4 +19,4 @@
 .vdHand{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--die)*.26);touch-action:none}
 .rollKey{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .rollKey.held{translate:0 3px}
-.rolling>*{visibility:hidden}
+.vdFelt.rolling>*{visibility:hidden}

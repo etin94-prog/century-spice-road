@@ -348,6 +348,7 @@ jobs:
           node qa/cept-ps2-progress-browser.cjs
           node qa/cept-ps2-audit-mobile.cjs
           node qa/cept-play-flow.cjs
+          node qa/cept-dice.cjs
           node qa/cept-mobile.cjs
           node qa/cept-music-roles.cjs
           node qa/cept-ps2-catalog-blank.cjs

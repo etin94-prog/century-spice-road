@@ -46,7 +46,7 @@
     let game;try{game=JSON.parse(json);}catch{return false;}
     if(!game||!Array.isArray(game.players))return false;
     clearTimeout(timer);if(typeof clearReading==='function')clearReading();if(typeof cancelSpin==='function'&&cancelSpin)cancelSpin();
-    document.querySelectorAll('.dice-spin,.chain-info,.story-bark,.turn-cue,.draw-show').forEach(n=>n.remove());
+    document.querySelectorAll('.chain-info,.story-bark,.turn-cue,.draw-show').forEach(n=>n.remove());
     s=game;lastGame=s;lastPassed=passed(s);
     baseSave();enter();
     $('notice').textContent=note;setTimeout(()=>{if($('notice').textContent===note)$('notice').textContent='';},3200);

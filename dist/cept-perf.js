@@ -28,7 +28,7 @@
   const scene=()=>{
     try{
       if(typeof s!=='object'||!s)return 'lobby';
-      const fx=['draw-show','chain-info','lap-bonus','dice-spin','map-effect','card-flight','walking-cepter'].filter(c=>document.querySelector('.'+c));
+      const fx=['draw-show','chain-info','lap-bonus','cept-dice','map-effect','card-flight','walking-cepter'].filter(c=>document.querySelector('.'+c));
       return (s.battle?'battle':s.phase)+(fx.length?' · '+fx.join('+'):'');
     }catch{return '?';}
   };

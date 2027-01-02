@@ -134,6 +134,25 @@ const {createServer}=require('../cept-server.cjs');
           await p.locator('.pad-card').nth(action[1]).tap();
           if(kind==='summon'||kind==='cast'||kind==='equip')await snap('card-'+kind,p);
           await p.locator('.pad-uses [data-action="'+kind+'"]').first().tap();
+        }else if(kind==='roll'&&!seen.held){
+          // The key is held: the dice shake in both places, and nothing is rolled. Let go beside it they are kept; let go
+          // on it they are thrown on both screens with the same number.
+          seen.held=1;
+          const key=p.locator('.pad-action[data-action=roll]'),box=await key.boundingBox(),touch=await p.context().newCDPSession(p),x=box.x+box.width/2,y=box.y+box.height/2;
+          const finger=(type,px,py)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:px==null?[]:[{x:px,y:py}]}),shaking=()=>CeptDice.held&&DiceKit.shaking;
+          // The news comes while the shared screen still shows something else: the dice come up after that.
+          await board.evaluate(()=>{if(mapPlayback)return;const mine=mapPlayback={layer:document.createElement('i')};setTimeout(()=>{if(mapPlayback===mine)mapPlayback=null;},900);});
+          await finger('touchStart',x,y);await Promise.all([p,board].map(q=>q.waitForFunction(shaking,null,{timeout:6000})));
+          await pc.waitForTimeout(300);if(shots){await p.screenshot({path:path.join(shots,'phone-dice-held.png')});await pc.screenshot({path:path.join(shots,'table-dice-held.png')});}
+          await finger('touchMove',x,y-220);await finger('touchEnd');
+          await Promise.all([p,board].map(q=>q.waitForFunction(()=>!CeptDice.busy,null,{timeout:6000})));
+          assert.equal(await board.evaluate(()=>room.revision),rev,'nothing was rolled');
+          for(const q of [p,board])await q.evaluate(()=>{const roll=CeptDice.roll;window.thrown=null;CeptDice.roll=(event,ms)=>{window.thrown??={label:event.label,ms,held:CeptDice.busy};return roll(event,ms);};});
+          await finger('touchStart',x,y);await board.waitForFunction(shaking,null,{timeout:6000});await finger('touchEnd');
+          const [mine,theirs]=await Promise.all([p,board].map(async q=>{await q.waitForFunction(()=>window.thrown,null,{timeout:8000});return q.evaluate(()=>window.thrown);}));
+          assert.deepEqual(mine,theirs);assert.equal(mine.held,true,'thrown out of the hand');
+          if(shots){await pc.waitForTimeout(500);await p.screenshot({path:path.join(shots,'phone-dice-rolling.png')});await pc.screenshot({path:path.join(shots,'table-dice-rolling.png')});await p.locator('.cept-dice.settled').waitFor({timeout:6000});await p.screenshot({path:path.join(shots,'phone-dice-still.png')});await pc.screenshot({path:path.join(shots,'table-dice-still.png')});}
+          console.log('dice: held, kept and thrown from a phone, alike on both screens · '+mine.label+' · '+mine.ms+' ms');
         }else if(await p.evaluate(k=>padLandKinds.includes(k),kind)){
           await p.locator('.pad-tile').nth(action[1]).click();await snap('land-chosen',p);
           await p.locator('.pad-commands>.pad-action.primary').tap();

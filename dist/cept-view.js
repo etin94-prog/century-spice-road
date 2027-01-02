@@ -821,7 +821,7 @@ function placeMapRoll(root,x,y,zoom){
   const routeOnMap=['fork','direction'].includes(s.phase);
   const away=cameraTile!==s.players[s.turn].pos||routeOnMap||!!tile.querySelector('.time-bomb-mark'),wideView=width>height*1.1;
   // The stack keeps left of the hand rows on the right.
-  const railBox=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null,frameLeft=viewport.getBoundingClientRect().left;
+  const railBox=handRail.offsetWidth&&!handRail.hidden?uprightBox(handRail):null,frameLeft=uprightBox(viewport).left;
   const usable=railBox&&railBox.width?Math.min(width,railBox.left-frameLeft-6):width;
   const side=away?0:right+stackWidth+4<=usable?1:before>=4?-1:0;
   const tools=$('mapViews'),toolsHeight=tools.querySelector('summary').offsetHeight;
@@ -1453,31 +1453,21 @@ function clearReading(){
   readQueue.length=0;
   if(reading){clearTimeout(reading.timer);reading.box.remove();reading=null;}
 }
-// The die spins until the player stops it, as the original's button does, or stops by itself after a while. Where it
-// stops is the engine's roll, which the roll on the board then shows; the spinning faces are only the spin.
-let cancelSpin=null;
-// Set when the player has already seen the die stop, so the board shows the result without spinning it a second time.
-let rollAlreadyShown=false;
+// The roll button is held to shake the dice and let go to throw them (cept-dice.js). Let go beside it they are kept.
+let cancelSpin=()=>CeptDice.drop(),rolledAt=-1e9;
+const rollReady=()=>!mapRoll.hidden&&!!mapRoll.rollAction&&!settling&&!pending&&!$('game').inert&&!room?.busy&&!CeptDice.busy&&!document.hidden;
+function letDiceGo(roll,power=0){rolledAt=performance.now();CeptDice.free(power);act(roll);}
+let heldRoll='';
+const rollKey=()=>[s.round,s.turn,s.phase].join();
+DiceKit.holdToShake(viewport,()=>CeptDice.held?!mapRoll.hidden&&!settling&&rollKey()===heldRoll:rollReady(),()=>{heldRoll=rollKey();const {hand}=CeptDice.hold();clearTable();return hand;},
+  power=>letDiceGo(mapRoll.rollAction,power),{drop:()=>CeptDice.drop(),keys:'#mapRoll'});
+// The button used without holding it: by the keyboard, or by the character's own action.
 function spinThenRoll(roll){
-  if(document.hidden||cancelSpin||document.querySelector('.dice-spin'))return;
-  if(s.newVoyage||calmMotion()||fastPlay){act(roll);return;}
-  const sides=s.dieSides||C.board(s).die||6,spin=btn('',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
-  spin.setAttribute('aria-label','주사위 멈추기');spin.onclick=()=>stop();
-  spin.append(el('small','주사위'),face,el('span','눌러서 멈추기','dice-hint'));viewport.append(spin);
-  clearTable();$('game').classList.add('spinning');
-  const tick=setInterval(()=>{face.textContent=String(1+Math.floor(Math.random()*sides));},70);
-  const stop=event=>{
-    if(!spin.isConnected)return;
-    cancelSpin=null;
-    if(event){event.preventDefault();event.stopPropagation();}
-    clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();$('game').classList.remove('spinning');
-    if(navigator.vibrate&&$('effectsOn')?.checked)navigator.vibrate(12);
-    rollAlreadyShown=true;act(roll);
-  };
-  const auto=setTimeout(()=>stop(),2500);
-  cancelSpin=()=>{clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();cancelSpin=null;$('game').classList.remove('spinning','deciding');};
-  spin.focus({preventScroll:true});
-  addEventListener('pointerdown',stop,true);
+  // The click that ends a touch has been answered already.
+  if(document.hidden||CeptDice.busy||performance.now()-rolledAt<350)return;
+  if(calmMotion()||fastPlay){act(roll);return;}
+  const mine=CeptDice.hold();clearTable();
+  setTimeout(()=>{if(CeptDice.held&&mine.box.isConnected)letDiceGo(roll);},420);
 }
 function presentChainInfo(){
   if(!s||s.battle||pending||mapPlayback||activeWalk)return;
@@ -2802,7 +2792,7 @@ function paintTable(){
   actionToggle.setAttribute('aria-label',anchored&&menuState.open?'행동 메뉴 접기':'행동 메뉴 열기');
   if(roll){
     mapRoll.hidden=false;
-    mapRoll.onclick=()=>spinThenRoll(roll);
+    mapRoll.rollAction=roll;mapRoll.onclick=()=>spinThenRoll(roll);
     const worst=s.newVoyage&&typeof NewGuide!=='undefined'?NewGuide.risk(s,C):null;
     if(worst)mapRoll.dataset.risk='최고 통행료 '+worst.toll+'G';else delete mapRoll.dataset.risk;
     mapRoll.classList.toggle('risky',!!worst&&worst.toll>=s.players[s.turn].cash);

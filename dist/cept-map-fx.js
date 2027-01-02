@@ -15,8 +15,8 @@ function marchMs(event){
 function cancelMapEffect(){
   if(!mapPlayback)return;
   clearTimeout(mapPlayback.end);
-  cancelAnimationFrame(mapPlayback.spin);
   mapPlayback.layer.summonTarget?.classList.remove('summon-reveal');
+  if(mapPlayback.rolling)CeptDice.close();
   mapPlayback.layer.remove();mapPlayback.layer.marcher?.classList.remove('marching');
   mapPlayback.layer.breaking?.remove();clearTimeout(mapPlayback.layer.crack);
   $('game').classList.remove('showing-map-effect','rolling');
@@ -83,6 +83,11 @@ function placeMapLabels(layer,tiles,event){
 }
 function presentMapEffect(event){
   if(!event||event.sequence===seenMapEffect)return !!mapPlayback;
+  // Something else followed the roll in the same move: the dice that were let go fall first, then that is shown.
+  if(CeptDice.waiting&&event.type!=='roll'){
+    const roll=CeptDice.rollOf(s,seenMapEffect);
+    if(roll)event=roll;else CeptDice.drop();
+  }
   cancelMapEffect();
   stopWalk();
   seenMapEffect=event.sequence;
@@ -92,9 +97,6 @@ function presentMapEffect(event){
   if(event.type==='summon')announceCreatures([s.tiles[event.tile]?.unit?.id]);
   if(event.type==='invade'&&s.battle)announceCreatures([s.battle.inv,s.tiles[s.battle.at]?.unit?.id]);
   const rolling=event.type==='roll',quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // A die the player stopped by hand has been seen already: the board shows where it stopped without a second spin.
-  const stopped=rolling&&typeof rollAlreadyShown!=='undefined'&&rollAlreadyShown;
-  if(rolling&&typeof rollAlreadyShown!=='undefined')rollAlreadyShown=false;
   const layer=el('div',null,'map-effect '+event.type),fx=el('div',null,'map-burst');
   layer.setAttribute('role','status');
   // The isometric tile is translated left by half its width; offsetLeft is its center.
@@ -151,43 +153,9 @@ function presentMapEffect(event){
   }
   const breaks=C.cards[event.card]?.name!=null;
   if(breaks)breakCard(layer,event,quiet);
-  else playEffect(rolling&&s.newVoyage?'tableRoll':sound==='march'?'step':sound);
-  let spin;
-  const tabletopRoll=rolling&&s.newVoyage;
-  if(tabletopRoll){
-    layer.className='map-effect voyage-roll';
-    const group=el('div',null,'voyage-dice-group');group.setAttribute('aria-hidden','true');
-    for(const [index,value] of event.faces.entries()){
-      const cube=el('span',null,'voyage-die');
-      const sides=event.sides||6;
-      for(let face=0;face<6;face++){
-        const shown=face?(value+face-(event.zeroBased?0:1))%sides+(event.zeroBased?0:1):value;
-        cube.append(el('b',String(shown)));
-      }
-      cube.style.setProperty('--cant',index%2?'10deg':'-12deg');group.append(cube);
-    }
-    const result=el('strong','이동 '+event.label+'칸','voyage-roll-result');
-    anchor.classList.add('voyage-throw');anchor.append(group,result);layer.append(anchor);
-  }else if(rolling){
-    const dice=el('div',null,'map-dice');
-    const faces=event.faces.map(value=>{const face=el('b',value,'map-die');const rim=el('span',null,'dice-setting');rim.append(face);dice.append(rim);return face;});
-    dice.setAttribute('aria-hidden','true');
-    layer.append(dice,el('span','이동 '+event.label+'칸','roll-result'));
-    if(!quiet&&!stopped){
-      const started=performance.now(),length=585;
-      let previous=-1;
-      const rollFrame=now=>{
-        const tick=Math.min(9,Math.floor((now-started)/length*9));
-        if(tick!==previous){
-          faces.forEach((face,i)=>{face.textContent=tick<9?(event.zeroBased?0:1)+(tick+i)%event.sides:event.faces[i];});
-          previous=tick;
-        }
-        if(tick===9){layer.classList.add('settled');return;}
-        mapPlayback.spin=requestAnimationFrame(rollFrame);
-      };
-      spin=requestAnimationFrame(rollFrame);
-    }else layer.classList.add('settled');
-  }else{
+  else if(!rolling||quiet)playEffect(rolling&&s.newVoyage?'tableRoll':sound==='march'?'step':sound);
+  if(rolling)layer.setAttribute('aria-label','이동 '+event.label+'칸');
+  else{
     anchor.append(fx);layer.append(anchor);
     if(!event.hits?.length)paintMapAccent(layer,accent,x,y,radius);
     const summoned=event.type==='summon'?s.tiles[event.tile]?.unit?.id:null;
@@ -287,8 +255,8 @@ function presentMapEffect(event){
   const played=quiet||typeof handSlotOf!=='function'||tableTurned()?null:event.type==='summon'?[s.tiles[event.tile]?.unit?.id,s.tiles[event.tile]?.owner]:
     event.type==='invade'&&s.battle?[s.battle.inv,s.battle.attackerSeat??s.turn]:null;
   const slot=played&&played[0]!=null?handSlotOf(...played):null;
-  if(rolling&&!tabletopRoll)$('mapViewport').append(layer);
-  else{focusMapTile(event.tile);map.append(layer);if(!rolling)placeMapLabels(layer,tiles,event);}
+  if(rolling)$('mapViewport').append(layer);
+  else{focusMapTile(event.tile);map.append(layer);placeMapLabels(layer,tiles,event);}
   if(s.newVoyage&&event.type==='invade')window.ceptBattleTiming?.frame('feedbackFrame');
   if(slot){
     const view=$('mapViewport'),frame=view.getBoundingClientRect(),camera=new DOMMatrixReadOnly(map.style.transform||'none');
@@ -321,7 +289,17 @@ function presentMapEffect(event){
   // What a computer does on its own, away from the reader's lands, is shown briefly.
   const brief=typeof briefOn==='function'&&briefOn(lastActor)&&!s.battle&&!(s.tiles[event.tile]?.owner>=0&&!C.isComputer(s,s.tiles[event.tile].owner));
   const long=breaks?(quiet?1300:breakMs):layer.marcher?marchMs(event)+140:0;
-  const end=setTimeout(()=>{cancelMapEffect();render();},long?long:quiet||stopped?420:brief?(tabletopRoll?480:440):tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
-  mapPlayback={layer,end,spin};
+  const finish=()=>{cancelMapEffect();render();};
+  if(rolling){
+    // The dice roll for as long as they take, a tap lays them down at once, and the result stays for a moment.
+    const ms=CeptDice.time(s.turn,brief),played=mapPlayback={layer,rolling:true,end:setTimeout(finish,ms*2+4000)};
+    CeptDice.roll(event,ms).then(()=>{
+      if(mapPlayback!==played)return;
+      clearTimeout(played.end);played.end=setTimeout(finish,quiet||document.hidden?420:CeptDice.linger(brief));
+    });
+    return true;
+  }
+  const end=setTimeout(finish,long?long:quiet?420:brief?440:typeof fastPlay!=='undefined'&&fastPlay?960:Math.round(960*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
+  mapPlayback={layer,end};
   return true;
 }

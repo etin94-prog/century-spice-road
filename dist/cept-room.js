@@ -16,7 +16,7 @@ function applyRoom(data){
   if(room?.started&&data.revision!==room.revision)document.querySelector('#turnPicker[open]')?.close();
   const lanOrigin=data.lanOrigin||room?.lanOrigin;
   const clockOffset=data.serverNow!=null?data.serverNow-Date.now():(room?.clockOffset||0);
-  room={lanOrigin,clockOffset,id:data.id,seat:data.seat,revision:data.revision,busy:false,started:!!data.game,choices:data.choices||[],recoverable:data.recoverable||[],table:!!data.table,pad:!!data.pad};
+  room={lanOrigin,clockOffset,id:data.id,seat:data.seat,revision:data.revision,busy:false,started:!!data.game,choices:data.choices||[],recoverable:data.recoverable||[],table:!!data.table,pad:!!data.pad,pace:data.pace};
   document.body.classList.toggle('cept-table',room.table);document.body.classList.toggle('cept-pad',room.pad);
   // Nobody presses the shared screen, so its sound cannot wait for a press as it does elsewhere.
   if(room.table&&!soundContext)unlockSound();
