@@ -108,7 +108,7 @@ export async function openTable(game, { home, title }, { name, fast }) {
   const felt = document.querySelector(".felt"), message = $("message") || $("msg");
   let drawn = new Map(), ranks = 0;
   cardMotion.tune?.({ lead: 200, step: 90, many: 38, flight: 480, ease: "cubic-bezier(.22,.61,.36,1)", show: 0.1, mix: 1150 });
-  if (game === "blackjack") blackjackDeal.tune({ flight: 580, step: 240, lead: 200, mix: 2300 });
+  if (game === "blackjack") blackjackDeal.tune({ flight: 460, step: 250, lead: 200, reach: 4, mix: 2300 });
   if (!fast) warm();
 
   const cue = (...a) => { if (!fast) cardAudio.cue(...a); };

@@ -1,9 +1,9 @@
 'use strict';
 // How a blackjack card leaves the shoe, slides over the felt and comes to rest. The ordinary page (blackjack-view.js)
 // and the shared TV screen (card-tv-table.mjs) deal with the same hand.
-//  - One card after the other: the next leaves when the one before is not quite half way.
-//  - Two faint shades follow a flying card. On a large screen it covers a hand's width between two frames, and without
-//    them the eye sees separate pictures instead of a glide.
+//  - One card after the other: the next leaves when the one before is a little past half way.
+//  - The phone sets the feel: a short, quick way and a tap at the seat. Across a TV the same time would mean leaps of a
+//    hand's width between two frames, so there a card is seen for the last stretch of its way only (reach).
 //  - Nothing starts before the browser has drawn the cards. Motion and sound then share one starting moment, so the
 //    slide is heard while the card slides and the tap exactly when it stops.
 //  - A card comes out from under the shoe and passes over every other seat, never beneath one.
@@ -14,9 +14,8 @@ const blackjackDeal=(()=>{
   const k=()=>typeof GameSpeed!=='undefined'?GameSpeed.factor:1;
   const center=box=>[box.left+box.width/2,box.top+box.height/2];
   // flight, step: ms at speed 1. lead: real ms for drawing the cards before the first one moves.
-  // Even at the quickest game speed a card is seen to travel (LEAST, real ms), or it would just pop up at its seat.
-  let pace={flight:300,step:130,lead:70,mix:1150};
-  const LEAST=420;
+  // reach: the longest way a card is seen to slide, in widths of that card.
+  let pace={flight:230,step:125,lead:70,reach:Infinity,mix:1150};
   const tune=next=>{pace={...pace,...next};};
   // Pulled out, a long glide, and a stop that is a stop: the card still moves a little when it meets its place.
   const glide='cubic-bezier(.3,.42,.6,.93)';
@@ -29,7 +28,7 @@ const blackjackDeal=(()=>{
     // ... and its edge and face meeting the table.
     cardAudio.define('cardRest',{gain:1.25,layers:[noise(3600,.009,.2,{q:.7,rand:2}),noise(1300,.038,.34,{filter:'lowpass',cutTo:520}),{f:205,to:135,dur:.05,gain:.17}]});
   }
-    // Two packets falling together, card by card, and the pack knocked square.
+  // Two packets falling together, card by card, and the pack knocked square.
   if(typeof cardAudio!=='undefined')cardAudio.define('cardRiffle',{gain:2,layers:[{src:'noise',cut:3000,dur:.012,gain:.13,q:1.1,rep:20,gap:RIFFLE/20,gapRand:.25,rand:3},{src:'noise',cut:1500,dur:RIFFLE,gain:.025,a:.08,q:.6}]});
   const cue=(name,options)=>{if(typeof cardAudio!=='undefined')cardAudio.cue(name,options);};
 
@@ -46,57 +45,41 @@ const blackjackDeal=(()=>{
     const cards=[...nodes].filter(node=>node.getClientRects().length);
     for(const node of cards)node.classList.remove('dealIn','tableLanding');
     if(!cards.length)return {ms:0,begun:Promise.resolve(performance.now()),done:Promise.resolve()};
-    const box=from?.getBoundingClientRect(),f=k(),flight=Math.max(LEAST,pace.flight*f),step=Math.max(LEAST*.42,pace.step*f);
-    // Less motion is asked for: the cards still come from the shoe, straight and plain. Where a card comes from is the game.
-    const calm=reduce();
-    if(!cards[0].animate||!box?.width){
+    const box=from?.getBoundingClientRect(),f=k(),flight=pace.flight*f,step=pace.step*f;
+    if(reduce()||!cards[0].animate||!box?.width){
       const now=performance.now();
       cards.forEach((_,i)=>cue('cardRest',{at:now+30+i*70,gain}));
       return {ms:0,begun:Promise.resolve(now),done:Promise.resolve()};
     }
     // Everything is read before anything is written: one layout for the whole deal.
     const wide=rotated(),[fx,fy]=center(box),pile=(from.querySelector('.card')||from).offsetWidth;
-    // Asked before any shade joins the rows, so "the last card of a hand" still is one.
-    const waits=cards.map((_,i)=>hold?.(i)||[]);
     const places=cards.map(node=>{
       const [x,y]=center(node.getBoundingClientRect()),style=getComputedStyle(node),seat=node.closest('.tvSeat')||node.closest('.hand');
-      return {node,seat,dx:fx-x,dy:fy-y,size:Math.min(1,pile/node.offsetWidth),translate:style.translate,rotate:style.rotate,left:node.offsetLeft,top:node.offsetTop,width:node.offsetWidth,height:node.offsetHeight};
+      const far=Math.hypot(fx-x,fy-y),part=Math.min(1,pace.reach*node.offsetWidth/(far||1));
+      return {node,seat,far,part,dx:(fx-x)*part,dy:(fy-y)*part,size:1-(1-Math.min(1,pile/node.offsetWidth))*part,translate:style.translate,rotate:style.rotate};
     });
     // A seat's panel would cover a card on its way to the next one: the farther from the shoe, the higher.
     const seats=new Map();
-    for(const p of places)if(p.seat)seats.set(p.seat,Math.max(seats.get(p.seat)||0,Math.hypot(p.dx,p.dy)));
+    for(const p of places)if(p.seat)seats.set(p.seat,Math.max(seats.get(p.seat)||0,p.far));
     for(const other of document.querySelectorAll('.tvSeat,.players .hand'))if(!seats.has(other)&&!other.parentElement.closest('.tvSeat'))seats.set(other,0);
     const raised=[...seats].sort((a,b)=>a[1]-b[1]).map(([seat])=>seat),shoe=from.closest('#shoe');
     raised.forEach((seat,i)=>{seat.style.zIndex=i+1;});
     if(shoe)shoe.style.zIndex=raised.length+2;
     document.body.dataset.dealing='';
-    const token=deal.now={},motions=[],ghosts=[],held=new Set(),still=Number.parseFloat;
-    places.forEach(({node,dx,dy,size,translate,rotate,left,top,width,height},i)=>{
+    const token=deal.now={},motions=[],held=new Set(),still=Number.parseFloat;
+    places.forEach(({node,part,dx,dy,size,translate,rotate},i)=>{
       const start=delay+i*step,[tx=0,ty=0]=translate==='none'?[]:translate.split(' ').map(still),lean=still(rotate)||0;
       const timing={duration:flight,delay:start,fill:'backwards'};
       // Three plain motions, each worked out by the compositor: the way, the turn, the hand's height above the felt.
       motions.push(
-        node.animate({translate:[(wide?dy:dx)+'px '+(wide?-dx:dy)+'px',tx+'px '+ty+'px'],rotate:[(calm?lean:lean-9)+'deg',lean+'deg']},{...timing,easing:glide}),
-        node.animate([{scale:size,easing:'cubic-bezier(.3,0,.4,1)'},{scale:calm?1:1.05,offset:.5,easing:'cubic-bezier(.5,0,.8,.6)'},{scale:1}],timing),
+        node.animate({translate:[(wide?dy:dx)+'px '+(wide?-dx:dy)+'px',tx+'px '+ty+'px'],rotate:[(lean-9)+'deg',lean+'deg']},{...timing,easing:glide}),
+        node.animate([{scale:size,easing:'cubic-bezier(.3,0,.4,1)'},{scale:1.05,offset:.5,easing:'cubic-bezier(.5,0,.8,.6)'},{scale:1}],timing),
         // Not quite nothing while it waits: an invisible card would only be drawn once it starts.
-        node.animate([{opacity:.01},{opacity:1,offset:.05},{opacity:1}],timing));
-      if(!calm)for(const [lag,shade] of [[9,.3],[18,.16]]){
-        const ghost=document.createElement('i');
-        ghost.className='dealGhost'+(node.classList.contains('back')?' back':'');
-        ghost.setAttribute('aria-hidden','true');
-        Object.assign(ghost.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',rotate});
-        node.parentNode.append(ghost);
-        ghosts.push(ghost);
-        const late={...timing,delay:start+lag};
-        motions.push(
-          ghost.animate({translate:[(wide?dy:dx)+'px '+(wide?-dx:dy)+'px',tx+'px '+ty+'px'],rotate:[(lean-9)+'deg',lean+'deg']},{...late,easing:glide}),
-          ghost.animate([{scale:size,easing:'cubic-bezier(.3,0,.4,1)'},{scale:1.03,offset:.5,easing:'cubic-bezier(.5,0,.8,.6)'},{scale:.98}],late),
-          ghost.animate([{opacity:0},{opacity:shade,offset:.12},{opacity:shade,offset:.7},{opacity:0}],{...late,fill:'both'}));
-      }
-      for(const el of waits[i])if(el&&!held.has(el)){
+        node.animate([{opacity:.01},{opacity:1,offset:part<1?.2:.05},{opacity:1}],timing));
+      for(const el of hold?.(i)||[])if(el&&!held.has(el)){
         held.add(el);
-        const shown=start+flight+120;
-        motions.push(el.animate([{opacity:0},{opacity:0,offset:(start+flight)/shown},{opacity:1}],{duration:shown,fill:'backwards'}));
+        motions.push(el.animate([{opacity:0},{opacity:0}],{duration:start+flight,fill:'backwards'}),
+          el.animate([{scale:1.22},{scale:1}],{duration:150,delay:start+flight,easing:'ease-out'}));
       }
     });
     for(const motion of motions)motion.pause();
@@ -113,7 +96,6 @@ const blackjackDeal=(()=>{
       return zero;
     });
     const done=begun.then(zero=>new Promise(ok=>setTimeout(()=>{
-      for(const ghost of ghosts)ghost.remove();
       if(deal.now===token){
         for(const seat of raised)seat.style.removeProperty('z-index');
         shoe?.style.removeProperty('z-index');
