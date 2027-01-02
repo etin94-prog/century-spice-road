@@ -28,6 +28,56 @@ const CatanTrade=(()=>{
     return row;
   }
 
+  // ---- The robber draws a card: the hand of the one he robs is held out face down, and one card is pulled from it ----
+  // prey: whom, and which card is being looked at (-1: none yet). The order of a hidden hand is nobody's business, so any
+  // card of the fan is as good as any other: the engine draws it, and the shared screen shows the place it came from.
+  let prey=null;
+  const MOST=24,card=()=>{const c=CatanCards.pile(1,'',null);c.querySelector('.ccCount')?.remove();c.setAttribute('aria-hidden','true');return c;};
+  // Where the cards of a fan lie in a box of this width: [x, y, turn] of each one's middle, from the middle of the box.
+  const fanned=(n,wide,card)=>{const gap=Math.min(card*.62,(wide-card*1.25)/Math.max(1,n-1)),turn=Math.min(6,46/n);return Array.from({length:n},(_,i)=>{const k=i-(n-1)/2;return [k*gap,Math.pow(Math.abs(k)/Math.max(1,n/2),2)*card*.28,k*turn];});};
+  function robbery(s,seats,take,again){
+    const only=seats.length===1?seats[0]:null;
+    if(prey&&(!seats.includes(prey.to)||prey.mark!==mark(s)))prey=null;
+    if(!prey&&only==null)return victims(s,seats,j=>{prey={to:j,pick:-1,mark:mark(s)};again();CatanTrade.onPick?.();});
+    prey??={to:only,pick:-1,mark:mark(s)};
+    const me=prey,n=Math.min(MOST,sum(s.players[me.to].hand)),box=el('section','robbery'),head=el('p','robHead'),name=el('b','seatName',s.players[me.to].name),fan=el('div','robFan'),go=el('button','primary','이 카드 뽑기'),foot=el('div','robFoot');
+    name.style.setProperty('--seat',colors[me.to]);name.style.setProperty('--ink',inks[me.to]);
+    head.append(name,' 님의 패 '+sum(s.players[me.to].hand)+'장',el('small','','카드를 고르고 위로 당겨 뽑으세요'));
+    fan.style.setProperty('--n',n);
+    const cards=Array.from({length:n},(_,i)=>{const b=el('button','robCard');b.type='button';b.setAttribute('aria-label',(i+1)+'번째 카드');b.append(card());fan.append(b);return b;});
+    let done=false,drag=null;
+    const size=()=>cards[0].offsetWidth||80,lay=(up=0)=>{const at=fanned(n,fan.clientWidth||340,size());cards.forEach((c,i)=>{const on=i===me.pick,[x,y,turn]=at[i],lift=on?Math.max(up,size()*.26):0;c.style.transform='translate(-50%,0) translate('+x.toFixed(1)+'px,'+(y-lift).toFixed(1)+'px) rotate('+(on?turn*.4:turn).toFixed(1)+'deg)'+(on?' scale(1.06)':'');c.setAttribute('aria-pressed',String(on));c.style.zIndex=on?50:i;});go.disabled=me.pick<0;};
+    const look=i=>{if(me.pick===i)return;me.pick=i;CatanTrade.onPick?.();};
+    const draw=()=>{if(done||me.pick<0)return;done=true;prey=null;cards[me.pick].classList.add('gone');fan.classList.add('drawn');navigator.vibrate?.(18);take(me.to,me.pick,n);};
+    const nearest=x=>{const r=fan.getBoundingClientRect(),at=fanned(n,r.width,size());let best=0;at.forEach((v,i)=>{if(Math.abs(r.left+r.width/2+v[0]-x)<Math.abs(r.left+r.width/2+at[best][0]-x))best=i;});return best;};
+    fan.onpointerdown=e=>{if(done||e.button)return;e.preventDefault();try{fan.setPointerCapture(e.pointerId);}catch{}const i=nearest(e.clientX);drag={y:e.clientY,again:i===me.pick,far:0};look(i);fan.classList.add('held');lay();};
+    // Sideways runs along the fan; once a card is pulled out it stays the one.
+    fan.onpointermove=e=>{if(!drag||done)return;const up=drag.y-e.clientY;drag.far=Math.max(drag.far,Math.abs(up));if(up<size()*.3){const i=nearest(e.clientX);if(i!==me.pick){drag.again=false;drag.far=99;look(i);}}lay(up);fan.toggleAttribute('data-out',up>size()*.75);};
+    fan.onpointerup=e=>{if(!drag)return;const up=drag.y-e.clientY,tap=drag.again&&drag.far<8;drag=null;fan.classList.remove('held');fan.removeAttribute('data-out');if(up>size()*.75||tap)draw();else lay();};
+    fan.onpointercancel=()=>{drag=null;fan.classList.remove('held');lay();};
+    cards.forEach((c,i)=>c.onclick=e=>{if(e.detail)return;if(me.pick===i)draw();else{look(i);lay();}}); // keys; fingers are heard above
+    go.type='button';go.onclick=draw;foot.append(go);
+    if(only==null){const back=el('button','','다른 사람 고르기');back.type='button';back.onclick=()=>{prey=null;CatanTrade.onPick?.();again();};foot.prepend(back);}
+    box.append(head,fan,foot);requestAnimationFrame(()=>{lay();new ResizeObserver(()=>lay()).observe(fan);});lay();
+    return box;
+  }
+  // The one who may be robbed holds the cards out: every card by itself, face up, on the phone of the owner alone.
+  function heldOut(s,me,who){
+    const box=el('section','robbery heldOut'),fan=el('div','robFan'),all=s.players[me].hand.flatMap((n,r)=>Array(n).fill(r)).slice(0,MOST);
+    const head=el('p','robHead'),name=el('b','seatName',s.players[who].name);name.style.setProperty('--seat',colors[who]);name.style.setProperty('--ink',inks[who]);
+    head.append(name,' 님이 카드를 뽑으려고 해요',el('small','','내 패에서 한 장을 보지 않고 가져갑니다'));
+    const cards=all.map((r,i)=>{const c=el('div','robCard');c.append(CatanCards.resource(r,R[r],null));c.style.zIndex=i;fan.append(c);return c;});
+    box.append(head,fan);const lay=()=>{if(!cards.length)return;fanned(cards.length,fan.clientWidth||340,cards[0].offsetWidth||80).forEach(([x,y,turn],i)=>{cards[i].style.transform='translate(-50%,0) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) rotate('+turn.toFixed(1)+'deg)';});};
+    requestAnimationFrame(()=>{lay();new ResizeObserver(lay).observe(fan);});
+    return box;
+  }
+  // One card turned over in the middle of the screen, for the eyes of whoever holds it.
+  function peek(r,text){
+    document.querySelector('.tvPeek')?.remove();
+    const box=el('div','tvPeek');box.setAttribute('role','status');box.append(el('b','',text),CatanCards.resource(r,R[r],null));
+    box.onclick=()=>box.remove();document.body.append(box);setTimeout(()=>box.remove(),3200);
+  }
+
   // ---- Trading: with whom, which cards, and the key with what became of the offer ----
   // t: {to: a seat, -1 for the bank or null, gives, wants: how many of each, sent, result}
   let t=null;
@@ -91,6 +141,7 @@ const CatanTrade=(()=>{
     }
     t??=fresh(s,pick==='bank'?-1:null);
     const again=()=>draw(box,{state:s,me,actions,act,many,pick,leave}),change=f=>()=>{if(t.sent)return;t.result=null;f();again();};
+    queueMicrotask(()=>CatanTrade.onPick?.());
     const offers=actions.filter(a=>a[0]==='offer'),banks=actions.filter(a=>a[0]==='bank'),bank=t.to===-1,locked=t.sent;
     const rate=r=>banks.find(a=>a[1]===r)?.[3];
     const top=el('div','tradeWho');
@@ -207,5 +258,5 @@ const CatanTrade=(()=>{
     const title=CatanCities.names[c.card];
     return explain(CatanCards.emblemCard(CatanCards.trackKinds[c.track],title,null,{label:title}),title,DOES[c.card],use?'지금 사용할 수 있습니다.':'',lead||CatanCities.tracks[c.track]+' 진보 카드',use);
   }
-  return {DOES,explain,telling,devCard,progressCard,KINDS,draw,news,refused,close,victims,costs,showCosts,award,awards,say,get open(){return !!t;},get waiting(){return !!t?.sent;}};
+  return {robbery,heldOut,peek,get robbing(){return prey?[prey.to,prey.pick]:null;},DOES,explain,telling,devCard,progressCard,KINDS,draw,news,refused,close,victims,costs,showCosts,award,awards,say,get open(){return !!t;},get partner(){return t?.to??-9;},onPick:null,get waiting(){return !!t?.sent;}};
 })();

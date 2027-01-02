@@ -4,13 +4,15 @@
 #   python tools/catan-art.py snap <png> <name>     a painted guide becomes the game's webp (all four seats at once)
 #   python tools/catan-art.py check                 names, sizes, transparency and free corners of all pictures
 #   python tools/catan-art.py sheet <out.png>       the lands joined as an island with pieces on it, to look at
+#   python tools/catan-art.py --set=<id> lands <out.png>   every land from step 1 to 9 side by side, small, with roads behind
+#                                                   it, and how much of those roads each one hides
 #   python tools/catan-art.py set <id> "<name>" "<note>"   a new set of pictures to choose from in the game
 # Options: --set=<id> works on that set (dist/art/catan-<id>), --no-shadow leaves the cast shadow away.
 # Names that start with life- are eight steps of one movement side by side; snd- are sounds (mp3, ogg or wav).
 # dist/catan-sets.js, the list the game reads, is written anew after every snap.
 # A guide has the exact frame of its picture, so a painting over it needs no aligning: green (#00ff00) is cut away and
 # the magenta (#ff00ff) parts of a piece turn into the colour of each seat with their light and shade kept.
-import colorsys, glob, json, math, os, re, shutil, sys, wave
+import colorsys, glob, importlib, json, math, os, re, shutil, sys, wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../dist/art/catan')
@@ -59,6 +61,11 @@ for k, steps in {'wood': ('벌목장', '오두막 마을', '제재소', '망루 
                  'grain': ('볏단 들판', '곳간 마을', '풍차 마을', '망루 밀 마을', '들판의 성', '황금 들판 궁전'), 'ore': ('광석 수레', '광산', '제련소', '망루 광산 마을', '산속의 성', '황금 광산 궁전')}.items():
     for v, text in enumerate(steps):
         for view, angle in (('tilt', '비스듬히 내려다본 모습'), ('top', '바로 위에서 본 모습')): JOBS[f'up-{k}-{v + 1}-{view}'] = ((400, 438), 'land-' + view, f'업그레이드된 땅 {v + 1}단계: {text}, {angle}', [f'up-{k}-{v + 1}-{view}'])
+# The two sets that can be chosen in the game go on to nine steps (tools/catan-grand.py and catan-grow.py made the first ones).
+if SET in ('codex', 'now'):
+    for k in ('wood', 'brick', 'wool', 'grain', 'ore'):
+        for n, text in ((7, '대궁전'), (8, '등불 켠 대궁전'), (9, '불꽃 축제')):
+            for view in ('tilt', 'top'): JOBS[f'up-{k}-{n}-{view}'] = ((400, 438), 'land-' + view, f'업그레이드된 땅 {n}단계: {text}', [f'up-{k}-{n}-{view}'])
 SOUNDS = {'grow': ('땅이 발전해 건물이 섬: 망치질 뒤 밝은 소리', 1.5), 'dice': ('주사위가 나무판에 구름', 1.6), 'land': ('나온 땅이 빛남', 1.5), 'cheer': ('마을 사람들의 짧은 환호', 1.5), 'show': ('카드가 떠오름', 1), 'give': ('카드가 손에 들어옴', .8), 'trade': ('교환 성사', 1.5),
           'road': ('도로를 놓음', 1), 'village': ('마을을 놓음', 1), 'city': ('도시를 놓음', 1.5), 'ship': ('배를 띄움', 1.5), 'robber': ('도둑이 움직임', 2), 'recruit': ('기사를 세움', 1.2), 'activate': ('기사가 깨어남', 1.2),
           'life-wood': ('도끼질', 1.5), 'life-brick': ('삽질', 1.5), 'life-wool': ('양 울음', 1.5), 'life-grain': ('벼가 바람에 스침', 1.5), 'life-ore': ('곡괭이질', 1.5)}
@@ -184,10 +191,33 @@ def snap(path, name):
         if kind in ('piece', 'figure') and 'no-shadow' not in opts: pic = shaded(pic)
         (pic.convert('RGB') if kind in ('card', 'full') else pic).save(os.path.join(OUT, f + '.part'), 'WEBP', quality=86, method=6); os.replace(os.path.join(OUT, f + '.part'), os.path.join(OUT, f + '.webp'))
     index()
+    if re.match('(land|up)-.*-tilt$', name): tall().write()  # what stands in front of the roads
     print('저장:', ', '.join(files))
     bad = [m for f in files for m in problems(f, size, kind, OUT)]
     print('\n'.join('문제: ' + m for m in bad) or '검사 통과')
     return not bad
+
+
+def tall():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); return importlib.import_module('catan-cover')
+
+
+def lands(out):
+    cell, rows = 170, [k for k in LAND if k not in ('desert', 'gold')]
+    S = Image.new('RGBA', (cell * 9, cell * len(rows)), '#2c7f86'); d = ImageDraw.Draw(S)
+    for r, land in enumerate(rows):
+        for n in range(1, 10):
+            p = os.path.join(OUT, f'up-{land}-{n}-tilt.webp')
+            if not os.path.exists(p): continue
+            i = Image.open(p).convert('RGBA'); w = 128; k = w / 115.5; small = i.resize((w, round(w * i.height / i.width)), Image.LANCZOS)
+            x0, y0 = (n - 1) * cell + 21, r * cell + 26; cx, cy = x0 + w / 2, y0 + 79.75 * k; S.alpha_composite(small, (x0, y0))
+            for a in (-1, 1):
+                for color, wide in (('#06100d', 12), ('#e5202b', 8)): d.line((cx, cy - 39.6 * k, cx + a * 47.6 * k, cy - 19.8 * k), fill=color, width=wide)
+            m = Image.new('L', S.size); q = ImageDraw.Draw(m)
+            for run in tall().cover(p)[1]: q.polygon([(cx + x * k, cy + y * k) for x, y in zip(run[::2], run[1::2])], fill=255)
+            front = Image.new('RGBA', S.size); front.alpha_composite(small, (x0, y0)); front.putalpha(ImageChops.multiply(front.getchannel('A'), m)); S.alpha_composite(front)
+            share = tall().hidden(p); print(f'up-{land}-{n}: 뒤쪽 도로를 {share:.0%} 가림' + ('  <- 너무 넓음: 높은 부분을 가운데로 모을 것' if share > .45 else ''))
+    S.convert('RGB').save(out); print(os.path.abspath(out))
 
 
 def problems(f, size, kind, folder):
@@ -259,8 +289,9 @@ if __name__ == '__main__':
     elif do == 'guide': guide(args[1])
     elif do == 'snap': sys.exit(not snap(args[1], args[2]))
     elif do == 'sheet': sheet(args[1])
+    elif do == 'lands': lands(args[1])
     elif do == 'check':
-        index()
+        index(); tall().write()
         have = [(f, size, kind) for size, kind, _, files in JOBS.values() for f in files if os.path.exists(os.path.join(OUT, f + '.webp'))]
         bad = [m for f, size, kind in have for m in problems(f, size, kind, OUT)]
         todo = [n for n, j in JOBS.items() if not all(os.path.exists(os.path.join(OUT, f + '.webp')) for f in j[3])] + ['snd-' + n for n in SOUNDS if not glob.glob(os.path.join(OUT, f'snd-{n}.*'))]

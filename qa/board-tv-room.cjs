@@ -64,7 +64,7 @@ const secrets = (seat) => {
 (async () => {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const origin = "http://127.0.0.1:" + server.address().port, emulator = process.env.TV_EMULATOR || "1";
-  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : process.env.CI ? {} : { channel: "msedge" });
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : process.env.CI ? {} : { channel: "msedge", args: ["--disable-gpu"] }); // a busy graphics card stops the frames, and every wait with them
   let bad = 0;
   for (const id of games) {
     const [game, mode] = id.split(":"), label = id.replace(":", "-"), errors = [], started = Date.now(), contexts = [], [want, total] = plan[id];
@@ -106,14 +106,17 @@ const secrets = (seat) => {
       await phones[0].locator("#padTurn").filter({ hasText: /차례/ }).waitFor();
       if (game === "catan") {
         stage = "bar";
-        // The keys of the island are in the bar above it; a set of pictures is chosen in a window of its own.
+        // The keys of the island are in the bar above it; two sets of pictures can be chosen there.
         const key = (name) => tv.getByRole("button", { name, exact: true });
         await key("평면 보기").click();
         await key("입체 보기").click();
         await key("구성품").click();
-        await inner(tv).locator(".lookDialog[open] [data-look=codex][aria-pressed=true]").waitFor();
-        await shot(tv, "2-sets");
+        assert.deepEqual(await inner(tv).locator(".lookCard").evaluateAll((all) => all.map((e) => e.dataset.look)), ["codex", "now"]);
+        await inner(tv).locator('[data-look="now"]').click();
+        await inner(phones[0]).waitForFunction(() => /art\/catan\//.test(CatanLook.file("village-0"))); // every phone follows
+        await inner(tv).locator('[data-look="codex"]').click();
         await inner(tv).locator(".lookDialog").getByRole("button", { name: "닫기" }).click();
+        await shot(tv, "2-bar");
         await key("속도").click();
         await tv.locator("#tvLobby label", { hasText: "카드 보여 주기" }).locator("select").selectOption("1.4");
         await shot(tv, "2-speed");

@@ -15,7 +15,7 @@ import {
   clamp,
 } from './ww-studio.js';
 import * as studio from './ww-studio.js';
-import { wwTv } from './ww-tv.mjs?v=5';
+import { wwTv } from './ww-tv.mjs?v=6';
 // The studio's lighting kit. A studio cached from before the kit has none of it: the tables
 // then fall back to flat paint and draw their static parts every frame.
 const none = () => false,
@@ -452,7 +452,8 @@ function remote(a) {
     },
     arrived() { sent = 0; },
     changed() { if (tv) link.changed(); },
-    // game: { actor(), state(), load(state), fire(shot) }; the position a page opens with is loaded at once
+    // game: { actor(), state(), load(state), fire(shot), auto() }; auto: the computer's shot for the seat to move,
+    // asked for while a phone's player is away; the position a page opens with is loaded at once
     install(game) {
       if (!link) return;
       link.game = game;
@@ -950,6 +951,18 @@ sport(
         Object.assign(b, { x: s.x, y: s.y, vx: 0, vy: 0 });
         a.aim = { x: cup().x, y: cup().y };
         score(); prompt();
+      },
+      // Aimed at the cup against the wind, a little off in line and strength.
+      auto() {
+        if (moving) return;
+        const gap = dist(b, cup()), sand = inSand(),
+          club = gap <= 80 && !sand ? 2 : gap > 300 ? 0 : 1,
+          limit = club === 2 ? 110 : sand ? 295 : club ? 410 : 615,
+          p = gap / 0.75 <= limit ? 0.75 : Math.min(1, gap / limit),
+          t = club === 2 ? 0 : 0.47 + Math.min(limit, gap / 0.75) * p / 690,
+          off = (club === 2 ? 0.07 : 0.14) * gap * ({ easy: 2, hard: 0.6, hell: 0.3 }[tele.level] || 1),
+          wander = () => (Math.random() * 2 - 1) * off;
+        this.fire({ x: cup().x - cup().wind[0] * t * t + wander(), y: cup().y - cup().wind[1] * t * t + wander(), p, c: club, e: 0 });
       },
       fire(shot) {
         if (moving) return;
@@ -1505,6 +1518,7 @@ for (const id of [32, 35])
           info();
           if (tele.tv && theirs()) a.after(0.65, ai);
         },
+        auto() { if (!moving && !v.ended) ai(); },
         fire(s) {
           if (moving || theirs()) return;
           // the cue ball in hand, or the striker along its base line: only where the table allows it
@@ -2482,6 +2496,11 @@ sport(
             why = hit({ x: 480, y: b.y + clamp(shot.d, -1.2, 1.2) * (480 - b.x) }, hook);
           if (!why) v.fired(hook ? '훅 ' + (hook < 0 ? '← ' : '→ ') + '· 공이 휘어 들어가요' : undefined);
         },
+        // A player who has left: a ball at the middle of the pins that stand, as far off as a casual player's.
+        auto(k) {
+          const up = pins.filter((q) => q.live), y = up.reduce((m, q) => m + q.y, 0) / (up.length || 1);
+          this.aim(k, { s: clamp((y - 180) / 90 + (Math.random() + Math.random() - 1) * 0.72, -1, 1), d: (Math.random() - 0.5) * 0.25, p: 0.7 + Math.random() * 0.25, h: 0 });
+        },
         state: () => JSON.stringify(flight ? snap : (snap = snapOf())),
         done: () => over,
       });
@@ -2813,13 +2832,14 @@ sport(
       aiThrows();
     }
     function aiThrows() {
-      if (theirs() && !tele.pad)
-        a.after(0.55, () => {
+      if (theirs() && !tele.pad) a.after(0.55, computerThrows);
+    }
+    function computerThrows() {
           // Difficulty (ui.level). 보통: the 20 (or the checkout number) with ±0.115 rad of drift,
           // anywhere from the inner single to the outer single, trebles by chance. 쉬움: three times
           // the drift, and the outer single only (no trebles). 어려움: a third of the drift, the
           // treble ring of the 20 (hit 10 times in 16) while far out, then a treble, double or single that finishes or sets up.
-          const level = tele.level, need = left[1];
+          const level = tele.level, need = left[p];
           let goal = need <= 20 ? need : 20,
             r = need <= 20 ? 107 + random(20) : 80 + random(26),
             drift = 0.115;
@@ -2836,7 +2856,6 @@ sport(
           const i = order.indexOf(goal),
             ang = (i * Math.PI) / 10 + Math.random() * drift * 2 - drift;
           toss({ x: 300 + Math.sin(ang) * r, y: 180 - Math.cos(ang) * r });
-        });
     }
     // the key rests while the opponent throws; a tap on it explains why (core data-why fallback)
     key(
@@ -2987,6 +3006,7 @@ sport(
         info();
         if (tele.tv) aiThrows();
       },
+      auto() { if (!v.ended) computerThrows(); },
       fire(s) {
         if (!v.ended && !theirs()) toss({ x: clamp(s.x, 0, 600), y: clamp(s.y, 0, 360) });
       },
@@ -3283,12 +3303,13 @@ sport(
       if (theirs() && !tele.pad)
               // Difficulty (ui.level): 보통 aims within ±25 of the button with a weight from 0.23 to
               // 0.36; 쉬움 ±50 and 0.19 to 0.41; 어려움 ±10 and 0.268 to 0.298 (a draw to the button).
-              a.after(0.5, () => {
+              a.after(0.5, computerThrows);
+    }
+    function computerThrows() {
                 const level = tele.level;
                 if (level === 'easy') launch({ x: target.x, y: 130 + random(100) }, 0.19 + Math.random() * 0.22);
                 else if ((level === 'hard' || level === 'hell')) launch({ x: target.x, y: 170 + random(21) }, 0.268 + Math.random() * 0.03);
                 else launch({ x: target.x, y: 155 + random(50) }, 0.23 + Math.random() * 0.13);
-              });
     }
     const pack = () => JSON.stringify({ turn, at: stones.map((b) => [b.x, b.y, b.p]) });
     let rest = '';
@@ -3310,6 +3331,7 @@ sport(
         else info();
         if (tele.tv) aiThrows();
       },
+      auto() { if (!busy && !v.ended) computerThrows(); },
       fire(s) {
         if (s.w) return void sweep('pad');
         if (busy || theirs()) return;

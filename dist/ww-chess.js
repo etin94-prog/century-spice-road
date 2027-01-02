@@ -225,7 +225,7 @@ register(
       if(ui.level==='hard'||ui.level==='hell')return ()=>{
         const fen=game.fen(),history=game.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||''));
         stockfishMove(history,ui.level,ui.signal).catch(()=>ui.signal.aborted?null:bestMove(game,levels[ui.level])).then(b=>{
-          if(!b||ui.signal.aborted||fen!==game.fen()||game.turn()===me)return;
+          if(!b||ui.signal.aborted||fen!==game.fen()||(ui.tv?ui.mine:game.turn()===me))return;
           const move=find(b);if(move){window.wwChessLast=b;play(move)}
         });
       };

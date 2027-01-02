@@ -65,6 +65,29 @@ const CatanLife = (() => {
       spot(x, "#33474d", 11, 6.8, 2.1, 2.5); spot(x, "#fff", 11, 6.7, 1.5, 1.9); spot(x, "#f0a63a", 11, 9, .7, .6);
       line(x, "#5d6f74", 1.5, [1.5, 3.6], [3.4, 2.8]); line(x, "#5d6f74", 1.5, [20.5, 3.6], [18.6, 2.8]);
     } },
+    // Guests of a land that has grown: an animal of its own, and lights in the evening of the richest.
+    deer: { w: 15, h: 15, draw(x) {
+      for (const [c, m] of [[INK, 1.3], ["#b06a34", 0]]) { for (const lx of [3.6, 5.2, 9, 10.4]) line(x, c, 1.1 + m, [lx, 9], [lx, 14.2 - (m ? 0 : .5)]); line(x, c, 4 + m, [4, 8.2], [9.6, 8]); line(x, c, 2.1 + m, [10, 7.4], [11.8, 4.2]); line(x, c, 2 + m, [11.8, 4.2], [13.4, 4.8]); }
+      line(x, INK, .9, [11.4, 3], [10.2, .8], [9.2, 1.4]); line(x, INK, .9, [12, 3], [13, .8], [14, 1.4]); spot(x, "#fff3dd", 2.2, 7.4, 1); for (const [a, b] of [[5, 7.4], [7, 8.6], [8.6, 7.2]]) spot(x, "#f4d9b0", a, b, .45); spot(x, "#0d0805", 12.3, 4, .45);
+    } },
+    fox: { w: 16, h: 10, draw(x) {
+      for (const [c, m] of [[INK, 1.3], ["#e5772a", 0]]) { for (const lx of [6, 7.6, 10.4, 11.8]) line(x, c, 1 + m, [lx, 6.4], [lx, 9.2 - (m ? 0 : .4)]); line(x, c, 3.2 + m, [6.4, 5.6], [11, 5.4]); line(x, c, 2.8 + m, [1.8, 3.4], [5.6, 5.2]); spot(x, c, 12.8, 3.8, 2.1 + m / 2, 1.7 + m / 2); line(x, c, 1.1 + m, [12, 2.6], [11.8, .9]); line(x, c, 1.1 + m, [13.6, 2.6], [13.9, .9]); }
+      spot(x, "#fff6e6", 1.6, 3.3, 1); spot(x, "#fff6e6", 13.8, 4.5, 1, .7); spot(x, "#0d0805", 13.2, 3.5, .4);
+    } },
+    dog: { w: 15, h: 10, draw(x) {
+      for (const [c, m] of [[INK, 1.3], ["#f5f0e6", 0]]) { for (const lx of [4, 5.6, 9, 10.4]) line(x, c, 1.1 + m, [lx, 6], [lx, 9.2 - (m ? 0 : .4)]); line(x, c, 3.4 + m, [4.4, 5.2], [9.8, 5]); line(x, c, 1.2 + m, [3, 4.4], [1.4, 1.8]); spot(x, c, 11.9, 3.4, 2 + m / 2); }
+      spot(x, "#26201c", 6.6, 4.4, 2.1, 1.3); spot(x, "#26201c", 11, 2.6, .9, 1.5); spot(x, "#0d0805", 13.4, 3.6, .5); spot(x, "#0d0805", 12.3, 3, .35);
+    } },
+    hen: { w: 10, h: 10, draw(x) {
+      line(x, "#d98a1e", .9, [4.4, 7.6], [4.4, 9.4]); line(x, "#d98a1e", .9, [5.8, 7.6], [5.8, 9.4]);
+      for (const [c, m] of [[INK, .7], ["#fffaf0", 0]]) { spot(x, c, 4.8, 5.8, 2.9 + m, 2.3 + m); spot(x, c, 7.3, 3.2, 1.5 + m); line(x, c, 1.5 + m * 2, [2.6, 5], [1.2, 2.8]); }
+      spot(x, "#d3341f", 7.2, 1.6, .9, .6); spot(x, "#f0a62a", 9, 3.4, .7, .45); spot(x, "#0d0805", 7.7, 3, .32); line(x, "#d8c7a4", .6, [3.8, 5.6], [6, 6.4]);
+    } },
+    goat: { w: 14, h: 12, draw(x) {
+      for (const [c, m] of [[INK, 1.3], ["#eceff3", 0]]) { for (const lx of [3.8, 5.4, 8.6, 10]) line(x, c, 1.2 + m, [lx, 7.4], [lx, 11.2 - (m ? 0 : .5)]); line(x, c, 4 + m, [4.2, 6.4], [9.2, 6.2]); spot(x, c, 11, 4.2, 1.8 + m / 2, 1.6 + m / 2); line(x, c, .9 + m, [11.6, 5.6], [11.4, 7.2]); }
+      line(x, INK, 1.5, [10.6, 2.8], [9.4, 1], [7.8, .9]); line(x, "#8b7a5f", .7, [10.6, 2.8], [9.4, 1], [7.8, .9]); spot(x, "#0d0805", 11.5, 3.9, .4);
+    } },
+    sparks: { w: 62, h: 34, draw(x) { [[6, 20], [17, 7], [27, 25], [38, 5], [47, 22], [57, 11]].forEach(([a, b], i) => { spot(x, "#ffcf4a40", a, b, 3.6); spot(x, "#ffe98a90", a, b, 1.9); spot(x, i % 2 ? "#fffbe0" : "#fff2a0", a, b, 1); }); } },
     axe: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 5], [10, 5]); line(x, "#c08a4c", 1.2, [1.2, 5], [10, 5]); x.fillStyle = INK; x.fillRect(7.6, 3.2, 4, 4.6); x.fillStyle = "#e4ebee"; x.fillRect(8.2, 3.8, 2.8, 3.4); } },
     pick: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 4], [9.6, 4]); line(x, "#c08a4c", 1.2, [1.2, 4], [9.6, 4]); line(x, INK, 2.5, [8.6, .8], [10.2, 4], [8.6, 7.2]); line(x, "#e4ebee", 1.3, [8.6, 1], [10.2, 4], [8.6, 7]); } },
     spade: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 4], [8, 4]); line(x, "#c08a4c", 1.2, [1.2, 4], [8, 4]); spot(x, INK, 9.4, 4, 2.4, 1.9); spot(x, "#c9d3d8", 9.4, 4, 1.8, 1.3); } },
@@ -105,6 +128,28 @@ const CatanLife = (() => {
     { transform: put(7 * u, 1 * u, " scaleX(1)"), offset: .44 }, { transform: put(7 * u, 1 * u, " scaleX(1)"), offset: .6 }, { transform: put(7 * u, 1 * u, " scaleX(-1)"), offset: .62 },
     { transform: put(3 * u, -1.2 * u, " scaleX(-1)"), offset: .71 }, { transform: put(0, .6 * u, " scaleX(-1)"), offset: .78 }, { transform: put(-4 * u, -1.3 * u, " scaleX(-1)"), offset: .86 }, { transform: put(-7 * u, 0, " scaleX(-1)"), offset: .96 }, { transform: put(-7 * u, 0, " scaleX(1)") },
   ];
+  // Trots across its corner, looks about, and comes back; a hop for every step.
+  const trot = (u, far, high) => (put) => {
+    const frames = [[-far, 1, 0], [-far, 1, .2]];
+    for (let i = 1; i <= 6; i++) frames.push([-far + far * i / 3, 1, .2 + i * .035, i % 2 ? -high : 0]);
+    frames.push([far, 1, .68], [far, -1, .69]);
+    for (let i = 1; i <= 6; i++) frames.push([far - far * i / 3, -1, .69 + i * .035, i % 2 ? -high : 0]);
+    return [...frames, [-far, -1, .97], [-far, 1, 1]].map(([x, way, offset, y = 0]) => ({ transform: put(x * u, y * u, " scaleX(" + way + ")"), offset }));
+  };
+  const twinkle = (u) => (put) => [[0, 0, .2], [2, -4, 1], [-1, -7, .45], [-3, -3, 1], [0, 0, .2]].map(([x, y, opacity], i) => ({ transform: put(x * u, y * u), opacity, offset: i / 4, easing: "ease-in-out" }));
+  // What a grown land brings: [figure, how large a painted one is, where it stands, how far it goes].
+  const guests = { 0: ["deer", 19, [-27, 28], 6], 1: ["fox", 17, [-24, 29], 8], 2: ["dog", 16, [2, 36], 12], 3: ["hen", 13, [22, 32], 7], 4: ["goat", 17, [-24, 28], 6], 8: ["goat", 17, [-24, 28], 6] };
+  function onGrown(t, k, at, u) {
+    const level = islandRelief.wealth(t), g = guests[t.res], made = [];
+    if (!g || level < 3) return made;
+    const [name, tall, [x, y], far] = g, n = level > 5 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const f = film(name, u, tall, 900), e = f || picture(name, u);
+      made.push(place(e, at(i ? -x * .8 : x, y - i * 2), trot(u, far * (i ? .7 : 1), 1.5), 9000 + chance(k * 5 + i * 31) * 5000, chance(k * 7 + i)), ...(f ? [f.steps] : []));
+    }
+    if (level > 7) made.push(place(picture("sparks", u), at(0, 20), twinkle(u), 5200 + chance(k) * 1600, chance(k * 9)));
+    return made;
+  }
   const sway = (put) => [-5, 7, 1, 9, -5].map((d, i) => ({ transform: put(0, 0, " rotate(" + d + "deg)"), offset: i / 4, easing: "ease-in-out" }));
   const swing = (put) => [[-28, 0], [-102, .42], [-106, .55], [24, .64], [18, .68], [-28, 1]].map(([d, offset]) => ({ transform: put(0, 0, " rotate(" + d + "deg)"), offset, easing: offset === .55 ? "ease-in" : "ease-in-out" }));
   const stroll = (u, side) => (put) => {
@@ -178,7 +223,8 @@ const CatanLife = (() => {
 
   // Brings the figures up to date with the table. Only what changed is made anew. to(x, y): a place of the board as a
   // point of the window, unit: how many pixels one unit of the map has.
-  function sync({ state: s, map, unit, to, colors, salt, late = 0 }) {
+  // few: a small screen, which only gets the figures every land has.
+  function sync({ state: s, map, unit, to, colors, salt, late = 0, few = false }) {
     if (!on || still() || !unit) return clear();
     if (!layer?.isConnected) { clear(); layer = Object.assign(document.createElement("div"), { className: "tvLife" }); layer.setAttribute("aria-hidden", "true"); map.append(layer); }
     const r = map.getBoundingClientRect(), zero = to(0, 0), one = to(1, 1), where = [salt, unit, zero.x - r.left, zero.y - r.top, one.x - zero.x, one.y - zero.y, devicePixelRatio, CatanLook.code].map((v) => (typeof v === "number" ? v.toFixed(2) : v)).join();
@@ -186,6 +232,9 @@ const CatanLife = (() => {
     const around = (v) => { const p = to(v.x, v.y); return (dx, dy) => ({ x: p.x - r.left + dx * unit, y: p.y - r.top + dy * unit }); };
     const wanted = new Map();
     s.tiles.forEach((t, k) => { if (t.res >= 0 && k !== s.robber) wanted.set("t" + k, [where + "/" + t.res, () => onTile(t, k, around(t), unit), k]); });
+    // The ten richest lands have guests: more would cost frames on a weak television.
+    if (!few) s.tiles.map((t, k) => [t, k, t.res >= 0 && k !== s.robber ? islandRelief.wealth(t) : 0]).filter((v) => v[2] > 2).sort((a, b) => b[2] - a[2] || a[1] - b[1]).slice(0, 10)
+      .forEach(([t, k, level]) => wanted.set("g" + k, [where + "/" + t.res + "/" + (level > 7 ? 3 : level > 5 ? 2 : 1), () => onGrown(t, k, around(t), unit), k]));
     s.nodes.forEach((v, k) => { if (v.owner >= 0) wanted.set("n" + k, [where + "/" + v.owner + "/" + v.level, () => onNode(v, k, around(v), unit, colors[v.owner])]); });
     wanted.set("sea", [where + "/" + r.width.toFixed() + "x" + r.height.toFixed(), () => atSea(s, r.width, r.height, unit, (v) => { const p = to(v.x, v.y); return { x: p.x - r.left, y: p.y - r.top }; }, [...String(salt)].reduce((a, c) => a * 31 % 997 + c.charCodeAt(0), 7))]);
     for (const [id, item] of items) if (wanted.get(id)?.[0] !== item.key) { drop(item); items.delete(id); }
@@ -199,7 +248,7 @@ const CatanLife = (() => {
     }
   }
   return {
-    sync, film, art, calm: () => be("calm"), rest: () => be("rest"), stir: (tiles) => be("stir", tiles),
+    sync, clear, film, art, calm: () => be("calm"), rest: () => be("rest"), stir: (tiles) => be("stir", tiles),
     get on() { return on; }, set on(v) { on = v; try { localStorage.setItem(KEY, v ? "on" : "off"); } catch { /* a private window */ } if (!v) clear(); },
     get count() { return items.size; },
   };

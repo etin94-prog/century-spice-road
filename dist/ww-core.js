@@ -356,7 +356,8 @@ export function runTable(def, signal, tv, live) {
     // 같은 기기 2인: both seats are people, so every turn takes taps and no AI is asked.
     duo = live ? live.duo : !!tv || getDuo(id),
     people = tv ? tv.people : 0,
-    here = () => (tv ? turn < people : turn === 0 || duo),
+    // On a TV table the computer also plays for a phone seat whose player has left (tv.away).
+    here = () => (tv ? turn < people && !tv.away?.(turn) : turn === 0 || duo),
     secret = !!def.feel?.secret;
   // The seat whose eyes are on the screen in a hidden-hand duo game (see curtain()).
   let viewer = -1;
@@ -385,6 +386,8 @@ export function runTable(def, signal, tv, live) {
     hinting = false,
     saveHook = null,
     noticeTimer = 0;
+  // A module's own timer (the result, a check of two cards) is running: a repaint would stop it.
+  let waits = false;
   const stack = [];
   if (def.feel?.ai) chooser = (list, lv) => def.feel.ai(lv, list);
   const undoKey = document.querySelector('#wwUndo'),
@@ -820,7 +823,9 @@ export function runTable(def, signal, tv, live) {
   function later(fn, ms) {
     if (pass) return;
     clearTimeout(pending);
+    waits = true;
     pending = setTimeout(() => {
+      waits = false;
       if (!signal.aborted) fn();
     }, slow(ms));
   }
@@ -884,6 +889,13 @@ export function runTable(def, signal, tv, live) {
         console.error(e);
       }
       return state == null ? null : { turn, state };
+    },
+    // A phone seat the computer plays for just now, and the repaint when that changes.
+    away: (seat) => seat < people && !!tv.away?.(seat),
+    refresh() {
+      if (ended || signal.aborted) return;
+      if (waits) setTimeout(shared.refresh, 250);
+      else ui.paint();
     },
     get over() {
       return ended ? { winner, message: document.querySelector('#result').textContent } : null;
@@ -981,6 +993,7 @@ export function runTable(def, signal, tv, live) {
       const back = turn !== 0 && next === 0;
       generation++;
       clearTimeout(pending);
+      waits = false;
       clearTimeout(pingTimer);
       turn = next;
       options = [];
@@ -1000,6 +1013,7 @@ export function runTable(def, signal, tv, live) {
         const list = options,
           ticket = generation;
         later(() => pick(list, ticket)?.play(), 480 + linger);
+        waits = false;
       }
       linger = 0;
       if (here() && !ended) {
