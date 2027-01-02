@@ -263,6 +263,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const seat = await x.actor();
     if (seat < 2) { await x.p.evaluate((seat) => tv.act(seat, "[roll"), seat); assert.deepEqual(await moods(), ["paused"]);
       await x.p.waitForFunction(() => tv.hold() === 0, null, { timeout: 45000 });
+      // A slow machine paints the end of it a moment late; but nothing of it may stay.
+      await T.waitForFunction(() => !document.querySelector(".tvTile, .tvRays, .tvWave, .tvSpark, .tvWorkName"), null, { timeout: 3000 });
       const after = await T.evaluate(() => { const n = state.dice[0] + state.dice[1], lit = state.tiles.filter((t, k) => t.num === n && k !== state.robber && t.res >= 0); return { want: lit.length, three: state.tiles.filter((t) => t.grown === 4).length, big: document.querySelectorAll('.ground [href*="/up-"][href*="-3-"]').length, left: document.querySelectorAll(".tvTile, .tvRays, .tvWave, .tvSpark, .tvWorkName").length }; });
       assert.deepEqual(after, { want: after.want, three: after.want, big: after.want, left: 0 });
     }
@@ -641,7 +643,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   });
   let bad = 0;
   // Two tables at a time.
-  await Promise.all([0, 1].map(async () => { for (let job; (job = jobs.shift()); ) await job().catch((e) => { bad++; console.log("FAIL " + e.stack.slice(0, 900)); }); }));
+  await Promise.all([0, 1].map(async () => { for (let job; (job = jobs.shift()); ) await job().catch((e) => { bad++; console.log("FAIL " + e.stack.slice(0, 900)); if (process.env.CI) console.log("::error title=board-tv-taps::" + e.stack.slice(0, 900).replace(/\r?\n/g, "%0A")); }); }));
   await browser.close();
   server.close();
   console.log(JSON.stringify({ done, bad, errors: [...new Set(errors)].slice(0, 6) }));
