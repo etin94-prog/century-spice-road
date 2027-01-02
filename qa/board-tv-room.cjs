@@ -110,18 +110,18 @@ const secrets = (seat) => {
         const key = (name) => tv.getByRole("button", { name, exact: true });
         await key("평면 보기").click();
         await key("입체 보기").click();
-        await key("구성품").click();
+        await key("옵션").click();
         assert.deepEqual(await inner(tv).locator(".lookCard").evaluateAll((all) => all.map((e) => e.dataset.look)), ["codex", "now"]);
         await inner(tv).locator('[data-look="now"]').click();
         await inner(phones[0]).waitForFunction(() => /art\/catan\//.test(CatanLook.file("village-0"))); // every phone follows
         await inner(tv).locator('[data-look="codex"]').click();
-        await inner(tv).locator(".lookDialog").getByRole("button", { name: "닫기" }).click();
         await shot(tv, "2-bar");
-        await key("속도").click();
-        await tv.locator("#tvLobby label", { hasText: "카드 보여 주기" }).locator("select").selectOption("1.4");
-        await shot(tv, "2-speed");
-        assert.equal(await inner(tv).evaluate(() => BoardTv.showPace.value), 1.4);
-        await tv.locator("#tvLobby button").last().click();
+        // How fast the cards are shown, and both volumes, for everybody in the room.
+        await inner(tv).locator(".optSteps button").nth(1).click();
+        assert.equal(await inner(tv).evaluate(() => CatanShow.showPace()), 1.4);
+        assert.equal(await inner(tv).locator(".optDialog input[type=range]").count(), 2);
+        await shot(tv, "2-options");
+        await inner(tv).locator(".optDialog > .primary").click();
       }
       stage = "rules";
       const peek = await phones[0].evaluate(() => new Promise((ok) => {

@@ -69,7 +69,9 @@ window.CatanShow = (() => {
   // Cards held up over the middle of the map until everybody has seen them, then handed over, as on a real table.
   // rows: one for each way cards go, all shown together. {from, to: a seat, -1 for the bank, title for the plate's end,
   // cards: [{r, at: where it comes from, leave(), land()}]}. Returns when the last card has arrived.
-  const showPace = () => { let v = 0; try { v = +localStorage.getItem("catan-show"); } catch { /* a private window */ } return v >= .5 && v <= 2 ? v : 1; };
+  const paces = [1.9, 1.4, 1, .78, .6, .46, .34], usual = 3; // from slow to fast
+  const showPace = () => { let v = 0; try { v = +localStorage.getItem("catan-show"); } catch { /* a private window */ } return v > 0 ? paces.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : paces[usual]; };
+  const setPace = (v) => { try { localStorage.setItem("catan-show", String(v)); } catch { /* a private window */ } };
   const gentle = (t) => (t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2), settle = (t) => 1 - (1 - t) ** 3;
   // A way through the air in small even steps: an arc from a to b, its size from ka to kb.
   const glide = ([ax, ay], [bx, by], ka, kb, lift, ease, put) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, k = ease(t); return { t, transform: put(ax + (bx - ax) * k, ay + (by - ay) * k - Math.sin(Math.PI * k) * lift, ka + (kb - ka) * k) }; });
@@ -328,5 +330,5 @@ window.CatanShow = (() => {
     wait(crop.after + 60, CatanLife.calm);
     return crop.after + 120;
   }
-  return { flying, centre, nodeAt, copyOf, faces, face, flatCard, wait, track, veil, showPace, showcase, harvest, seatBox, hands, gains, end };
+  return { flying, centre, nodeAt, copyOf, faces, face, flatCard, wait, track, veil, paces, usual, showPace, setPace, showcase, harvest, seatBox, hands, gains, end };
 })();

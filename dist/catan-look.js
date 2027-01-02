@@ -11,7 +11,7 @@ const CatanLook = (() => {
   // with (catan.html?sets).
   const every = new URLSearchParams(location.search).has("sets"), offered = every ? sets : sets.filter((s) => s === base || s.id === "codex"), choosing = offered.length > 1;
   const find = (id) => offered.find((s) => s.id === id && (s === base || s.files.length));
-  let choice, box = null;
+  let choice;
   // The set a table starts with until somebody chooses: the painted one, as soon as it is complete.
   const first = (find("codex") || base).id;
   const clean = (c) => { const out = { all: find(c?.all) ? c.all : first }; if (every) for (const g in groups) if (find(c?.[g])) out[g] = c[g]; return out; };
@@ -26,21 +26,21 @@ const CatanLook = (() => {
   const picture = (name) => own(name, name + ".webp");
 
   // ---- Sounds: a file of the set, or else a small voice made here ----
-  let context = null;
-  const audible = () => window.BoardTv?.mode !== "pad" && document.querySelector("[data-bgm-toggle]")?.getAttribute("aria-pressed") === "true" && !document.hidden;
+  let context = null, out = null;
+  const audible = () => CatanOptions.effects > 0 && !document.hidden;
   const loaded = new Map();
   const note = (at, from, to, length, loud, type = "sine") => {
     const o = context.createOscillator(), g = context.createGain();
     o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + length);
     g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(loud, at + Math.min(.02, length / 4)); g.gain.exponentialRampToValueAtTime(.0001, at + length);
-    o.connect(g).connect(context.destination); o.start(at); o.stop(at + length + .02);
+    o.connect(g).connect(out); o.start(at); o.stop(at + length + .02);
   };
   const air = (at, length, loud, from, to) => {
     const n = Math.ceil(context.sampleRate * length), b = context.createBuffer(1, n, context.sampleRate), d = b.getChannelData(0), s = context.createBufferSource(), f = context.createBiquadFilter(), g = context.createGain();
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     f.type = "bandpass"; f.Q.value = .8; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + length);
     g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(loud, at + length * .4); g.gain.exponentialRampToValueAtTime(.0001, at + length);
-    s.buffer = b; s.connect(f).connect(g).connect(context.destination); s.start(at);
+    s.buffer = b; s.connect(f).connect(g).connect(out); s.start(at);
   };
   const voices = {
     land: (t) => [392, 523, 659].forEach((f, i) => note(t + i * .07, f, f, .5, .05)),
@@ -56,11 +56,12 @@ const CatanLook = (() => {
     const s = setFor("snd-" + name), kinds = [".mp3", ".ogg", ".wav"].map((e) => "snd-" + name + e), src = kinds.map((f) => (s.has.has(f) ? path(s, f) : base.has.has(f) ? path(base, f) : null)).find(Boolean);
     if (!audible()) return !!src;
     try {
-      context ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (!context) { context = new (window.AudioContext || window.webkitAudioContext)(); out = context.createGain(); out.connect(context.destination); }
+      out.gain.value = CatanOptions.effects;
       if (context.state !== "running") { context.resume().catch(() => {}); if (context.state !== "running") return !!src; }
       if (!src) { voices[name]?.(context.currentTime + .01); return false; }
       if (!loaded.has(src)) loaded.set(src, fetch(src).then((r) => r.arrayBuffer()).then((b) => context.decodeAudioData(b)).catch(() => null));
-      loaded.get(src).then((b) => { if (!b) return; const n = context.createBufferSource(), g = context.createGain(); g.gain.value = .5; n.buffer = b; n.connect(g).connect(context.destination); n.start(); });
+      loaded.get(src).then((b) => { if (!b) return; const n = context.createBufferSource(), g = context.createGain(); g.gain.value = .5; n.buffer = b; n.connect(g).connect(out); n.start(); });
     } catch { /* no sound on this device */ }
     return !!src;
   }
@@ -79,10 +80,11 @@ const CatanLook = (() => {
     map?.style.setProperty("--sea", sea ? 'url("' + new URL(sea, location.href).href + '")' : "none");
   }
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  function open() {
-    box ??= document.body.appendChild(make("dialog", "lookDialog"));
+  // The sets to choose from, for the window of options (catan-options.js).
+  function panel() {
+    const box = make("div", "lookPanel");
     const paint = () => {
-      const grid = make("div", "lookGrid"), mix = make("details", "lookMix"), close = make("button", "primary", "닫기");
+      const grid = make("div", "lookGrid"), mix = make("details", "lookMix");
       for (const s of [...offered].sort((a, b) => (b.id === first) - (a.id === first))) {
         const ready = s === base || s.files.length > 0, b = make("button", "lookCard"), scene = make("span", "lookScene");
         for (const name of ["up-wood-5-tilt", "village-0", "robber"]) { const i = make("img"); i.alt = ""; i.src = path(s.has.has(name + ".webp") ? s : base, name + ".webp"); scene.append(i); }
@@ -100,12 +102,11 @@ const CatanLook = (() => {
         sel.onchange = () => { const c = { ...choice }; if (sel.value) c[g] = sel.value; else delete c[g]; apply(c); paint(); box.querySelector(".lookMix").open = true; };
         l.append(sel); mix.append(l);
       }
-      close.type = "button"; close.onclick = () => box.close();
-      box.replaceChildren(make("h2", "", "구성품 고르기"), grid, ...(every ? [mix] : []), close);
+      box.replaceChildren(grid, ...(every ? [mix] : []));
     };
     paint();
-    if (!box.open) box.showModal();
+    return box;
   }
-  const api = { choosing, file, picture, sound, open, dress, sets, groupOf, onChange: null, apply, get code() { return JSON.stringify(choice); }, follow: (text) => apply(read(text), false) };
+  const api = { choosing, file, picture, sound, panel, dress, sets, groupOf, onChange: null, apply, get code() { return JSON.stringify(choice); }, follow: (text) => apply(read(text), false) };
   return api;
 })();

@@ -564,5 +564,4 @@ window.CatanRoll?.connect($('controls'),()=>!CatanRoll.on&&!waiting&&actions.som
 // The set of pictures: chosen on any screen but a phone at a TV table, which follows the shared one.
 CatanLook.dress();
 CatanLook.onChange=()=>{board.drawn={};islandRelief.preload();CatanShow.faces.clear();window.BoardTv?.look?.();if(state&&!$('game').hidden)render();};
-if(CatanLook.choosing&&window.BoardTv?.mode!=='pad'&&islandRelief.pictured){const b=button('구성품',()=>CatanLook.open());b.id='catanLookKey';mapAngle.before(b);}
 window.BoardTv?.ready();

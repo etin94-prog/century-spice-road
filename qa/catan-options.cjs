@@ -1,0 +1,76 @@
+// The window of options on the ordinary Catan page: speed of the cards, music, sounds, pace of the game and the pieces.
+// GAME_URL=http://127.0.0.1:8097/ node qa/catan-options.cjs [folder for pictures]
+const { chromium } = require("playwright"), assert = require("node:assert/strict"), path = require("node:path");
+(async () => {
+  const browser = await chromium.launch({ channel: process.env.QA_CHANNEL || undefined }), base = process.env.GAME_URL || "http://127.0.0.1:8080/";
+  const run = async (width, height, was) => {
+    const phone = Math.min(width, height) < 700, context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone }), page = await context.newPage(), errors = [], label = width + "×" + height;
+    page.setDefaultTimeout(8000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript((was) => {
+      if (was && !localStorage.getItem("catan-options")) localStorage.setItem("board-bgm:catan.html", was);
+      // Every volume the page makes, and every track it starts.
+      window.gains = []; window.tracks = [];
+      const gain = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = gain.call(this); gains.push(g); return g; };
+      const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { tracks.push(this); return play.call(this); };
+    }, was);
+    await page.goto(base + "catan.html?mode=classic");
+    await page.locator("#config .primary").click();
+    const open = async () => { await page.locator("#optionsKey").click(); await page.locator(".optDialog[open]").waitFor(); }, close = () => page.locator(".optDialog > .primary").click();
+    const slide = (name, v) => page.locator('.optDialog [name="' + name + '"]').evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, v);
+    const level = () => page.evaluate(() => ({ ...CatanOptions.level, effects2: CatanOptions.effects }));
+    await open();
+    if (was === "off") {
+      assert.deepEqual(await level(), { music: 0, effects: 0, effects2: 0 }, label + ": who had it off keeps it off");
+      assert.equal(await page.evaluate(() => tracks.length), 0);
+      await slide("music", 50); await slide("effects", 50);
+    }
+    assert.deepEqual(await level(), { music: 50, effects: 50, effects2: 1 });
+    // All of it can be read and reached: nothing is wider than the window, and the last key comes into sight.
+    assert(await page.locator(".optDialog").evaluate((d) => d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().left >= 0 && d.getBoundingClientRect().right <= innerWidth), label);
+    assert(await page.locator(".optDialog > .primary").evaluate((b) => { const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), label + ": the way out is always in sight");
+    if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], "options-" + width + ".png") });
+    // Seven steps of speed; the usual one is a step quicker than the cards were at first.
+    const steps = page.locator(".optSteps button");
+    assert.equal(await steps.count(), 7);
+    assert.equal(await page.locator('.optSteps [aria-pressed="true"]').textContent(), "4");
+    const lasts = [];
+    for (const i of [0, 3, 6]) {
+      await steps.nth(i).click();
+      lasts.push(await page.evaluate(() => { const ms = CatanShow.showcase([{ from: -1, to: 0, title: "+1장", cards: [{ r: 0 }] }], 0); CatanShow.end(); return ms; }));
+    }
+    assert(lasts[0] > lasts[1] * 1.8 && lasts[1] > lasts[2] * 1.8, label + " " + lasts);
+    // The music follows its slider, and nothing else does.
+    await close();
+    await page.waitForFunction(() => tracks.length > 0);
+    const music = () => page.evaluate(() => +gains[0].gain.value.toFixed(3));
+    assert.equal(await music(), .22);
+    await open(); await slide("music", 100); assert.equal(await music(), .44);
+    await slide("music", 0); assert.equal(await music(), 0); assert.equal(await page.evaluate(() => tracks[0].paused), true);
+    assert.equal((await level()).effects, 50);
+    await slide("effects", 100); assert.equal((await level()).effects2, 2);
+    await page.evaluate(() => CatanLook.sound("give")); // its volume is the one that was set
+    assert(await page.evaluate(() => gains.some((g) => g.gain.value === 2)), label);
+    await slide("effects", 0);
+    const made = await page.evaluate(() => gains.length);
+    await page.evaluate(() => { CatanLook.sound("give"); CatanLook.sound("robber"); dispatchEvent(new CustomEvent("island-piece", { detail: "village" })); });
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => gains.length), made, label + ": silent");
+    await slide("effects", 30); await slide("music", 70);
+    await page.locator('.optDialog [data-look="now"]').click();
+    assert.match(await page.evaluate(() => CatanLook.file("village-0")), /art\/catan\//);
+    await page.locator('.optDialog [name="life"]').setChecked(false);
+    assert.equal(await page.locator(".tvLife > *").count(), 0);
+    await page.locator('.optDialog select[name="gameSpeed"]').selectOption("3");
+    assert.equal(await page.evaluate(() => GameSpeed.factor), 3);
+    // Everything is still so the next time.
+    await page.reload(); await page.locator("#resume").click(); await open();
+    assert.deepEqual(await page.evaluate(() => [CatanOptions.level.music, CatanOptions.level.effects, CatanShow.showPace(), CatanLife.on, GameSpeed.factor]), [70, 30, .34, false, 3]);
+    await close();
+    assert.deepEqual(errors, [], label);
+    await context.close();
+    console.log("ok " + label);
+  };
+  const all = [[800, 369], [390, 844, "off"], [1280, 800], [667, 375]].filter(([w]) => !process.env.ONLY || process.env.ONLY.split(",").includes(String(w)));
+  try { for (const a of all) await run(...a); } finally { await browser.close(); }
+})().catch((e) => { console.error(e); process.exit(1); });

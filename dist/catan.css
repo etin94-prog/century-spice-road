@@ -414,17 +414,14 @@ html:is([data-tv], [data-pad]) #catanDisplayNote { display: none; }
     /* A game with news of its own gives the line to it. */
     & .heading:has(+ #expansion:not(:empty)) { flex: none; } & .heading:has(+ #expansion:not(:empty)) h1 { display: none; } & #hint { font-size: 12.5px; line-height: 1.4; }
     & header .mapViewBar { flex: none; margin-left: auto; padding: 0; gap: 5px; }
-    /* The sound key: a note, struck out while it is off. */
-    & main:has(#game:not([hidden])) header [data-bgm-toggle] { width: 40px; padding: 0; font-size: 0; } & header [data-bgm-toggle] * { display: none; }
-    & header [data-bgm-toggle]::before { content: "♪"; font-size: 20px; } & header [data-bgm-toggle][aria-pressed="false"]::before { text-decoration: line-through; opacity: .6; }
-    & #game:not([hidden]) { grid-template: minmax(0, 1fr) / 116px minmax(0, 1fr); gap: 0 5px; }
-    & #scores { grid-area: 1 / 1; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 5px; margin: 0; overflow: hidden auto; scrollbar-width: none; }
-    & #scores > span { align-content: center; justify-content: space-between; gap: 4px 2px; padding: 5px 4px 5px 8px; font-size: 12px; }
-    & .seatNo { display: none; } & #scores > span > b { max-width: 78px; padding-inline: 5px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    & .seatCards { flex: 0 0 100%; gap: 3px 2px; } & .seatCount { padding: 0 3px; font-size: 11px; line-height: 17px; } & .seatPoints { font-size: 14px; }
-    & #game .table { grid-area: 1 / 2; grid-template-columns: minmax(0, 1fr) clamp(178px, 24vw, 232px); margin: 0; }
+    & #game:not([hidden]) { grid-template: minmax(0, 1fr) / 96px minmax(0, 1fr); gap: 0 5px; }
+    & #scores { grid-area: 1 / 1; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; margin: 0; overflow: hidden auto; scrollbar-width: none; }
+    & #scores > span { align-content: center; justify-content: space-between; gap: 2px 1px; padding: 3px 3px 4px 7px; font-size: 11px; line-height: 1.25; }
+    & .seatNo { display: none; } & #scores > span > b { max-width: 62px; padding-inline: 3px !important; letter-spacing: -.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .seatCards { flex: 0 0 100%; gap: 2px; } & .seatCount { padding: 0 2px; letter-spacing: -.03em; font-size: 11px; line-height: 16px; } & .seatPoints { font-size: 14px; }
+    & #game .table { grid-area: 1 / 2; grid-template-columns: minmax(0, 1fr) clamp(206px, 29vw, 290px); margin: 0; }
     & .legend { display: none; }
-    & #mapDice { top: auto; bottom: 6px; left: 6px; }
+    & #mapDice { top: 6px; left: auto; right: 8px; }
     & .map:has(.mapNavigation:not([hidden])) :is(#catanFull, #catanWide) { visibility: visible; }
     & .actKeys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 5px; } & .actKey { flex-direction: column; gap: 1px; min-height: 52px; padding: 3px 3px 6px; font-size: 13px; line-height: 1.15; border-radius: 10px; }
     & .actKey > i { width: 32px; font-size: 19px; } & .actKey > i img { width: 32px; margin: -5px 0; }
@@ -435,3 +432,13 @@ html:is([data-tv], [data-pad]) #catanDisplayNote { display: none; }
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 720px) {
   html:not([data-tv], [data-pad]) main:has(#game:not([hidden])) header { & > a { width: 36px; overflow: hidden; font-size: 0; } & > a::before { content: "←"; font-size: 20px; margin: auto; } & button { padding: 0 7px; font-size: 12px; } }
 }
+
+/* ---- The window of options (catan-options.js) ---- */
+.optDialog { width: min(760px, 96vw); } .optDialog[open] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 10px 18px; align-items: start; } .optDialog > :is(h2, .primary) { grid-column: 1 / -1; margin: 0; }
+.optColumn { display: grid; gap: 10px; min-width: 0; } .optColumn h3 { margin: 0; }
+.optDialog small { letter-spacing: normal; } .optDialog > .primary { position: sticky; z-index: 1; bottom: 8px; box-shadow: 0 0 0 9px #12312f; } .optDialog[open] { padding-bottom: 8px; } @media (max-height: 480px) { .optDialog { max-height: 98dvh; padding: 8px 14px; } .optDialog > h2 { display: none; } .optDialog > .primary { min-height: 42px; } .optDialog .optRow { padding-block: 5px; } .optDialog .optRow input[type="range"] { height: 32px; } }
+.optRow { display: grid; gap: 4px; margin: 0; padding: 9px 12px; border-radius: 12px; background: #1b423f; } .optHead { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; } .optHead output { color: #ffd677; }
+.optRow input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: #ffd677; touch-action: pan-y; }
+.optSteps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .optSteps button { min-height: 44px; padding: 0; font-weight: 800; } .optSteps [aria-pressed="true"] { background: #ffd677; border-color: #fff3cf; color: #2b2008; }
+.optEnds { display: flex; justify-content: space-between; } .optSwitch { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-weight: 700; } .optSwitch input { width: 26px; height: 26px; accent-color: #ffd677; }
+.optDialog .lookGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .optDialog .lookScene { max-width: 100%; }

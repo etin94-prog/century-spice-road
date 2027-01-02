@@ -10,7 +10,7 @@
   root.dataset[mode] = "";
   const $ = (id) => document.getElementById(id);
   // What moves on the island, shared with the ordinary page (catan-show.js).
-  const { flying, centre, nodeAt, copyOf, faces, face, flatCard, wait, track, veil, showPace, showcase, harvest, seatBox } = catan ? CatanShow : {};
+  const { flying, centre, nodeAt, copyOf, faces, face, flatCard, wait, track, veil, showcase, harvest, seatBox } = catan ? CatanShow : {};
   const quietly = (f) => { try { return f(); } catch (e) { console.error(e); return false; } };
 
   // ---- A choice in at most 128 characters (the room's rule), so names are one letter and lists of small numbers one
@@ -1205,14 +1205,11 @@
     begin, views, actor, over, status, endMotion, moving,
     // The keys of the bar that belong to this game: [name, what it does].
     tools: () => (!catan || !live ? [] : [
-      ["움직임 " + (CatanLife.on ? "끄기" : "켜기"), () => { CatanLife.on = !CatanLife.on; catanLife(); }],
       [angled ? "평면 보기" : "입체 보기", () => { angled = !angled; render(); api.onChange?.(); }],
-      ...(CatanLook.choosing && islandRelief.pictured ? [["구성품", () => CatanLook.open()]] : []),
+      ["옵션", () => CatanOptions.open()],
     ]),
     look() { faces.clear(); if (tv && live) api.onChange?.(); },
-    // How long the cards are held up, beside the speed of everything.
-    showPace: !catan ? null : { choices: [[.55, "짧게"], [.78, "조금 짧게"], [1, "자연스럽게 · 기본"], [1.4, "길게"], [1.9, "아주 길게"]], get value() { return showPace(); }, set value(v) { try { localStorage.setItem("catan-show", String(v)); } catch { /* a private window */ } } },
-    sound() { catan ? document.querySelector("[data-bgm-toggle]").click() : openPreferences(); },
+    sound() { openPreferences(); },
     // How long the table still keeps a roll to itself; the phones hear of it when the dice lie still.
     hold: () => (catan && !api.fast ? Math.max(0, landAt - performance.now()) : 0),
     // A phone holds the dice, or has put them down again. What has just been thrown, once, for the phones to throw along.
@@ -1235,7 +1232,7 @@
     show, pack, unpack,
     won(seat) { return catan ? state.winner === seat : game === "splendor" ? rankings(g).some((r) => r.i === seat && r.rank === 1) : (game === "spice" ? standings(g) : expRanks(g))[0].i === seat; },
     // the button that opened the table was pressed outside this frame
-    unlock() { if (typeof unlockAudio === "function") unlockAudio(); },
+    unlock() { if (catan) CatanOptions.play(); else if (typeof unlockAudio === "function") unlockAudio(); },
     get test() { return { table, legal, redact }; },
   };
   // The shared screen plays the sound; a phone has its own signals (tv-pad-options.js).

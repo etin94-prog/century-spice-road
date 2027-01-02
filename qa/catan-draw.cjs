@@ -49,7 +49,7 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
       for (const r of ["wood", "brick", "wool", "grain", "ore"]) for (let n = 1; n < 10; n++) for (const v of ["tilt", "top"]) assert(s.files.includes(`up-${r}-${n}-${v}.webp`), s.id + " " + r + n + v);
       for (const f of s.files) assert(fs.existsSync(path.join(dir, f)), s.id + " " + f);
     }
-    await page.locator("#catanLookKey").click();
+    await page.locator("#optionsKey").click();
     assert.deepEqual(await page.locator(".lookCard").evaluateAll((all) => all.map((e) => e.dataset.look)), ["codex", "now"]);
     await page.locator('[data-look="now"]').click();
     assert.match(await page.evaluate(() => CatanLook.file("village-0")), /art\/catan\//);

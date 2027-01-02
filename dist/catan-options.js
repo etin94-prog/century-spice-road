@@ -1,0 +1,89 @@
+"use strict";
+// Everything about the Catan table that is a matter of taste, in one window: how fast the cards are shown, the music, the
+// sounds, the pace of the game and what the table is made of. The ordinary page opens it from its header, the shared screen
+// of TV mode from its bar. This file also plays the music (the player is game-bgm.js) and keeps both volumes.
+const CatanOptions = (() => {
+  const KEY = "catan-options", params = new URLSearchParams(location.search);
+  // A phone in TV mode stays quiet: the shared screen plays the table's sound.
+  const silent = parent !== window && params.has("pad");
+  // 50 is how loud the table was built; 0 is off.
+  const level = { music: 50, effects: 50 }, loud = (v) => Number.isFinite(v) && v >= 0 && v <= 100;
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved) for (const k in level) { if (loud(saved[k])) level[k] = saved[k]; }
+    else if (localStorage.getItem("board-bgm:catan.html") === "off") level.music = level.effects = 0; // the one switch there was before
+  } catch { /* a private window */ }
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(level)); } catch { /* a private window */ } };
+  const effects = () => (silent ? 0 : level.effects / 50);
+
+  // ---- The music, and a wooden knock for what has no sound of its own ----
+  let context = null, output = null, player = null;
+  function play() {
+    if (silent || document.hidden) return;
+    const on = level.music > 0;
+    if (!context && (on || effects())) {
+      const Engine = window.AudioContext || window.webkitAudioContext;
+      if (!Engine) return;
+      context = new Engine(); output = context.createGain(); output.connect(context.destination);
+    }
+    if (output) output.gain.value = level.music / 100 * .44;
+    if (context?.state === "suspended") context.resume().catch(() => {});
+    if (on && !player) player = gameBgm.connect(context, output);
+    player?.setEnabled(on);
+  }
+  for (const type of ["click", "keydown", "pointerup"]) document.addEventListener(type, (e) => { if (e.isTrusted) play(); }, true);
+  addEventListener("island-piece", ({ detail }) => {
+    const k = effects() * .22;
+    if (!k || context?.state !== "running" || document.hidden) return;
+    const roll = detail === "roll";
+    (roll ? [480, 340, 515, 310] : detail === "city" ? [250, 420] : [370, 570]).forEach((f, i) => {
+      const t = context.currentTime + i * (roll ? .064 : .028), tone = context.createOscillator(), amp = context.createGain();
+      tone.frequency.setValueAtTime(f, t); tone.frequency.exponentialRampToValueAtTime(f * .62, t + .06);
+      amp.gain.setValueAtTime(.0001, t); amp.gain.exponentialRampToValueAtTime(k * (i ? .24 : .39), t + .003); amp.gain.exponentialRampToValueAtTime(.0001, t + .08);
+      tone.connect(amp).connect(context.destination); tone.start(t); tone.stop(t + .09);
+    });
+  });
+
+  // ---- The window ----
+  const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || "" });
+  function slider(name, k, said) {
+    const row = make("label", "optRow"), head = make("span", "optHead", name), value = make("output", ""), range = make("input", "");
+    const tell = () => { value.textContent = level[k] ? level[k] : "끔"; };
+    Object.assign(range, { type: "range", min: 0, max: 100, step: 5, value: level[k], name: k });
+    range.setAttribute("aria-label", name);
+    range.oninput = () => { level[k] = +range.value; tell(); play(); };
+    range.onchange = () => { keep(); said?.(); };
+    tell(); head.append(value); row.append(head, range);
+    return row;
+  }
+  function speed() {
+    const row = make("div", "optRow"), head = make("span", "optHead", "카드 보여 주는 속도"), value = make("output", ""), steps = make("div", "optSteps"), ends = make("span", "optEnds"), { paces, usual } = CatanShow;
+    const paint = () => { const at = paces.indexOf(CatanShow.showPace()); value.textContent = at + 1 + "단계" + (at === usual ? " · 기본" : ""); [...steps.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === at))); };
+    steps.append(...paces.map((v, i) => { const b = make("button", "", String(i + 1)); b.type = "button"; b.setAttribute("aria-label", "카드 속도 " + (i + 1) + "단계"); b.onclick = () => { CatanShow.setPace(v); paint(); }; return b; }));
+    ends.append(make("small", "", "느리게"), make("small", "", "빠르게"));
+    head.append(value); row.append(head, steps, ends); paint();
+    return row;
+  }
+  function life() {
+    const row = make("label", "optRow optSwitch", "섬의 동물과 사람 움직임"), on = make("input", "");
+    Object.assign(on, { type: "checkbox", checked: CatanLife.on, name: "life" });
+    on.onchange = () => { CatanLife.on = on.checked; render(); };
+    row.append(on);
+    return row;
+  }
+  let box = null;
+  function open() {
+    box ??= document.body.appendChild(make("dialog", "lookDialog optDialog"));
+    const pace = make("div", "optRow"), close = make("button", "primary", "닫기");
+    GameSpeed.mount(pace, { label: "전체 게임 속도", note: "주사위, 말 이동, AI 차례의 속도입니다. 모든 게임에 함께 적용됩니다." });
+    close.type = "button"; close.onclick = () => box.close();
+    const left = make("div", "optColumn"), right = make("div", "optColumn");
+    left.append(speed(), slider("배경 음악", "music"), slider("효과음", "effects", () => CatanLook.sound("give")));
+    right.append(...(CatanLook.choosing && islandRelief.pictured ? [make("h3", "", "구성품"), CatanLook.panel()] : []), pace, life());
+    box.replaceChildren(make("h2", "", "옵션"), left, right, close);
+    if (!box.open) box.showModal();
+  }
+  const key = document.getElementById("optionsKey");
+  if (key) key.onclick = open;
+  return { open, play, level, get effects() { return effects(); } };
+})();

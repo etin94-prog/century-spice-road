@@ -21,7 +21,7 @@ window.CatanRoll = (() => {
   }
   const close = () => { stage?.remove(); stage = null; };
   // No sound of its own where the page is muted.
-  const quiet = () => { DiceKit.synth.muted = document.querySelector("[data-bgm-toggle]")?.getAttribute("aria-pressed") !== "true"; };
+  const quiet = () => { DiceKit.synth.volume = CatanOptions.effects; DiceKit.synth.muted = !CatanOptions.effects; };
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   return {
     get on() { return busy; },

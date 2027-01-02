@@ -108,9 +108,9 @@ const DiceKit=(()=>{
     };
     // Browsers keep silent until the first touch.
     addEventListener('pointerdown',open,{capture:true});
-    return {voices,muted:false,define(name,recipe){voices[name]=recipe;},cue(name,{gain=1,pitch=0,delay=0,pan=0}={}){
+    return {voices,muted:false,volume:1,define(name,recipe){voices[name]=recipe;},cue(name,{gain=1,pitch=0,delay=0,pan=0}={}){
       if(this.muted||!voices[name]||!navigator.userActivation?.hasBeenActive&&navigator.userActivation||!open())return;
-      const level=ctx.createGain();level.gain.value=gain;
+      const level=ctx.createGain();level.gain.value=gain*this.volume;
       if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;level.connect(p).connect(out);}else level.connect(out);
       for(const L of voices[name].layers)layer(ctx,level,ctx.currentTime+.005+delay,L,{pitch,rate:1},voices[name].gain??1);
     }};
