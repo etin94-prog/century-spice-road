@@ -50,6 +50,7 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
       for (const f of s.files) assert(fs.existsSync(path.join(dir, f)), s.id + " " + f);
     }
     await page.locator("#optionsKey").click();
+    await page.getByRole("button", { name: "구성품", exact: true }).click();
     assert.deepEqual(await page.locator(".lookCard").evaluateAll((all) => all.map((e) => e.dataset.look)), ["codex", "now"]);
     await page.locator('[data-look="now"]').click();
     assert.match(await page.evaluate(() => CatanLook.file("village-0")), /art\/catan\//);

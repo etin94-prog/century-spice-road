@@ -92,11 +92,11 @@ const CatanOptions = (() => {
     row.append(on);
     return row;
   }
-  let box = null;
+  let box = null, shown = 1; // the page a small screen opens with: the map and its numbers
   function open() {
     box ??= document.body.appendChild(make("dialog", "lookDialog optDialog"));
     const pace = make("div", "optRow"), close = make("button", "primary", "닫기");
-    GameSpeed.mount(pace, { label: "전체 게임 속도", note: "주사위, 말 이동, AI 차례의 속도입니다. 모든 게임에 함께 적용됩니다." });
+    GameSpeed.mount(pace, { label: "전체 게임 속도", note: "주사위, 말, AI 속도. 모든 게임에 적용됩니다." });
     close.type = "button"; close.onclick = () => box.close();
     const left = make("div", "optColumn"), right = make("div", "optColumn"), last = make("div", "optColumn");
     left.append(speed(), slider("배경 음악", "music"), slider("효과음", "effects", () => CatanLook.sound("give")));
@@ -105,9 +105,14 @@ const CatanOptions = (() => {
       toggle("평면으로 보기", "flat", !angled, () => { mapAngle.onclick(); told(); }),
       toggle("섬의 동물과 사람 움직임", "life", CatanLife.on, (v) => { CatanLife.on = v; render(); }),
     ];
-    right.append(...(CatanLook.choosing && islandRelief.pictured ? [make("h3", "", "구성품"), CatanLook.panel()] : []), pace);
+    right.append(...(CatanLook.choosing && islandRelief.pictured ? [make("h3", "", "구성품"), CatanLook.panel()] : []));
     last.append(...map);
-    box.replaceChildren(make("h2", "", "옵션"), left, right, last, close);
+    (matchMedia("(min-width: 870px) and (min-height: 481px)").matches ? right : left).append(pace); // beside each other there is more room under the pieces
+    // A small screen shows one of the three at a time, so that nothing hides below the edge; a wide one shows them side by side.
+    const pages = [left, last, right], tabs = make("div", "optTabs"), turn = (at) => { shown = at; pages.forEach((p, i) => { p.classList.toggle("on", i === at); tabs.children[i].setAttribute("aria-pressed", String(i === at)); }); };
+    tabs.append(...["소리·속도", "지도·숫자", "구성품"].map((name, i) => { const b = make("button", "", name); b.type = "button"; b.onclick = () => { turn(i); box.scrollTop = 0; }; return b; }));
+    turn(shown);
+    box.replaceChildren(make("h2", "", "옵션"), tabs, left, right, last, close);
     if (!box.open) box.showModal();
   }
   const key = document.getElementById("optionsKey");

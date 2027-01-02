@@ -17,9 +17,19 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     await page.goto(base + "catan.html?mode=classic");
     await page.locator("#config .primary").click();
     const open = async () => { await page.locator("#optionsKey").click(); await page.locator(".optDialog[open]").waitFor(); }, close = () => page.locator(".optDialog > .primary").click();
+    // A small screen shows one page of the window at a time: everything on it is in sight without scrolling.
+    const tab = async (i) => {
+      const b = page.locator(".optTabs button").nth(i);
+      if (!(await b.isVisible())) return;
+      await b.click();
+      const low = await page.evaluate(() => { const end = document.querySelector(".optDialog > .primary").getBoundingClientRect().top; return [...document.querySelectorAll(".optColumn.on .optRow, .optColumn.on .lookCard")].filter((e) => e.getBoundingClientRect().bottom > end + 1).map((e) => e.textContent.slice(0, 20)); });
+      assert.deepEqual(low, [], label + ": hidden below on page " + i);
+      if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], "options-" + width + "-" + i + ".png") });
+    };
     const slide = (name, v) => page.locator('.optDialog [name="' + name + '"]').evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, v);
     const level = () => page.evaluate(() => ({ ...CatanOptions.level, effects2: CatanOptions.effects }));
     await open();
+    for (const i of [1, 2, 0]) await tab(i);
     if (was === "off") {
       assert.deepEqual(await level(), { music: 0, effects: 0, effects2: 0 }, label + ": who had it off keeps it off");
       assert.equal(await page.evaluate(() => tracks.length), 0);
@@ -57,10 +67,13 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => gains.length), made, label + ": silent");
     await slide("effects", 30); await slide("music", 70);
+    await tab(2);
     await page.locator('.optDialog [data-look="now"]').click();
     assert.match(await page.evaluate(() => CatanLook.file("village-0")), /art\/catan\//);
+    await tab(1);
     await page.locator('.optDialog [name="life"]').setChecked(false);
     assert.equal(await page.locator(".tvLife > *").count(), 0);
+    await tab(0);
     await page.locator('.optDialog select[name="gameSpeed"]').selectOption("3");
     assert.equal(await page.evaluate(() => GameSpeed.factor), 3);
     // The map: the discs under the numbers are solid while the first places are chosen and let the land through afterwards;
@@ -71,6 +84,7 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     await phase("turn"); assert.deepEqual(await disc(), [.5, .85]); assert.equal(await names(), 0);
     await slide("clear", 100); assert.deepEqual(await disc(), [0, .7]);
     await slide("clear", 30);
+    await tab(1);
     await page.locator('.optDialog [name="names"]').setChecked(true); assert.equal(await names(), 19);
     await page.locator('.optDialog [name="flat"]').setChecked(true); assert.equal(await page.locator("#board .angledMap").count(), 0);
     await phase(first);
