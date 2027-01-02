@@ -3,13 +3,15 @@
 // its turn, the buttons. Rooms and phones go through tv-room.js, the same as the popular board tables.
 import { view, scene, moves as pairMoves, prompt as pairPrompt, seatText } from "./second-duo.js?v=ladder-1";
 import { instruction, isCard, legal, faces } from "./second-engine.js?v=p6";
+import { standIn } from "./second-away.mjs?v=1";
+import { keepAwake, awayKeys, awayText, awayStyles } from "./tv-away.mjs?v=1";
 
 const supported = new Set([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
   // Open boards (step 6): the board is on the TV; a phone picks its squares on a grid, one part of the move at a time.
   15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
 const params = new URLSearchParams(location.search);
 const saveKey = "second-tv-room";
-let hooks = null, room = null, publishing = false, again = false, lastSent = "";
+let hooks = null, room = null, keys = null, ticker = 0, publishing = false, again = false, lastSent = "";
 const label = ["1P", "2P"];
 
 // One seat's table: the state seen from that chair (second-duo view), whoever's turn it is.
@@ -181,18 +183,23 @@ function viewFor(seat, s) {
 // 무거운 13 asks for a stone and a stand together (21 buttons): the phone opens them by stand.
 const groupOf = (s, m) => (s.id === 13 && String(m.key).includes("/") ? String(m.key).split("/")[1] : "선택");
 
+// The phone that must answer now: none while the computer plays for it (tv-away.mjs).
+const asked = (s) => (room?.away?.has(actor(s)) ? -1 : actor(s));
 async function publish(force = false) {
   if (!room?.started) return;
   if (publishing) { again = true; return; }
-  const s = open(hooks.s), who = actor(s);
-  const sign = JSON.stringify(s) + "|" + who + "|" + (room.prefix || []).join("/");
+  const s = open(hooks.s), who = asked(s);
+  const sign = JSON.stringify(s) + "|" + who + "|" + (room.prefix || []).join("/") + "|" + [...room.away].join();
+  keys?.draw();
   if (!force && sign === lastSent) return;
   publishing = true;
   try {
     room.revision += 1;
     const views = { 0: viewFor(0, s), 1: viewFor(1, s) };
+    if (!s.end) for (const seat of room.away) Object.assign(views[seat], { mine: false, moves: [], turn: awayText, prompt: "" });
     await TvRoom.publish(room.id, room.revision, who, views, JSON.stringify(s));
     lastSent = sign;
+    keys?.moved();
     remember();
   } catch (e) {
     status("폰에 화면을 보내지 못했습니다. " + e.message);
@@ -203,7 +210,7 @@ async function publish(force = false) {
 }
 function remember() {
   try {
-    localStorage.setItem(saveKey, JSON.stringify({ id: room.id, game: hooks.id, names: room.names, revision: room.revision, done: !!hooks.s.end }));
+    localStorage.setItem(saveKey, JSON.stringify({ id: room.id, game: hooks.id, names: room.names, revision: room.revision, away: [...room.away], done: !!hooks.s.end }));
   } catch {}
 }
 function onRequest(request) {
@@ -213,7 +220,7 @@ function onRequest(request) {
   let action;
   try { action = JSON.parse(request.action); } catch {}
   const list = seatMoves(s, request.seat);
-  const m = request.seat === actor(s) && Number.isInteger(action?.i) ? list[action.i] : null;
+  const m = request.seat === asked(s) && Number.isInteger(action?.i) ? list[action.i] : null;
   if (!m || (action.l && String(m.label).slice(0, 60) !== action.l)) { publish(true); return; }
   if (!isCard(s.id)) {
     // One part of a board move: go back, wait for the next part, or play the whole move.
@@ -269,7 +276,7 @@ function styles() {
   body[data-tv] #reset,body[data-tv] #undo,body[data-tv] #moves{display:none!important}
   .tv-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:#14201ce6;color:#f3ead6;padding:8px 12px;border-radius:12px;font-size:14px}
   .tv-bar button{font:inherit;min-height:36px;border-radius:8px}
-  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}`;
+  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}` + awayStyles;
   document.head.append(css);
 }
 function setupScreen() {
@@ -307,7 +314,7 @@ async function createRoom() {
   status("방을 만드는 중…");
   try {
     const id = await TvRoom.create("second:" + hooks.id, 2);
-    room = { id, names: [], revision: 0, started: false };
+    room = { id, names: [], revision: 0, started: false, away: new Set() };
     waitScreen();
     await TvRoom.watch(id, onRoom, (e) => status("연결이 끊겼습니다. " + e.message));
   } catch (e) {
@@ -319,7 +326,7 @@ async function resumeRoom(saved) {
   try {
     await TvRoom.connect();
     let first = true;
-    room = { id: saved.id, names: saved.names, revision: saved.revision, started: false };
+    room = { id: saved.id, names: saved.names, revision: saved.revision, started: false, away: new Set(saved.away || []) };
     await TvRoom.watch(saved.id, (r) => {
       if (first) {
         first = false;
@@ -367,6 +374,7 @@ function begin(resumed) {
   room.started = true;
   if (!resumed) hooks.s = hooks.newState();
   if (lobby.open) lobby.close();
+  keepAwake();
   bar();
   hooks.render();
   publish(true);
@@ -374,7 +382,26 @@ function begin(resumed) {
 function bar() {
   document.querySelector(".tv-bar")?.remove();
   const box = $("div", "tv-bar");
+  keys = awayKeys({
+    away: room.away,
+    name: nameOf,
+    waiting: () => asked(hooks.s),
+    done: () => !!hooks.s.end,
+    // A half-picked board move of the one who left is dropped.
+    changed() { room.prefix = []; opened = performance.now(); hooks.render(); publish(true); },
+  });
+  // The computer plays for a seat whose player has left; an opened round stays to be read for a moment.
+  clearInterval(ticker);
+  let phase = "", opened = 0;
+  ticker = setInterval(() => {
+    const s = open(hooks.s), at = s.phase + "|" + s.round;
+    if (at !== phase) { phase = at; opened = performance.now(); }
+    if (!room?.started || s.end || !room.away.has(actor(s)) || performance.now() - opened < (s.phase === "reveal" ? 4200 : 900)) return;
+    const m = standIn(s);
+    if (m) hooks.play(m);
+  }, 1100);
   box.append($("span", "", "TV 모드 · " + nameOf(0) + " 대 " + nameOf(1)),
+    keys.el,
     button("QR 다시 보기", showQR),
     button("끝내기", () => {
       if (!hooks.s.end && !confirm("대국을 끝낼까요? 두 폰의 게임이 멈춥니다.")) return;
@@ -403,6 +430,7 @@ export const secondTv = {
   stage(s) {
     if (s.end) return "대국 결과 · " + verdict(s);
     if (!room?.started) return "폰 2대가 모이면 시작합니다";
+    if (room.away.has(s.turn) && s.phase !== "memorize") return nameOf(s.turn) + " 자리는 AI가 대신 두는 중입니다";
     if (s.phase === "reveal") return "패 공개 · " + nameOf(s.turn) + "님이 폰에서 다음으로 넘깁니다";
     if (s.phase === "memorize") return "두 사람이 함께 기억하세요 · " + nameOf(s.turn) + "님이 폰에서 덮습니다";
     return nameOf(s.turn) + "님이 폰에서 고르는 중입니다";

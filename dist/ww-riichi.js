@@ -1,7 +1,7 @@
 import { decorateTile } from './ww-tile-art.js';
 import { register, range, seats, element } from './ww-core.js';
 import { Mahjong, MahjongAI } from './ww-mahjong-engine.js';
-import { wwTv } from './ww-tv.mjs?v=5';
+import { wwTv } from './ww-tv.mjs?v=6';
 const zNames = ['', '東', '南', '西', '北', '白', '發', '中'];
 const winds = ['동', '남', '서', '북'];
 function tile(p) {
@@ -181,6 +181,7 @@ register(
       }
       action_dapai(data) {
         // Every discard redraws the table so the rivers stay current between my turns.
+        this.heard = data;
         lastDiscard = data.l;
         if (!ui.signal.aborted && !choices.length) ui.paint();
         settle(data.l);
@@ -553,6 +554,26 @@ register(
       pend.player._callback(reply);
       wwTv.changed();
     }
+    // A phone's player has left: the answer the engine's own player gives with that hand.
+    function tvAuto(k) {
+      const pend = pending[0],
+        h = humans[k];
+      if (!pend || pend.player !== h) return;
+      const find = (key, value) => (value ? pend.opts.findIndex(([, reply]) => reply[key] === value) : -1);
+      let i = pend.opts.findIndex(([, reply]) => reply.hule);
+      try {
+        if (i < 0) i = find('fulou', pend.opts.some(([, reply]) => reply.fulou) && h.select_fulou(h.heard));
+        if (i < 0 && pend.opts.some(([, reply]) => reply.dapai)) {
+          const p = h.select_dapai();
+          i = find('dapai', p);
+          if (i < 0) i = find('dapai', p?.replace('*', ''));
+        }
+      } catch (e) {
+        console.warn('riichi stand-in', e);
+      }
+      if (i < 0) i = pend.opts.findIndex(([, reply]) => !Object.keys(reply).length);
+      tvAnswer(k, i < 0 ? pend.opts.length - 1 : i);
+    }
     function installTv() {
       // People at phones play each other: no record against the computer on this PC.
       ui.unrecorded = true;
@@ -589,6 +610,7 @@ register(
         actor: () => (pending[0] ? humans.indexOf(pending[0].player) : -1),
         view: tvView,
         answer: tvAnswer,
+        auto: tvAuto,
         state: () => (snap ? JSON.stringify(snap) : null),
         done: () => !!final,
       });

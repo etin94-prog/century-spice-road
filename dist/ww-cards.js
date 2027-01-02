@@ -51,7 +51,7 @@ const subject = (s) =>
 // '내 손패' against the computer, '1P 손패' / '2P 손패' when two people share the device.
 const handName = (ui, me = ui.me) => (ui.duo ? seats[me] + ' 손패' : '내 손패');
 // A person's seat: at a TV table every phone is one (ui.tv), otherwise mine, or both at one device.
-const human = (ui, s) => (ui.tv ? s < ui.tv.people : !s || ui.duo);
+const human = (ui, s) => (ui.tv ? s < ui.tv.people && !ui.tv.away?.(s) : !s || ui.duo);
 // Seats at a table for four: all of them on a TV table, two people at one device play heads-up.
 const tableOf = (ui) => (ui.tv ? ui.tv.seats : ui.duo ? 2 : 4);
 const countName = (n) => ['', '한', '두', '세', '네'][n] || String(n);

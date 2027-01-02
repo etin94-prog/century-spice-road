@@ -6,6 +6,7 @@
 // The table module sees ui.live (= link below): { people, duo, names, round, keys, may, touch, look, play, ... }.
 export const lives = new Set([26, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46]);
 const relays = new Set([43, 46]);
+const LOST = 20000; // a phone without a line for this long may be left out
 const PART = 100; // of the 128 characters a request may have
 const styles = `
   body[data-live] #surface{pointer-events:none}
@@ -25,13 +26,18 @@ export function live(id, name, run, room) {
   const relay = relays.has(id);
   let link = null, seats = [], ran = false, mirror = null, box = null, table = null, tick = 0, scores = null, kept = [], dead = false;
   const phones = () => seats.filter(Boolean);
-  const ready = () => phones().length > 0 && seats.every((q) => q.line?.open);
+  // Seats: q.slot is the phone's place in the room, q.seat its player at the table (-1: left out, see leave()).
+  // A phone is needed while its player plays: at a round-by-round table only in its own round.
+  const playing = () => (link.over ? link.next : link.round);
+  const needed = (q) => !q.gone && (!relay || !ran || link.people < 2 || q.seat === playing());
+  const ready = () => phones().some((q) => q.line?.open) && seats.every((q) => !needed(q) || q.line?.open);
 
   // ── the lines ──
   async function dial(q) {
     clearTimeout(q.late);
     q.line?.close();
     letGo(q);
+    q.lost ||= performance.now();
     const turn = (q.turn = Math.floor(performance.timeOrigin + performance.now()) % 1e9);
     q.offer = null;
     q.parts = [];
@@ -42,6 +48,8 @@ export function live(id, name, run, room) {
           clearTimeout(q.late);
           q.tries = 0;
           q.sent = q.hand = "";
+          q.lost = 0;
+          if (relay) q.gone = false;
           if (id !== 26) line.picture(film().track, film().stream).catch((e) => console.warn("picture", e));
           settle();
         },
@@ -78,11 +86,47 @@ export function live(id, name, run, room) {
     if (dead) return;
     next();
     if (!ran && ready()) { ran = true; start(); }
+    pass();
     wait();
     room.changed();
   }
+  // The others go on without a phone that stays lost. A round-by-round table ends that player's round and keeps the
+  // score; the phone joins in again by itself when its line is back. At a table for two the one who is left starts a
+  // new game against the computer, and the other can come back from the bar.
+  const late = (q) => needed(q) && !q.line?.open && performance.now() - q.lost > LOST;
+  const mayLeave = (q) => late(q) && seats.some((o) => o !== q && !o.gone && o.line?.open);
+  function leave(q) {
+    q.gone = true;
+    if (!relay) { seating(); if (ran) start(); }
+    settle();
+  }
+  function comeBack() {
+    for (const q of seats) if (q.line?.open) q.gone = false;
+    seating();
+    start();
+    settle();
+  }
+  function seating() {
+    if (relay) return;
+    let n = 0;
+    for (const q of seats) { letGo(q); q.seat = q.gone ? -1 : n++; }
+    link.people = n;
+    link.duo = n > 1;
+    link.names = seats.filter((q) => !q.gone).map((q) => q.name);
+    if (n < 2) link.names.push("AI");
+  }
+  // Rounds of players who have left are passed over, one after the other.
+  function pass() {
+    if (!relay || !ran || link.people < 2 || playing() == null) return;
+    const q = seats[playing()];
+    if (!q.gone || q.line?.open || !seats.some((o) => o.line?.open)) return;
+    if (link.over) start();
+    link.skip();
+  }
   // Some phone has no line: a dialog says whose, and the studio's clock stands still while a dialog is open.
+  let shownLate = "";
   function wait() {
+    back();
     if (ready() || dead) { if (box?.open) box.close(); return; }
     if (!box) {
       box = document.createElement("dialog");
@@ -92,26 +136,48 @@ export function live(id, name, run, room) {
     }
     const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
     const list = document.createElement("ol");
-    for (const q of seats) { const li = add("li", link.people > q.seat ? link.names[q.seat] + (q.line?.open ? " · 연결됨" : " · 연결하는 중…") : ""); if (q.line?.open) li.className = "joined"; list.append(li); }
+    for (const q of seats) { const li = add("li", q.name + (q.line?.open ? " · 연결됨" : q.gone ? " · 빠짐" : " · 연결하는 중…")); if (q.line?.open) li.className = "joined"; list.append(li); }
     const again = add("button", "QR 다시 보기");
     again.type = "button";
     again.onclick = room.showQR;
     const row = document.createElement("div");
     row.className = "tv-row";
     row.append(again);
+    shownLate = seats.filter(mayLeave).map((q) => q.slot).join();
+    for (const q of seats.filter(mayLeave)) {
+      const b = add("button", relay ? q.name + " 차례 건너뛰기" : ran ? q.name + " 빼고 AI와 새로 하기" : q.name + " 빼고 AI와 시작");
+      b.type = "button";
+      b.className = "primary tv-leave";
+      b.onclick = () => leave(q);
+      row.append(b);
+    }
     box.replaceChildren(add("h2", ran ? "폰을 다시 연결하는 중" : "폰과 직접 연결하는 중"), list,
       add("p", seats.some((q) => q.tries > 1 && !q.line?.open) ? "연결이 되지 않으면 폰을 이 PC와 같은 와이파이에 연결하고, 폰 화면을 켜 둔 채 새로고침해 주세요." : "폰 화면을 켜 두세요. 몇 초 걸립니다."), row);
     if (!box.open) box.showModal();
   }
 
+  // The bar's key for a player who was left out at a table for two and whose phone is connected again.
+  let backKey = null;
+  function back() {
+    const q = !relay && !dead && seats.find((o) => o.gone && o.line?.open), bar = document.querySelector(".tv-bar");
+    if (!q || !bar) { backKey?.remove(); backKey = null; return; }
+    if (backKey) return;
+    backKey = document.createElement("button");
+    backKey.type = "button";
+    backKey.className = "tv-back";
+    backKey.textContent = q.name + " 돌아옴 · 둘이 새 판 시작";
+    backKey.onclick = comeBack;
+    bar.prepend(backKey);
+  }
+
   // ── what a phone may do ──
   const arena = () => document.querySelector("#surface canvas.arena");
   const domKeys = () => [...document.querySelectorAll("#surface>.arcade-pads .studio-key")];
-  const mayTouch = (seat) => (link.round != null ? seat === link.round : link.touch ? link.touch(seat) : seat < link.people);
+  const mayTouch = (seat) => seat >= 0 && (link.round != null ? seat === link.round : link.touch ? link.touch(seat) : seat < link.people);
   const mayPress = (seat, k) => (link.round != null ? seat === link.round : link.may ? link.may(seat, k) : true);
   // The keys of a seat: its own ones when two people play at once, otherwise the table's.
   function keysOf(seat) {
-    if (link.over) return [];
+    if (link.over || seat < 0) return [];
     if (link.keys) return link.keys().map((k, i) => ({ i, t: k.label, own: k }));
     if (link.round != null && link.round !== seat) return [];
     return domKeys().map((el, i) => ({ i, t: el.textContent, el, hot: el.classList.contains("is-hot"), on: el.getAttribute("aria-pressed") === "true", off: el.disabled }))
@@ -156,6 +222,7 @@ export function live(id, name, run, room) {
     if (!Array.isArray(m) || dead) return;
     const [what, a, b, c, n] = m;
     if (what === "h") return void q.line.send({ h: a });
+    if (q.seat < 0) return;
     if (what === "a") { if (link?.over && (!link.next || link.next === q.seat)) again(); return; }
     if (!link || !ran || link.over || !ready()) { if (what === "u" || what === "c") q.fingers.delete(a); return; }
     if (what === "t") { if (Number.isInteger(a)) link.play?.(q.seat, a); q.hand = ""; return tell(); }
@@ -199,6 +266,11 @@ export function live(id, name, run, room) {
     if (!link || dead) return;
     for (const q of seats) {
       if (!q.line?.open) continue;
+      if (q.seat < 0) {
+        const now = JSON.stringify({ status: "지금은 AI가 대신하는 중 · TV 화면의 ‘돌아옴’을 누르면 새 판을 시작합니다", score: "", mine: false, touch: false, alone: false, keys: [], over: null });
+        if (now !== q.sent && q.line.send({ st: JSON.parse(now) })) q.sent = now;
+        continue;
+      }
       const mine = link.over ? (link.next != null ? link.next === q.seat : true) : ran && mayTouch(q.seat);
       // The table's advice ("strike now") is for the one who plays; the others read whose round it is.
       const watching = ran && !link.over && link.round != null && link.round !== q.seat;
@@ -221,6 +293,7 @@ export function live(id, name, run, room) {
       tell();
       const now = performance.now();
       for (const q of seats) if (q.line?.open && now - q.line.heard > 6000) q.line.lost();
+      if (box?.open && shownLate !== seats.filter(mayLeave).map((q) => q.slot).join()) wait();
     }, 80);
   }
 
@@ -237,8 +310,10 @@ export function live(id, name, run, room) {
     tell();
   }
   function again() {
+    // A new game: a player who was left out and is connected again sits down with the others.
+    if (!relay && seats.some((q) => q.gone && q.line?.open)) return comeBack();
     start();
-    room.changed();
+    settle();
   }
   function open(people, names) {
     // Two players of one name must stay apart in every sentence.
@@ -252,7 +327,7 @@ export function live(id, name, run, room) {
       // The winner is told by name at the head of the sentence; the computer's side has its own words.
       outcome(message) {
         const won = this.winner(message);
-        return won < 0 ? "draw" : won == null ? null : duo || won === 0 ? "win" : "loss";
+        return won < 0 ? "draw" : won == null ? null : this.duo || won === 0 ? "win" : "loss";
       },
       winner(message) {
         if (/^(무승부|공동 1위 )/.test(message)) return -1;
@@ -264,14 +339,15 @@ export function live(id, name, run, room) {
       // tops: the seats that share or hold the best record of the rounds
       finished(message, more, tops) {
         for (const q of seats) { q.fingers.clear(); q.held.clear(); }
-        this.over = { title: message, winner: more ? null : relay && !duo ? null : this.winner(message), tops: tops?.length < people ? tops : null };
+        this.over = { title: message, winner: more ? null : relay && !this.duo ? null : this.winner(message), tops: tops?.length < this.people ? tops : null };
         this.next = more ? more.next : null;
         kept = more ? more.scores : [];
         queueMicrotask(tell);
-        room.changed();
+        // The next player's phone may be missing, or that player left out.
+        queueMicrotask(settle);
       },
     };
-    seats = list.map((n, seat) => ({ seat, line: null, offer: null, parts: [], fingers: new Map(), held: new Set(), last: {}, tries: 0, sent: "", hand: "" }));
+    seats = list.map((n, seat) => ({ seat, slot: seat, name: n, gone: false, lost: 0, line: null, offer: null, parts: [], fingers: new Map(), held: new Set(), last: {}, tries: 0, sent: "", hand: "" }));
     document.body.dataset.live = "";
     // The page's own canvas code takes the pointer with setPointerCapture, which a finger on another device has not.
     const capture = Element.prototype.setPointerCapture;
@@ -304,17 +380,17 @@ export function live(id, name, run, room) {
     resume(state, people, names) {
       const saved = JSON.parse(state);
       open(people, names);
-      if (relay && Array.isArray(saved.scores) && saved.scores.length < people && saved.scores.length && saved.scores.every(Number.isFinite)) scores = kept = saved.scores;
+      if (relay && Array.isArray(saved.scores) && saved.scores.length < people && saved.scores.length && saved.scores.every((v) => v === null || Number.isFinite(v))) scores = kept = saved.scores;
       return true;
     },
-    actor: () => (link ? next()?.seat ?? -1 : -1),
+    actor: () => (link ? next()?.slot ?? -1 : -1),
     view(seat) {
       const q = seats[seat];
       return {
         kind: "live", game: id, people: link.people, prompt: "", moves: [], info: [],
         turn: link.over ? "게임이 끝났습니다" : q.line?.open ? "TV를 보며 조작하세요" : "TV와 직접 연결하는 중…",
         line: q.line?.open ? null : { n: q.turn, o: q.offer, got: q.parts.length },
-        over: link.over && link.next == null ? { title: link.over.title, win: wonBy(seat), lines: [] } : undefined,
+        over: link.over && link.next == null ? { title: link.over.title, win: q.seat < 0 ? null : wonBy(q.seat), lines: [] } : undefined,
       };
     },
     answer() {},
