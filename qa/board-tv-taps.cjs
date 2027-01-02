@@ -174,7 +174,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await a.getByRole("button", { name: "다른 사람 고르기" }).tap();
     await a.getByRole("button", { name: "AI 1에게서 가져오기" }).tap();
     assert(await a.getByRole("button", { name: "이 카드 뽑기" }).isDisabled());
-    await a.locator(".robCard").first().tap();
+    await a.locator(".robCard").last().tap();
     assert.equal(await x.tv.evaluate(() => state.phase), "victim");
     await a.getByRole("button", { name: "이 카드 뽑기" }).tap();
     await x.p.waitForFunction(() => tv.test.table().phase === "turn");
