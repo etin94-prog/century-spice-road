@@ -116,6 +116,8 @@ async function checkZoom(browser, mode, viewport) {
     await page.evaluate(n => act(['village', n]), Number(label.match(/(\d+)번/)[1]) - 1);
     await page.waitForTimeout(350);
     // The road beside it, the same way.
+    // On a coast of the sea game a ship could be laid as well: then it is asked first which of the two.
+    if (!(await places()).length) await page.locator('#controls').getByRole('button', { name: '도로 건설' }).tap();
     const [road] = await places();
     await press(road.x, road.y);
     assert.equal(await page.evaluate(() => state.phase), 'setupRoad');
