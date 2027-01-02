@@ -347,26 +347,31 @@ function enhance(a, ui, turnable, crop) {
   if (!relayed || relay?.id !== id || relay.started) relay = null;
   if (relay) relay.started = true;
   a.round = () => (relayed && relay ? relay.scores.length : 0);
+  let absent = false;
+  const recordOf = (v) => (v == null ? '빠짐' : a.relayText(v));
   if (live) {
     const mine = a.round();
     live.round = relayed ? mine : null;
+    // The one whose round it is has left: it ends with what was scored so far. Without a score there is no record
+    // (null), so nobody wins a round that was never played.
+    live.skip = () => { absent = !Number(a.relayScore); a.finish(a.names[mine] + ' · 자리 비움'); };
   }
   a.finish = (message) => {
     if (ui?.ended) return;
     let tops = null;
     if (relayed) {
-      const value = Number(a.relayScore) || 0;
+      const value = absent ? null : Number(a.relayScore) || 0;
       const scores = [...(relay?.scores || []), value], who = scores.length - 1;
       if (scores.length < rounds) {
         relay = { id, scores, started: false };
         message = a.names[who] + ' 기록 · ' + message.replace(/^[^·]*·\s*/, '') + ' · 이제 ' + a.names[who + 1] + ' 차례';
       } else {
         relay = null;
-        const top = Math.max(...scores);
+        const top = Math.max(...scores.filter((v) => v != null));
         tops = a.names.map((_, k) => k).filter((k) => scores[k] === top);
         // On a TV up to four people compare: every record carries its name, and a shared first place says whose.
-        message = (tops.length === rounds ? '무승부' : tops.length > 1 ? '공동 1위 ' + tops.map((k) => a.names[k]).join('·') : a.names[tops[0]] + ' 승리') +
-          ' · ' + (live ? scores.map((v, k) => a.names[k] + ' ' + a.relayText(v)).join(' · ') : scores.map(a.relayText).join(' : '));
+        message = (!tops.length ? '기록 없음' : tops.length === rounds ? '무승부' : tops.length > 1 ? '공동 1위 ' + tops.map((k) => a.names[k]).join('·') : a.names[tops[0]] + ' 승리') +
+          ' · ' + (live ? scores.map((v, k) => a.names[k] + ' ' + recordOf(v)).join(' · ') : scores.map(a.relayText).join(' : '));
       }
     }
     over = message;
@@ -425,7 +430,7 @@ function enhance(a, ui, turnable, crop) {
         g.restore();
       }
     }
-    if (relay?.started && !over) a.tag(g, a.names[relay.scores.length] + ' 차례 · ' + relay.scores.map((v, k) => a.names[k] + ' 기록 ' + a.relayText(v)).join(' · '), 300, 22, 15, '#fff8dd', '#5a2a22e0');
+    if (relay?.started && !over) a.tag(g, a.names[relay.scores.length] + ' 차례 · ' + relay.scores.map((v, k) => a.names[k] + (v == null ? ' 빠짐' : ' 기록 ' + a.relayText(v))).join(' · '), 300, 22, 15, '#fff8dd', '#5a2a22e0');
     else if (relayed && !relay && !over) a.tag(g, a.names[0] + ' 차례', 300, 22, 15, '#fff8dd', '#173a31e0');
     if (over) {
       g.save();

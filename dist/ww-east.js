@@ -281,20 +281,23 @@ register(
     // weights; hard weighs what each capture does for its yaku and against mine, and presses on
     // only with cards in hand, a small score and no yaku one card away for me.
     ui.choose((opts, level) => {
-      if (level === 'normal' || ui.turn !== 1) return null;
+      // q: the seat the computer plays (1, or a TV seat whose player has left), o: the other.
+      const q = ui.turn,
+        o = 1 - q;
+      if (level === 'normal') return null;
       const stop = opts.find((o) => /멈추기/.test(o.label)),
         press = opts.find((o) => /코이코이/.test(o.label));
       if (stop) {
         if (!press) return stop;
         if (level === 'easy') return Math.random() < 0.12 ? press : stop;
         // I called koi-koi: stopping now is worth double, so the AI takes it.
-        if (previous[0] > 0) return stop;
-        const v = yaku(won[1]);
-        return !previous[1] && hand[1].length >= 3 && v < 7 && !near(won[0], won[1]) && (v <= 3 || near(won[1], won[0])) ? press : stop;
+        if (previous[o] > 0) return stop;
+        const v = yaku(won[q]);
+        return !previous[q] && hand[q].length >= 3 && v < 7 && !near(won[o], won[q]) && (v <= 3 || near(won[q], won[o])) ? press : stop;
       }
       const gain = (cards) =>
-        promise(won[1].concat(cards), won[0]) - promise(won[1], won[0]) +
-        (level==="hell"?.85:.6) * (promise(won[0].concat(cards), won[1]) - promise(won[0], won[1]));
+        promise(won[q].concat(cards), won[o]) - promise(won[q], won[o]) +
+        (level==="hell"?.85:.6) * (promise(won[o].concat(cards), won[q]) - promise(won[o], won[q]));
       if (pending) {
         const picks = opts.filter((o) => pending.matches.includes(Number(o.el.dataset.card)));
         if (level === 'easy') return picks[Math.floor(Math.random() * picks.length)] || null;
@@ -306,14 +309,14 @@ register(
         return best?.o || null;
       }
       const backs = opts.filter((o) => o.el.classList.contains('hana-back'));
-      if (backs.length !== hand[1].length) return null;
+      if (backs.length !== hand[q].length) return null;
       if (level === 'easy') return backs[Math.floor(Math.random() * backs.length)];
       let best = null;
-      hand[1].forEach((c, k) => {
+      hand[q].forEach((c, k) => {
         const m = sameMonth(c);
         // No match: the card stays on the field for me to take, so give away what helps me least.
         const v = !m.length
-          ? -0.7 * (promise(won[0].concat(c), won[1]) - promise(won[0], won[1])) - (kinds[c] === 'C' ? 0 : 0.5)
+          ? -0.7 * (promise(won[o].concat(c), won[q]) - promise(won[o], won[q])) - (kinds[c] === 'C' ? 0 : 0.5)
           : m.length === 2
             ? Math.max(...m.map((x) => gain([c, x])))
             : gain([c, ...m]);
@@ -502,7 +505,7 @@ register(
         backs.setAttribute('aria-label', (ui.duo ? seats[owner] : 'AI') + ' 손패 ' + hand[owner].length + '장');
         strip.append(backs);
         hand[owner].forEach((c) => {
-          if (p === owner && !ui.duo && !pending && !prompt)
+          if (p === owner && (!ui.duo || ui.tv?.away?.(owner)) && !pending && !prompt)
             ui.button(backs, '◆', () => playHand(owner, c), 'card-back hana-back', sameMonth(c).length ? 1 : 0);
           else backs.append(element('span', 'card-back hana-back'));
         });

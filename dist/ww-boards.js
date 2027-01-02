@@ -507,7 +507,7 @@ for (const [id, w0, h0, k] of [
           // On the small boards nearly every cell is central: the ring worth taking shrinks with the side.
           if (far <= (ui.level === 'easy' ? 1 : Math.round((w * 3) / 11))) return swapNow;
         }
-        const i = bestCell(2);
+        const i = bestCell(ui.turn + 1);
         return i == null ? null : ui.cell(i);
       });
       ui.hint(() => {
@@ -906,8 +906,10 @@ register(
       return deepen({ b: b.slice(), p: side }, rules, { ms: effort(ui.level, [3, 3, 4]).ms, depth: ui.level === 'hard' || ui.level === 'hell' ? 4 : 3, slip: { easy: 0.4, normal: 0.15, hard: 0.1 }[ui.level] || 0 }).move;
     }
     ui.ai(() => {
-      if (!moves(colour(1)).size) return null;
-      const i = best(colour(1));
+      // The seat to move: the computer's (1), or a TV seat whose player has left.
+      const mine = colour(ui.turn);
+      if (!moves(mine).size) return null;
+      const i = best(mine);
       return i == null || i < 0 ? null : ui.cell(i);
     });
     ui.hint(() => {
@@ -1088,7 +1090,7 @@ register(
     }
     const pitEl = (i) => ui.board.querySelector('.mancala [data-pit="' + i + '"]');
     ui.ai(() => {
-      const i = best(1);
+      const i = best(ui.turn);
       return i == null ? null : pitEl(i);
     });
     ui.hint(() => {
@@ -1762,7 +1764,7 @@ register(
       if (!v) return -waste[i];
       return i < 6 ? v + (v >= 3 * (i + 1) ? 12 : -4) : v;
     }
-    const bestLiking = (vals = values) => Math.max(...names.map((_, i) => (sheets[1][i] === undefined ? liking(i, vals) : -99)));
+    const bestLiking = (vals = values) => Math.max(...names.map((_, i) => (sheets[ui.turn][i] === undefined ? liking(i, vals) : -99)));
     // Every throw of k dice as a sorted set of faces with its chance (k!/∏c! / 6^k).
     const throws = [];
     function throwsOf(k) {
@@ -1799,7 +1801,7 @@ register(
     // largest set. Easy: only its largest set. Hard: the best expected hold.
     function keep() {
       if ((ui.level === 'hard' || ui.level === 'hell')) return plan().hold;
-      const open = (i) => sheets[1][i] === undefined;
+      const open = (i) => sheets[ui.turn][i] === undefined;
       if (ui.level !== 'easy')
         for (const run of [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]])
           if ((open(10) || (run.length === 4 && open(9))) && run.filter((n) => values.includes(n)).length >= 4) {
@@ -1834,7 +1836,7 @@ register(
       const p = ui.turn,
         duo = ui.duo,
         // The computer's turn: nothing is tapped.
-        cpu = p && !duo,
+        cpu = (p && !duo) || !!ui.tv?.away?.(p),
         [me, foe] = duo ? seats : ['나', '상대'];
       ui.score(me + ' ' + total(sheets[0]) + '  ·  ' + foe + ' ' + total(sheets[1]));
       const rolling = tumble,
@@ -2081,6 +2083,32 @@ register(
     ui.board.addEventListener('contextmenu', (e) => {
       if (e.target.closest?.('.peg-palette')) e.preventDefault();
     }, { signal: ui.signal });
+    // A TV seat whose player has left: any code to set, then a guess that fits every pin so far.
+    function standIn() {
+      const p = ui.turn,
+        mine = sides[p];
+      if (ui.ended || open || handoff || !ui.tv.away?.(p)) return;
+      look(p);
+      const any = () => (repeats ? range(4).map(() => random(colors.length)) : shuffle(range(colors.length)).slice(0, 4));
+      const fits = (g) =>
+        mine.log.every((r) => {
+          const hit = g.filter((x, i) => r.guess[i] === x).length,
+            both = range(colors.length).reduce((n, c) => n + Math.min(g.filter((x) => x === c).length, r.guess.filter((x) => x === c).length), 0);
+          return hit === r.hit && both - hit === r.blow;
+        });
+      let pick = any();
+      if (phase !== 'set') for (let k = 0; k < 6000 && !fits(pick); k++) pick = any();
+      if (phase !== 'set') {
+        guess = pick;
+        return check(p);
+      }
+      sides[1 - p].answer = pick;
+      guess = empty();
+      selectedSlot = 0;
+      ui.sfx('peg', { gain: 0.8 });
+      if (p) phase = 'guess';
+      ui.paint(1 - p);
+    }
     return () => {
       const p = ui.turn,
         duo = ui.duo,
@@ -2109,6 +2137,7 @@ register(
       }
       // A phone whose turn it is not, and the TV, only watch.
       if (ui.tv && ui.me !== p) {
+        if (shared && !handoff && !open && !ui.ended && ui.tv.away?.(p)) ui.later(standIn, 1400);
         ui.status(making ? seats[p] + '이(가) 암호를 정하는 중' : seats[p] + (handoff ? ' · 히트와 블로를 확인하세요' : ' · 네 색을 고르는 중'));
         // The checked guess stays up for a moment, then the other phone is asked.
         if (shared && handoff && !ui.ended)

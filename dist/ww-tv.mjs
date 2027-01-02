@@ -16,11 +16,15 @@
 //                                     ww-pad.html on the phone; its choices carry data-tv = their number
 //     live, signal(seat, text)        a real-time table (ww-live.mjs): its phones talk to the TV directly; the room only
 //                                     carries the handshake, asked of actor() whether or not the game is over
+//     auto(seat)                      optional: make that seat's move now (its player has left, see tv-away.mjs). A table
+//                                     without it reads hooks.away, the Set of such seats, and plays for them itself
+//     refresh()                       optional: called when a seat went to the computer or came back
 //     state(), done() }               a JSON string to resume from, and whether the game is over
 // and calls wwTv.changed() whenever the table moved.
 // The real-time tables go through live() in ww-live.mjs. 20 and 33 bring hooks of their own; the aim tables in ww-precision.js go through sport(), the others play
 // through ww-core.js (hall).
-import { live, lives } from "./ww-live.mjs?v=1";
+import { live, lives } from "./ww-live.mjs?v=2";
+import { keepAwake, awayKeys, awayText, awayStyles } from "./tv-away.mjs?v=1";
 const own = new Set([20, 33]);
 const pairs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 19, 27, 28, 29, 30], parties = [11, 12, 13, 21, 24, 25];
 const aims = new Set([31, 32, 34, 35, 38]);
@@ -28,14 +32,23 @@ const supported = new Set([...own, ...pairs, ...parties, ...aims, ...lives]);
 // globalThis.location: the rule checks import the game modules in Node, where there is no page.
 const params = new URLSearchParams(globalThis.location?.search || "");
 const saveKey = "ww-tv-room";
-let hooks = null, room = null, publishing = false, again = false, lastSent = "", installed = false;
+let hooks = null, room = null, keys = null, publishing = false, again = false, lastSent = "", installed = false;
 
+// The phone seat that must answer now: none while the computer plays for it.
+function asked() {
+  const who = hooks.done() && !hooks.live ? -1 : hooks.actor();
+  return room.away.has(who) ? -1 : who;
+}
 async function publish(force = false) {
   if (!room?.started || !hooks) return;
   if (publishing) { again = true; return; }
-  const who = hooks.done() && !hooks.live ? -1 : hooks.actor();
+  const who = asked();
   const views = {};
-  for (let seat = 0; seat < room.phones; seat++) views[seat] = hooks.view(seat);
+  for (let seat = 0; seat < room.phones; seat++) {
+    views[seat] = hooks.view(seat);
+    if (!views[seat].over && room.away.has(seat)) Object.assign(views[seat], { turn: awayText, prompt: "", aim: null, sweep: false });
+  }
+  keys?.draw();
   const sign = JSON.stringify(views) + "|" + who;
   if (!force && sign === lastSent) return;
   publishing = true;
@@ -51,6 +64,7 @@ async function publish(force = false) {
     }
     await TvRoom.publish(room.id, room.revision, who, views, hooks.state() || "");
     lastSent = sign;
+    keys?.moved();
     remember();
   } catch (e) {
     status("폰에 화면을 보내지 못했습니다. " + e.message);
@@ -61,7 +75,7 @@ async function publish(force = false) {
 }
 function remember() {
   try {
-    localStorage.setItem(saveKey, JSON.stringify({ id: room.id, game: hooks.id, phones: room.phones, names: room.names, revision: room.revision, done: hooks.done() }));
+    localStorage.setItem(saveKey, JSON.stringify({ id: room.id, game: hooks.id, phones: room.phones, names: room.names, revision: room.revision, away: [...room.away], done: hooks.done() }));
   } catch {}
 }
 function onRequest(request) {
@@ -69,7 +83,7 @@ function onRequest(request) {
   room.handled = request.revision;
   let action;
   try { action = JSON.parse(request.action); } catch {}
-  const who = hooks.done() && !hooks.live ? -1 : hooks.actor();
+  const who = asked();
   if (hooks.live) {
     if (who === request.seat && action?.r) hooks.signal(request.seat, action.r);
     publish(true);
@@ -144,7 +158,7 @@ function styles(more = "") {
   body[data-tv] .seat-strip{gap:14px!important}body[data-tv] .seat-chip{max-width:260px!important;font-size:18px!important;padding:8px 14px 10px!important}body[data-tv][data-game="5"] #surface>.section-label{font-size:24px;text-align:center}
   .tv-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:#14201ce6;color:#f3ead6;padding:8px 12px;border-radius:12px;font-size:14px}
   .tv-bar button{font:inherit;min-height:36px;border-radius:8px}
-  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}` + more;
+  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}` + awayStyles + more;
   document.head.append(css);
 }
 function setupScreen() {
@@ -189,7 +203,7 @@ async function createRoom(phones) {
   status("방을 만드는 중…");
   try {
     const id = await TvRoom.create("ww:" + hooks.id, phones);
-    room = { id, phones, names: [], revision: 0, started: false };
+    room = { id, phones, names: [], revision: 0, started: false, away: new Set() };
     waitScreen();
     await TvRoom.watch(id, onRoom, (e) => status("연결이 끊겼습니다. " + e.message));
   } catch (e) {
@@ -201,7 +215,8 @@ async function resumeRoom(saved) {
   try {
     await TvRoom.connect();
     let first = true;
-    room = { id: saved.id, phones: saved.phones, names: saved.names, revision: saved.revision, started: false };
+    room = { id: saved.id, phones: saved.phones, names: saved.names, revision: saved.revision, started: false, away: new Set(saved.away || []) };
+    hooks.away = room.away;
     await TvRoom.watch(saved.id, (r) => {
       if (first) {
         first = false;
@@ -254,14 +269,31 @@ function begin(resumed) {
   room.started = true;
   room.names = room.names.slice(0, room.phones).map((n, i) => n || i + 1 + "번");
   if (lobby.open) lobby.close();
+  hooks.away = room.away;
+  keepAwake();
   bar();
   if (!resumed) hooks.begin(room.phones, room.names.slice());
   publish(true);
 }
+let standIn = 0;
 function bar() {
   document.querySelector(".tv-bar")?.remove();
   const box = $("div", "tv-bar");
+  // The real-time tables know when a phone is lost and ask by themselves (ww-live.mjs).
+  keys = hooks.live ? null : awayKeys({
+    away: room.away,
+    name: (seat) => room.names[seat],
+    waiting: () => asked(),
+    done: () => hooks.done(),
+    changed() { hooks.refresh?.(); publish(true); },
+  });
+  clearInterval(standIn);
+  if (hooks.auto) standIn = setInterval(() => {
+    const who = room?.started && !hooks.done() ? hooks.actor() : -1;
+    if (who >= 0 && room.away.has(who)) hooks.auto(who);
+  }, 1100);
   box.append($("span", "", "TV 모드 · 폰 " + room.phones + "대"),
+    ...(keys ? [keys.el] : []),
     button("QR 다시 보기", showQR),
     button("끝내기", () => {
       if (!hooks.done() && !confirm("대국을 끝낼까요? 모든 폰의 게임이 멈춥니다.")) return;
@@ -301,10 +333,11 @@ function hall(id, name, run) {
   const two = pairs.includes(id);
   const total = (n) => (two ? 2 : id === 12 ? { 1: 2, 4: 6 }[n] || n : id === 13 ? Math.max(2, n) : 4);
   let ui = null, names = [], kept = null;
+  const gone = (seat) => !!hooks.away?.has(seat);
   const open = (phones, list, state) => {
     names = list;
     kept = null;
-    ui = run({ people: phones, seats: total(phones), names: list, state, changed: () => wwTv.changed() });
+    ui = run({ people: phones, seats: total(phones), names: list, state, away: gone, changed: () => wwTv.changed() });
   };
   const turnOf = (s) => (s.actor >= 0 ? s.actor : -1);
   return {
@@ -330,6 +363,7 @@ function hall(id, name, run) {
     answer: (seat, i) => ui.tv.play(seat, i),
     // Between two positions a table may have nothing to resume from: the last one stands.
     state() { const s = ui.tv.state(); if (s) kept = JSON.stringify(s); return kept || ""; },
+    refresh: () => ui?.tv.refresh(),
     done: () => !!ui?.ended,
   };
 }
@@ -370,6 +404,8 @@ function sport(id, name, run) {
     },
     answer() {},
     aim: (seat, shot) => link.game.fire(shot),
+    // A curling stone still sliding has its thrower's word, but nothing to throw.
+    auto: () => { if (!link.game.sweep?.()) link.game.auto(); },
     state: () => (link?.game ? JSON.stringify({ level, at: link.game.state() }) : ""),
     done: () => !!link?.over,
   };

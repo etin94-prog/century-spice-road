@@ -429,7 +429,7 @@ register(
     }
     let act = null;
     ui.ai(() => {
-      const m = best(-1);
+      const m = best(ui.turn ? -1 : 1);
       return m && act ? () => act(m) : null;
     });
     ui.hint(() => {
