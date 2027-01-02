@@ -9,8 +9,10 @@
     if (text != null) e.textContent = text;
     return e;
   };
-  const query = new URLSearchParams(location.search), more = TvRoom.validId(query.get("more")) ? query.get("more") : null;
+  const query = new URLSearchParams(location.search), more = (query.get("more") || "").split(".").filter(TvRoom.validId);
   // A table for more than four phones has a second room for the rest (board-tv.mjs): this phone is in one of the two.
+  // per: how many phones sit in one room. At the tables where everybody may choose at once every phone has its own.
+  const per = Number(query.get("per")) || 4;
   let roomId = query.get("room"), desk = 0;
   let seat = -1, view = null, wasMine = false, lock = null, picked = null, pickedRev = -1;
   // Sound and vibration go through the ⚙ settings (tv-pad-feel.js); without it the page still plays.
@@ -27,12 +29,14 @@
     $("padEnter").disabled = true;
     $("padError").textContent = "";
     try {
-      const joined = await TvRoom.join(roomId, name).catch((e) => {
-        if (!more || roomId === more || !/찼습니다/.test(e.message)) throw e;
-        roomId = more;
-        desk = 4;
-        return TvRoom.join(roomId, name);
-      });
+      const next = async (e) => {
+        const k = more.indexOf(roomId) + 1;
+        if (!more[k] || !/찼습니다/.test(e.message)) throw e;
+        roomId = more[k];
+        desk = per * (k + 1);
+        return TvRoom.join(roomId, name).catch(next);
+      };
+      const joined = await TvRoom.join(roomId, name).catch(next);
       seat = joined.seat;
       try { localStorage.setItem("tv-pad-name", name); } catch {}
       $("padSeat").textContent = desk + seat + 1 + "번 자리";
@@ -40,7 +44,7 @@
       if (cards) { cardGame = cards; seated().then(cardScripts).catch(broken); } // full screen first: the browser grants it only shortly after the tap
       const [, table] = /^board:(\w+)$/.exec(joined.meta.edition) || [];
       if (table) boardReady = seated().then(() => boardScripts(table)), boardReady.catch(broken);
-      const wanted = more ? null : joined.meta.needed; // with two rooms the TV has the full list
+      const wanted = more.length ? null : joined.meta.needed; // with two rooms the TV has the full list
       waiting(0, wanted);
       show("padWait");
       keepAwake();
@@ -193,7 +197,7 @@
   const boardScripts = async (table) => {
     for (const href of ["tv-pad-cards.css?v=6", "tv-pad-board.css?v=1"]) await loadFile(href);
     $("padSeat").after($("padTurn"));
-    await loadFile("tv-pad-board.js?v=3");
+    await loadFile("tv-pad-board.js?v=4");
     loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
     await TvPadBoard.open(table, (message) => request(message));
   };
@@ -492,9 +496,12 @@
   })().catch(() => {});
   const back = async () => {
     const mine = await TvRoom.seatOf(roomId);
-    if (mine >= 0 || !more) return mine;
-    const there = await TvRoom.seatOf(more);
-    if (there >= 0) { roomId = more; desk = 4; }
+    if (mine >= 0) return mine;
+    let there = mine;
+    for (const [k, id] of more.entries()) {
+      there = await TvRoom.seatOf(id);
+      if (there >= 0) { roomId = id; desk = per * (k + 1); break; }
+    }
     return there;
   };
   back().then((mine) => { if (mine >= 0) enter($("padName").value); }).catch(fail);

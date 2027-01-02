@@ -1,191 +1,186 @@
-// Popular board games in TV mode, on the Firebase emulator: the PC opens a room without a seat, phones join from the
-// address in its QR code, every choice is a tap on a phone, and the game is played to its end.
-//   firebase emulators:exec --only auth,database --project demo-century "node qa/salon-tv-room.cjs [games] [shots folder]"
-// games: comma list (default: all twelve). Checked on the way:
-//   - the TV never shows a choice button or a hand section ("내 패" …),
-//   - a phone cannot read another seat's view, and a tap sent with an old revision is refused by the rules,
-//   - a phone reloaded mid-game takes its seat back without retyping its name,
-//   - the TV reloaded mid-game picks the same game up again ("하던 대국 이어 하기") and the phones keep playing,
-//   - no page error on the TV or a phone; every phone ends on the result.
-const assert = require("node:assert/strict"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+// Popular board games in TV mode on the Firebase emulator: one TV, one to six phones, each in a room of its own, played
+// to the end by taps on the phones.
+//   firebase emulators:exec --only auth,database --project demo-century "node qa/salon-tv-room.cjs [games|-] [shots folder]"
+// TV_EMULATOR names other ports ("9001,9199"). A game may be written id:phones/total. Without ":" the phones are all the
+// seats but one computer player (three phones of four seats), so both kinds of turn are played.
+// Checked on the way:
+//   - the TV offers no choice and shows nobody's hand; a phone gets its own cards only and nothing that is face down,
+//   - a phone shows none of the ordinary page's buttons and no other player's choice,
+//   - another player's room cannot be read and an old revision is refused,
+//   - where everybody chooses at once, the phones are asked at the same time,
+//   - a reloaded phone takes its seat back without typing the name, a reloaded TV goes on with the game,
+//   - every phone ends on the standings of the TV, "한 번 더" starts again, and no page reports an error.
+// A folder for shots: the pieces really move (otherwise ?fast) and only the first choices are played.
+// NO_SHOT=1 with a folder: the same without taking pictures, which stop the page - for qa/tv-frames-hook.cjs.
+const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), http = require("node:http"), { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
-const http = require("node:http");
-const root = path.join(__dirname, "../dist");
-const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml", mp3: "audio/mpeg", ogg: "audio/ogg", woff2: "font/woff2" };
-const createServer = () => http.createServer((req, res) => {
-  const file = path.normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^[\\/]+/, "") || "index.html";
-  const full = path.join(root, file);
-  if (!full.startsWith(root)) return res.writeHead(403).end();
-  fs.readFile(full, (err, data) => {
-    if (err) return res.writeHead(404).end();
-    res.writeHead(200, { "Content-Type": types[file.split(".").at(-1)] || "application/octet-stream" }).end(data);
-  });
+const root = path.join(__dirname, "../dist"), shots = process.argv[3];
+const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml", mp3: "audio/mpeg" };
+const server = http.createServer((req, res) => {
+  const file = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  if (!file.startsWith(root)) return res.writeHead(403).end();
+  fs.readFile(file, (e, data) => (e ? res.writeHead(404).end() : res.writeHead(200, { "Content-Type": types[file.split(".").at(-1)] || "application/octet-stream", "Cache-Control": "max-age=900" }).end(data)));
 });
-// Step 1: hidden hands and secret choices. Step 2: open 2-4 player tables.
-const hidden = ["lost", "six", "sale", "society", "lama", "red", "inca", "thegame", "schotten", "museum-auction", "signal-court", "monsoon-regatta"];
-const open = ["azul", "lucky", "thanks", "coloretto", "stop", "worms", "tidal-garden", "lantern-blocks", "ceramic-echo", "coral-terraces", "copper-lines", "postal-loop", "glacier-link", "tidal-bridges", "herb-consortium", "clockwork-bazaar", "cloud-kitchen", "paper-embassy", "comet-vault", "tea-train", "wind-pearl", "volcano-post"];
-// Step 6: open two-player boards, a phone picks squares on a grid.
-const boards = ["santorini", "quarto", "quixo", "gobble"];
-const all = [...hidden, ...open, ...boards];
-const games = process.argv[2] && process.argv[2] !== "-" ? process.argv[2].split(",") : all;
-const shots = process.argv[3] || null;
+const sizes = [[390, 760], [844, 344], [360, 640], [740, 314], [412, 830], [390, 760]];
+const LIMIT = shots ? 150000 : 170000;
 if (shots) fs.mkdirSync(shots, { recursive: true });
-// Phones and total seats for each game: as many phones as the room allows (four at most), and one computer seat
-// where the table seats more, so both kinds of turn are played.
-const plan = { lost: [2, 2], schotten: [2, 2], six: [3, 4], sale: [3, 4], society: [3, 4], lama: [3, 4], red: [3, 4], inca: [3, 4], thegame: [3, 4], "museum-auction": [3, 4], "signal-court": [2, 3], "monsoon-regatta": [4, 4] };
-const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
+
 (async () => {
-  const server = createServer();
-  const browser = await chromium.launch({ channel: process.env.CHROME_BIN ? undefined : "msedge", executablePath: process.env.CHROME_BIN || undefined });
-  const results = [];
+  const { games: list, counts } = await import(pathToFileURL(path.join(root, "salon-core.mjs")));
+  const wanted = process.argv[2] && process.argv[2] !== "-" ? process.argv[2].split(",") : list.map((g) => g[0]);
+  const plans = wanted.map((text) => {
+    const [id, seats] = text.split(":");
+    if (seats) return [id, ...seats.split("/").map(Number)];
+    const t = id === "set" ? [2, 3, 4, 5] : counts[id] ?? [list.find((g) => g[0] === id)[5]], total = Math.max(...t.filter((n) => n <= 4));
+    if (id === "set") return [id, 3, 3]; // a computer that takes every set at once leaves the phones nothing to do
+    return [id, total >= 3 ? total - 1 : total, total];
+  });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const origin = "http://127.0.0.1:" + server.address().port;
-  for (const id of games) {
-    const errors = [], started = Date.now();
-    const watch = (page, name) => { page.setDefaultTimeout(30000); page.on("pageerror", (e) => errors.push(name + ": " + e.message)); };
-    let [phonesWanted, total] = plan[id] || [];
-    const contexts = [];
-    let stage = "open";
+  const origin = "http://127.0.0.1:" + server.address().port, emulator = process.env.TV_EMULATOR || "1";
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : process.env.CI ? {} : { channel: "msedge" });
+  let bad = 0;
+  for (const [id, want, total] of plans) {
+    const errors = [], contexts = [], started = Date.now();
+    let stage = "setup", taps = 0, both = 0;
+    const open = async (name, options) => {
+      const context = await browser.newContext({ reducedMotion: shots ? "no-preference" : "reduce", ...options }), page = await context.newPage();
+      contexts.push(context);
+      if (!shots) await context.route(/\.(webp|png|jpe?g|mp3)(\?|$)/, (r) => r.abort());
+      page.setDefaultTimeout(20000);
+      page.on("pageerror", (e) => errors.push(name + ": " + e.message));
+      page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|PERMISSION_DENIED|permission_denied/i.test(m.text())) errors.push(name + ": " + m.text().slice(0, 200)); });
+      return page;
+    };
+    const inner = (page) => page.frames().find((f) => /salon\.html/.test(f.url()));
+    const shot = async (page, name) => { if (shots && !process.env.NO_SHOT) await page.screenshot({ path: path.join(shots, id + "-" + name + ".png") }); };
+    const seated = async (page, seat) => {
+      await page.locator("#padPlay:not([hidden])").waitFor();
+      await page.waitForFunction(() => document.querySelector("#padPlay iframe")?.contentWindow.BoardTv?.plan);
+      assert.equal(await inner(page).evaluate(() => BoardTv.plan.seat), seat);
+    };
     try {
-      const tvContext = await browser.newContext({ viewport: { width: 1600, height: 900 }, reducedMotion: "reduce" });
-      contexts.push(tvContext);
-      const tv = await tvContext.newPage(); watch(tv, "tv");
-      await tv.goto(origin + "/salon.html?game=" + id + "&tv=1&emulator=" + (process.env.TV_EMULATOR || "1") + "");
-      await tv.locator(".tv-lobby select").first().waitFor();
-      const [phoneSelect, totalSelect, levelSelect] = await tv.locator(".tv-lobby select").all();
-      if (!plan[id]) {
-        // Not listed: the largest table the lobby offers (four at most), all phones but one computer seat when it seats
-        // three or more, so both kinds of turn are played.
-        const most = Math.max(...(await phoneSelect.locator("option").evaluateAll((o) => o.map((x) => Number(x.value)))));
-        await phoneSelect.selectOption(String(most));
-        const totals = await totalSelect.locator("option").evaluateAll((o) => o.map((x) => Number(x.value)));
-        total = Math.max(...totals.filter((n) => n <= 4));
-        phonesWanted = total >= 3 ? total - 1 : total;
-      }
-      await phoneSelect.selectOption(String(phonesWanted));
-      await totalSelect.selectOption(String(total));
-      await levelSelect.selectOption({ index: 0 });
-      if (shots) await tv.screenshot({ path: path.join(shots, id + "-tv-setup.png") });
-      stage = "create";
+      const tv = await open("tv", { viewport: { width: 1600, height: 900 } });
+      await tv.goto(origin + "/board-tv.html?game=salon-" + id + (shots ? "" : "&fast=1") + "&emulator=" + emulator);
+      const pick = (text, value) => tv.locator("#tvLobby label", { hasText: text }).locator("select").first().selectOption(value);
+      await pick("참가할 폰", String(want));
+      await pick("전체 인원", String(total));
+      await pick("AI 수준", "Easy");
+      await shot(tv, "0-setup");
       await tv.getByRole("button", { name: "TV 방 만들기" }).click();
-      const invite = await tv.locator(".tv-lobby button[data-url]").getAttribute("data-url");
-      assert.match(invite, /tv-pad\.html\?room=[a-f0-9]{32}&emulator=/);
-      if (shots) await tv.screenshot({ path: path.join(shots, id + "-tv-lobby.png") });
+      const invite = await tv.locator("#tvLobby button[data-url]").getAttribute("data-url"), rooms = new URL(invite).searchParams;
+      assert.equal((rooms.get("more") || "").split(".").filter(Boolean).length, want - 1);
       stage = "join";
       const phones = [];
-      for (let i = 0; i < phonesWanted; i++) {
-        const [width, height] = sizes[i];
-        const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
-        contexts.push(context);
-        const page = await context.newPage(); watch(page, "phone " + (i + 1));
-        await page.goto(invite.replace(/^http:\/\/[^/]+/, origin));
-        await page.locator("#padName").fill("선수" + (i + 1));
+      for (let i = 0; i < want; i++) {
+        const page = await open("phone " + (i + 1), { viewport: { width: sizes[i][0], height: sizes[i][1] }, isMobile: true, hasTouch: true });
+        await page.goto(invite);
+        await page.locator("#padName").fill(i ? "선수" + (i + 1) : "<b>철수");
         await page.locator("#padEnter").tap();
-        if (i < phonesWanted - 1) await page.locator("#padWait:not([hidden])").waitFor();
+        if (i < want - 1) await page.locator("#padWait:not([hidden])").waitFor();
         phones.push(page);
       }
-      stage = "start";
-      for (const page of phones) await page.locator("#padPlay:not([hidden])").waitFor();
-      await tv.locator(".tv-lobby").waitFor({ state: "hidden" });
-      // A phone may read its own view only, and a stale revision is refused.
-      const peek = await phones[0].evaluate((other) => new Promise((resolve) => {
-        const room = new URLSearchParams(location.search).get("room");
-        TvRoom.watchView(room, other, () => resolve("read"), () => resolve("denied"));
-        setTimeout(() => resolve("timeout"), 8000);
-      }), 1);
-      assert.equal(peek, "denied", "phone 1 read seat 2's view");
-      const stale = await phones[0].evaluate(() => {
-        const room = new URLSearchParams(location.search).get("room");
-        return TvRoom.send(room, 0, -5, { i: 0 }).then(() => "accepted", () => "refused");
-      });
-      assert.equal(stale, "refused", "a stale request was accepted");
-      let taps = 0, reloaded = false, resumed = false, leaks = 0, rounds = 0;
-      while (Date.now() - started < 8 * 60 * 1000) {
-        rounds++;
-        const over = await Promise.all(phones.map((p) => p.locator(".pad-over").count()));
-        if (over.every(Boolean)) break;
-        const tvState = await tv.evaluate(() => ({
-          buttons: document.querySelectorAll("#actions button").length,
-          secret: [...document.querySelectorAll("#board [data-label]")].map((e) => e.dataset.label).filter((l) => ["내 패", "내 카드", "선택한 카드", "내 보유 카드"].includes(l) || (/ · 칩 \d/.test(l) && document.body.innerText.includes("의 차례"))).length,
-        }));
-        if (tvState.buttons || tvState.secret) leaks++;
-        // A phone sees only its own secret counts ("나 · 칩 7"), never another player's.
-        for (const page of phones)
-          if (await page.evaluate(() => [...document.querySelectorAll("#padPlay h3")].some((h) => / · 칩 \d/.test(h.textContent) && !h.textContent.startsWith("나 ")))) leaks++;
-        let tapped = false;
-        for (const page of phones) {
-          if (!(await page.evaluate(() => document.body.classList.contains("mine")))) continue;
-          const buttons = page.locator("#padMoves button");
-          const n = await buttons.count();
-          if (!n) continue;
-          if (shots && taps === 2) await page.screenshot({ path: path.join(shots, id + "-phone-turn.png") });
-          if (shots && taps === 3) await page.screenshot({ path: path.join(shots, id + "-phone-turn2.png") });
-          await buttons.nth(Math.floor(Math.random() * n)).tap().catch(() => {});
-          taps++; tapped = true;
-          await page.waitForTimeout(150);
-          if (!reloaded && taps === 6) {
-            reloaded = true;
-            await page.reload();
-            await page.locator("#padPlay:not([hidden])").waitFor();
-            assert.match(await page.locator("#padSeat").textContent(), /선수/);
+      for (const [i, page] of phones.entries()) await seated(page, i);
+      stage = "rules";
+      const ids = [rooms.get("room"), ...(rooms.get("more") || "").split(".").filter(Boolean)];
+      if (want > 1) {
+        const peek = await phones[0].evaluate((other) => new Promise((ok) => {
+          TvRoom.watchView(other, 0, () => ok("read"), () => ok("denied"));
+          setTimeout(() => ok("timeout"), 8000);
+        }), ids[1]);
+        assert.equal(peek, "denied", "a phone read another player's room");
+      }
+      assert.equal(await phones[0].evaluate((room) => TvRoom.send(room, 0, -5, { a: { i: 0 } }).then(() => "accepted", () => "refused"), ids[0]), "refused");
+      stage = "play";
+      let phoneBack = false, tvBack = false, idle = 0, seen = -1;
+      for (;;) {
+        assert(Date.now() - started < LIMIT, "too slow");
+        const now = await tv.evaluate(() => { const t = boardTvQA.table, s = t.test.s; return { over: !!t.over(), count: t.count, hands: (s.hands || []).map((h) => (Array.isArray(h) ? h.map(String) : null)), set: s.id === "set" && !s.called ? t.test.findSet(s.table)?.map((c) => s.table.indexOf(c)) : null }; });
+        if (now.over || (shots && taps >= 6)) break;
+        if (now.count !== seen) {
+          seen = now.count;
+          assert.deepEqual(await inner(tv).evaluate(() => {
+            const shown = (q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length);
+            return [shown("#actions button, .pad-hand, header button, aside button").length, shown("#board [data-label]").map((e) => e.dataset.label).filter((l) => ["내 패", "내 카드", "선택한 카드", "내 보유 카드"].includes(l) || / · 칩 \d/.test(l))];
+          }), [0, []], "a choice or a hand on the TV");
+        }
+        const asked = await Promise.all(phones.map((p, seat) => inner(p)?.evaluate((seat) => {
+          const v = BoardTv.view, s = v?.s || {};
+          const shown = (q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length);
+          const secret = ["hands", "deck", "houses", "checks", "secret", "choices", "decisions", "offers", "bids", "picks", "submitted"].filter((k) => s[k] !== undefined && s[k] !== null);
+          return { seat: BoardTv.plan?.seat, mine: !!v?.mine && !v.over && !document.documentElement.hasAttribute("data-sending"), secret, hand: v?.hand?.map((x) => String(x.v)), extra: shown("main>header button, aside button, #lesson button").length,
+            chips: shown("#board h3").map((e) => e.textContent).filter((t) => / · 칩 \d/.test(t) && !t.startsWith("나 ")) };
+        }, seat).catch(() => null)));
+        asked.forEach((a, i) => {
+          if (!a || a.seat == null) return;
+          assert.equal(a.seat, i);
+          assert.deepEqual([a.secret, a.extra, a.chips], [[], 0, []], "phone " + (i + 1) + " shows or holds what is not its own");
+        });
+        if (asked.filter((a) => a?.mine).length > 1) both++;
+        const turn = asked.map((a, i) => (a?.mine ? i : -1)).filter((i) => i >= 0);
+        if (!turn.length) { await tv.waitForTimeout(12); continue; }
+        if (shots && taps < 6) { await shot(tv, taps + "-tv"); for (const i of turn.slice(0, 2)) await shot(phones[i], taps + "-phone" + (i + 1)); }
+        // Everybody who is asked answers together.
+        const did = await Promise.all((id === "set" ? turn.slice(0, 1) : turn).map(async (i) => {
+          const pad = inner(phones[i]);
+          if (id === "set") {
+            if (!now.set) return 0;
+            for (const k of now.set) await pad.locator(".pad-set .piece").nth(k).tap({ timeout: 3000 }).catch(() => {});
+            return 1;
           }
-          break;
+          const sure = pad.locator("#padSure .yes"), ready = await sure.count();
+          const keys = ready ? sure : pad.locator("button.pad-roll:visible, .pad-hand button.piece:visible, #board button:visible, #board [role=button]:visible, .pad-target:visible, #actions .move:visible, #actions .tabs button:visible");
+          const n = await keys.count();
+          if (!n) return 0;
+          // Lost Cities ends with its deck: take the new card there and not for ever from the discards.
+          const deck = id === "lost" ? pad.locator("#actions .move:visible", { hasText: "탐험 덱" }) : null;
+          if (!ready && deck && await deck.count()) return deck.first().tap({ timeout: 2500 }).then(() => 1, () => 0);
+          return keys.nth(Math.floor(Math.random() * n)).tap({ timeout: 2500 }).then(() => 1, () => 0);
+        }));
+        if (did.some(Boolean)) { taps++; idle = 0; } else if (++idle > 400) assert.fail("a phone is asked and has nothing to tap");
+        if (shots) { await tv.waitForTimeout(450); await shot(tv, taps + "-move"); await tv.waitForTimeout(1500); }
+        if (!shots && !phoneBack && taps >= 4) {
+          phoneBack = true;
+          const last = phones.length - 1;
+          await phones[last].reload();
+          await seated(phones[last], last);
         }
-        if (!resumed && taps >= 10) {
-          resumed = true;
-          const before = await phones[0].locator("#padLog li").allTextContents();
+        if (phoneBack && !tvBack && taps >= 7 && !(await tv.evaluate(() => boardTvQA.table.over()))) {
+          tvBack = true;
+          await tv.waitForTimeout(150);
           await tv.reload();
-          await tv.getByRole("button", { name: "하던 대국 이어 하기" }).click();
-          await tv.locator(".tv-lobby").waitFor({ state: "hidden" });
-          await tv.locator(".tv-bar").waitFor();
-          assert.ok(before.length, "no log before the TV reload");
+          const go = tv.getByRole("button", { name: "하던 대국 이어 하기" });
+          if (await go.count()) await go.click();
+          else { assert.fail("no game to go on with"); }
+          await tv.waitForFunction(() => !document.getElementById("tvLobby").open && boardTvQA.table?.plan);
+          seen = -1;
         }
-        if (shots && taps === 4) {
-          await tv.screenshot({ path: path.join(shots, id + "-tv-play.png") });
-          await phones[0].screenshot({ path: path.join(shots, id + "-phone-1.png") });
-        }
-        if (!tapped) await tv.waitForTimeout(250);
       }
-      const finished = (await Promise.all(phones.map((p) => p.locator(".pad-over").count()))).every(Boolean);
-      if (shots) {
-        await tv.screenshot({ path: path.join(shots, id + "-tv-end.png") });
-        await phones[0].screenshot({ path: path.join(shots, id + "-phone-end.png") });
+      if (!shots) {
+        stage = "result";
+        for (const page of phones) await inner(page).locator("#again").waitFor();
+        await inner(tv).locator("#again").waitFor();
+        const ends = await Promise.all([tv, ...phones].map((p) => inner(p).evaluate(() => [...document.querySelectorAll("#finale li")].map((e) => e.textContent).join("|"))));
+        assert(ends[0].length, "no standings");
+        assert.equal(new Set(ends).size, 1, "the phones show other standings: " + ends.join(" / "));
+        if (want > 1) assert.equal(await inner(phones[1]).locator("#again").isDisabled(), true);
+        stage = "again";
+        await inner(phones[0]).locator("#again").tap();
+        await tv.waitForFunction(() => !boardTvQA.table.over());
+        for (const page of phones) await inner(page).waitForFunction(() => !BoardTv.over() && !document.getElementById("finale"));
       }
-      const row = { id, phones: phonesWanted, total, finished, taps, resumed, leaks, errors: errors.length, seconds: Math.round((Date.now() - started) / 1000) };
-      results.push(row);
-      console.log(JSON.stringify(row) + (errors.length ? " " + errors.slice(0, 3).join(" | ") : ""));
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify({ id, phones: want, total, taps, together: both, phoneBack, tvBack, seconds: Math.round((Date.now() - started) / 1000), ok: true }));
     } catch (e) {
-      results.push({ id, finished: false, error: e.message, errors: errors.length });
-      console.log(JSON.stringify({ id, stage, error: e.message.split("\n")[0], errors: errors.slice(0, 3) }));
-      if (stage === "join" && process.env.TV_DEBUG) {
-        const tvPage = contexts[0]?.pages()[0];
-        const dump = await tvPage?.evaluate(async () => {
-          const url = document.querySelector(".tv-lobby button[data-url]")?.dataset.url;
-          const id = url && new URL(url).searchParams.get("room");
-          const { db, database } = await TvRoom.connect();
-          const v = (await db.get(db.ref(database, "ceptRooms/" + id))).val();
-          return JSON.stringify({ keys: Object.keys(v || {}), seats: v?.seats, names: v?.names, meta: v?.meta, revision: v?.revision, views: v?.views && Object.keys(v.views) });
-        }).catch((x) => "dump failed " + x.message);
-        console.log("ROOM", dump);
-        for (const c of contexts.slice(1)) for (const p of c.pages()) console.log("PHONE", await p.evaluate(async () => {
-          const id = new URLSearchParams(location.search).get("room");
-          const { db, database, uid } = await TvRoom.connect();
-          const R = (c) => db.ref(database, "ceptRooms/" + id + "/" + c);
-          const out = { uid: uid.slice(0, 6), emu: TvRoom.emulator, err: document.getElementById("padError")?.textContent };
-          try { out.meta = (await db.get(R("meta"))).val()?.host?.slice(0, 6); } catch (e) { out.meta = e.message; }
-          for (const k of ["s0", "s1", "s2"]) { try { await db.update(db.ref(database, "ceptRooms/" + id), { ["seats/" + k]: uid, ["names/" + k]: "재시도" }); out[k] = "ok"; break; } catch (e) { out[k] = "denied"; } }
-          try { await db.set(R("seats/s2"), uid); out.seatOnly = "ok"; } catch (e) { out.seatOnly = e.message; }
-          return JSON.stringify(out);
-        }).catch((x) => "phone eval failed " + x.message));
-      }
-      if (shots) for (const [k, c] of contexts.entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, id + "-fail-" + k + ".png") }).catch(() => {});
+      bad++;
+      console.log(JSON.stringify({ id, phones: want, total, stage, taps, error: e.message.slice(0, 600), errors: errors.slice(0, 4) }));
+      for (const c of contexts) for (const p of c.pages()) console.log("  " + (await p.evaluate(() => (document.querySelector("#padPlay iframe, #stage iframe")?.contentDocument.body ?? document.body).innerText.replace(/\s+/g, " ").slice(0, 200)).catch((e) => e.message)));
+      if (shots) for (const [k, c] of contexts.entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, id + "-fail" + k + ".png") }).catch(() => {});
     } finally {
-      for (const c of contexts) await c.close().catch(() => {});
+      await Promise.all(contexts.map((c) => c.close().catch(() => {})));
     }
   }
   await browser.close();
   server.close();
-  const bad = results.filter((r) => !r.finished || r.leaks || r.errors);
-  console.log("TV games " + results.length + ", finished " + results.filter((r) => r.finished).length + ", problems " + bad.length);
-  process.exit(bad.length ? 1 : 0);
+  console.log("TV 대국 " + plans.length + "판, 문제 " + bad + "판");
+  process.exit(bad ? 1 : 0);
 })();

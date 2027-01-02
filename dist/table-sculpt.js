@@ -690,7 +690,7 @@ const seal=new Image();
 // On the TV (tv=1) a new table can ask for a dozen and more new surfaces in one go: each is drawn and encoded at once
 // (10-25 ms apiece), and together they froze the shared screen for a third of a second. There a frame spends at most
 // about 8 ms on new surfaces; a piece past that shows its own face for a frame or two and is printed in a later frame.
-const spread=/[?&]tv=1(&|$)/.test(location.search),DEFER={};
+const spread=/[?&]tv=1(&|$)/.test(location.search)||/\/salon\.html$/.test(location.pathname)&&/[?&]pad(=|&|$)/.test(location.search),DEFER={}; // and on the phones of that table
 let spent=0,deferring=false,resetting=false;const waiting=new Map();
 const guard=()=>{if(deferring&&spent>8)throw DEFER};
 const charge=t=>{if(!spread)return;spent+=performance.now()-t;if(!resetting){resetting=true;requestAnimationFrame(()=>{spent=0;resetting=false;drainWaiting()})}};

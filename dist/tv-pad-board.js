@@ -4,6 +4,8 @@
 const TvPadBoard = (() => {
   const $ = (id) => document.getElementById(id);
   const page = (edition) => {
+    const [, salon] = /^salon_(\w+)$/.exec(edition) || [];
+    if (salon) return "salon.html?game=" + salon.replaceAll("_", "-") + "&pad";
     const [, v] = /^century(\d+)$/.exec(edition) || [];
     if (!v) return ({ catan: "catan", vegas: "vegas" }[edition] || "splendor") + ".html?pad";
     return v === "1" ? "spice.html?pad" : "expedition.html?pad&" + (v.length > 1 ? "combo=" : "edition=") + v;

@@ -1,8 +1,10 @@
 // Splendor, Century and Catan in TV mode: this page is the shared screen (a TV, a PC or a tablet). It takes no seat. The
 // table is the original game's own page in a frame, which runs the game (board-tv.js); here are only the room, the QR
 // code, the phones' views (tv-room.js) and a bar with the turn.
+import { games as salonGames, counts } from "./salon-core.mjs";
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const fast = TvRoom.local && params.has("fast");
 // page: the original page of a variant; edition: what the phones open (tv-pad-board.js).
 const GAMES = {
   splendor: { name: "스플랜더", home: "splendor.html", totals: [2, 3, 4], variants: [["base", "기본판"], ["cities", "도시"], ["posts", "교역소"], ["orient", "동방"], ["forts", "성채"]], page: () => "splendor.html", edition: () => "splendor" },
@@ -11,8 +13,16 @@ const GAMES = {
   catan: { name: "카탄", home: "index.html#catan", totals: [3, 4], variants: [["classic", "기본 카탄"], ["friendly", "친절한 도둑"], ["ports", "항구왕"], ["sea", "항해자"], ["knights", "도시와 기사"]], page: () => "catan.html", edition: () => "catan" },
   vegas: { name: "라스베가스", mine: "주사위 굴리기와 선택, 내 지폐는 각자 폰에서 합니다.", home: "vegas.html", totals: [2, 3, 4, 5], phones: 5, variants: [["base", "기본판"]], page: () => "vegas.html?tv=1", edition: () => "vegas" },
 };
+// The popular board games: one page for all of them (salon-board-tv.mjs). Each phone has a room of its own (each), because
+// in many of them everybody chooses at the same time and a room takes one request at a time.
+const HIDDEN = new Set(["lost", "six", "sale", "society", "lama", "red", "thegame", "schotten"]);
+for (const [id, name, , , , usual, family] of salonGames) {
+  const totals = id === "set" ? [2, 3, 4, 5] : counts[id] ?? [usual], most = Math.max(...totals);
+  GAMES["salon-" + id] = { name, each: true, home: "salon.html?game=" + id, totals, phones: Math.min(6, most), variants: [["base", "기본판"]],
+    page: () => "salon.html?game=" + id + (fast ? "&fast=1" : "") + "&tv=1", edition: () => "salon_" + id.replaceAll("-", "_"),
+    mine: HIDDEN.has(id) ? "내 카드와 선택은 각자 폰에만 보입니다." : family === "contest" ? "낼 숫자는 각자 폰에서 몰래 고릅니다." : id === "set" ? "먼저 찾은 사람이 자기 폰에서 세 장을 누릅니다." : "판은 이 화면에서 보고, 내 차례의 선택은 각자 폰에서 합니다." };
+}
 const game = GAMES[params.get("game")] ? params.get("game") : null, spec = GAMES[game], saveKey = "board-tv-room:" + game;
-const fast = TvRoom.local && params.has("fast");
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -28,7 +38,7 @@ const button = (text, onclick, cls = "") => {
 };
 // A room seats four phones (database.rules.json). A fifth one sits in a second room, "more", whose only seat is seat 4
 // of the table; both rooms always carry the same revision.
-const DESKS = 4;
+const DESKS = spec?.each ? 1 : 4;
 // room: {id, more, phones, total, level, variant, names[phone], revision, started}
 // told: the views the phones have now, by seat.
 let room = null, table = null, frame, told = null, publishing = false, again = false, statusLine;
@@ -41,12 +51,12 @@ const seatNames = () => range(room.total).map((i) => (i < room.phones ? clean(ro
 // The original pages have one layout made to fill a screen edge to edge: the phone held sideways. The frame gets a
 // screen of that height in the shape of this one, and is then enlarged as a whole, so a TV and a tablet show the same
 // full table and every measured flight of a card stays right.
-const HEIGHT = { splendor: 500, spice: 500, expedition: 520, catan: 520, vegas: 560 };
+const HEIGHT = { splendor: 500, spice: 500, expedition: 520, catan: 520, vegas: 560, salon: 540 };
 function fit() {
   if (!frame) return;
   const W = $("stage").clientWidth, H = $("stage").clientHeight, name = frame.dataset.page;
   if (!W || !H) return;
-  const upright = H > W, w = upright ? (frame.dataset.variant === "123" ? 840 : 600) : Math.max(700, HEIGHT[name] * W / H), k = W / w;
+  const upright = H > W, w = upright ? (frame.dataset.variant === "123" ? 840 : 600) : Math.max(700, (table?.height || HEIGHT[name]) * W / H), k = W / w;
   Object.assign(frame.style, { width: Math.round(w) + "px", height: Math.round(H / k) + "px", transform: "scale(" + W / Math.round(w) + ")" });
 }
 addEventListener("resize", fit);
@@ -67,7 +77,7 @@ function openPage(variant) {
     f.onload = () => {
       const api = f.contentWindow.BoardTv;
       if (!api) return bad(Error("게임 화면을 열지 못했습니다. 새로고침해 주세요."));
-      Object.assign(api, { onChange: changed, onStatus: paintBar, onAgain: forward });
+      Object.assign(api, { onChange: changed, onStatus: paintBar, onAgain: forward, onFit: fit });
       if (fast) api.fast = true;
       table = api;
       setPip();
@@ -116,6 +126,7 @@ async function begin(saved) {
   document.body.classList.add("playing");
   fit();
   api.begin(plan, saved?.s);
+  fit(); // the page may ask for its own height
   keepAwake();
   publish();
 }
@@ -126,6 +137,7 @@ function forward() {
 const changed = () => publish();
 async function publish() {
   if (!room?.started || !table) return;
+  if (spec.each) return tell();
   if (publishing) { again = true; return; }
   publishing = true;
   try {
@@ -161,10 +173,61 @@ async function publish() {
     if (again) { again = false; publish(); }
   }
 }
+// Every phone in its own room: one is told only when its own view has changed, so a choice that is on its way from
+// another phone is never overtaken. mail[seat]: {text, revision, busy, again, handled}
+let mail = [];
+function tell(seat) {
+  const views = table.views();
+  views.forEach((view, i) => {
+    if (seat != null && i !== seat) return;
+    const box = (mail[i] ??= { revision: room.revisions?.[i] || 0 }), text = JSON.stringify({ ...view, still: 0 });
+    if (box.text === text && seat == null) return;
+    box.text = text;
+    box.view = view;
+    post(i);
+  });
+  remember();
+}
+async function post(i) {
+  const box = mail[i], here = room;
+  if (box.busy) { box.again = true; return; }
+  box.busy = true;
+  try {
+    const { view } = box, revision = (box.revision += 1);
+    await TvRoom.publish(room.rooms[i], revision, view.mine ? 0 : -1, { 0: { v: 1, kind: "board", title: spec.name, seat: i, name: room.names[i], rev: revision, ...view } }, i ? undefined : "{}");
+    remember();
+  } catch (e) {
+    notice("폰에 화면을 보내지 못했습니다. " + e.message);
+  } finally {
+    box.busy = false;
+    if (box.again && room === here) { box.again = false; post(i); }
+  }
+}
+function onMail(i, request) {
+  const box = mail[i];
+  if (!box || box.busy || request.revision !== box.revision || box.handled === request.revision) return;
+  box.handled = request.revision;
+  let a = {};
+  try { a = JSON.parse(request.action) || {}; } catch {}
+  if (table.over()) return a.again && i === 0 ? forward() : tell(i);
+  if (a.shake != null) { table.shake?.(i, !!a.shake); return tell(i); } // the answer lets the phone send its roll
+  // A move that is taken is shown first and answered when it is done; anything else is answered at once.
+  if (!table.act(i, a.a)) tell(i);
+}
+function onEach(i, r) {
+  if (!room) return;
+  if (!r) { if (room.started) notice("방이 닫혔습니다. 새 TV 방을 만들어 주세요."); return; }
+  if (room.started) { if (r.pending && table) onMail(i, r.pending); return; }
+  const was = room.names[i];
+  room.names[i] = r.seats?.s0 ? r.names?.s0 || i + 1 + "번" : null;
+  if (range(room.phones).every((k) => room.names[k])) begin();
+  else if (was !== room.names[i]) waitScreen();
+}
 function remember() {
   if (!room) return;
   const { id, more, phones, total, level, variant, names, revision } = room;
-  try { localStorage.setItem(saveKey, JSON.stringify({ id, more, phones, total, level, variant, names, revision, done: table.over() })); } catch {}
+  const each = spec.each ? { rooms: room.rooms, revisions: mail.map((box) => box.revision), state: table.save() } : {};
+  try { localStorage.setItem(saveKey, JSON.stringify({ id, more, phones, total, level, variant, names, revision, done: table.over(), ...each })); } catch {}
 }
 function onRequest(request) {
   if (request.revision !== room.revision || room.handled === request.revision || again) return;
@@ -188,6 +251,7 @@ function onRoom(r, first = 0) {
 }
 const watchMore = (id) => TvRoom.watch(id, (r) => { if (room?.more === id) onRoom(r, DESKS); }, lost);
 function closeRooms() {
+  if (room.rooms) return room.rooms.forEach((id) => TvRoom.drop(id));
   TvRoom.drop(room.id);
   if (room.more) TvRoom.drop(room.more);
 }
@@ -291,6 +355,7 @@ function padUrl() {
   url.search = url.hash = "";
   url.searchParams.set("room", room.id);
   if (room.more) url.searchParams.set("more", room.more);
+  if (room.rooms) { url.searchParams.set("per", 1); if (room.rooms[1]) url.searchParams.set("more", room.rooms.slice(1).join(".")); }
   if (TvRoom.local) url.searchParams.set("emulator", TvRoom.emulator);
   return url.href;
 }
@@ -298,7 +363,16 @@ async function createRoom(plan) {
   status("방을 만드는 중…");
   document.querySelectorAll("#tvLobby button").forEach((b) => { b.disabled = true; });
   try {
-    const kind = "board:" + spec.edition(plan.variant), id = await TvRoom.create(kind, Math.min(DESKS, plan.phones));
+    const kind = "board:" + spec.edition(plan.variant);
+    if (spec.each) {
+      const rooms = await Promise.all(range(plan.phones).map(() => TvRoom.create(kind, 1)));
+      mail = [];
+      const mine = room = { id: rooms[0], rooms, names: range(plan.phones).map(() => null), revision: 0, started: false, ...plan };
+      waitScreen();
+      await Promise.all(rooms.map((id, i) => TvRoom.watch(id, (r) => { if (room === mine && i < room.rooms.length) onEach(i, r); }, lost)));
+      return;
+    }
+    const id = await TvRoom.create(kind, Math.min(DESKS, plan.phones));
     const more = plan.phones > DESKS ? await TvRoom.create(kind, plan.phones - DESKS) : undefined;
     room = { id, more, names: [], revision: 0, started: false, ...plan };
     waitScreen();
@@ -314,6 +388,7 @@ const lost = (e) => notice("연결이 끊겼습니다. " + e.message);
 async function resume(saved) {
   status("이전 방에 다시 연결하는 중…");
   let first = true;
+  if (spec.each) return resumeEach(saved);
   try {
     await TvRoom.watch(saved.id, (r) => {
       if (first) {
@@ -326,6 +401,24 @@ async function resume(saved) {
       }
       if (room?.id === saved.id) onRoom(r);
     }, lost);
+  } catch (e) {
+    status("다시 연결하지 못했습니다. " + e.message);
+  }
+}
+async function resumeEach(saved) {
+  let open = 0;
+  const mine = { ...saved, started: false }, heard = saved.rooms.map(() => false);
+  mail = saved.rooms.map((_, i) => ({ revision: saved.revisions?.[i] || 0 }));
+  try {
+    await Promise.all(saved.rooms.map((id, i) => TvRoom.watch(id, (r) => {
+      if (heard[i]) { if (room === mine) onEach(i, r); return; }
+      heard[i] = true;
+      if (!r?.views) { status("이어 할 대국을 찾지 못했습니다."); return; }
+      mail[i].revision = Math.max(mail[i].revision, r.revision);
+      if (++open < saved.rooms.length) return;
+      room = mine;
+      begin(JSON.parse(saved.state));
+    }, lost)));
   } catch (e) {
     status("다시 연결하지 못했습니다. " + e.message);
   }
@@ -347,7 +440,7 @@ function waitScreen() {
   for (const i of range(room.phones)) list.append(el("li", room.names[i] ? "joined" : "", room.names[i] || "기다리는 중"));
   const keys = [];
   // Phones sit down in order, so the ones that came hold the first seats; computer players take the rest.
-  if (joined && joined < room.phones && room.names.slice(0, joined).every(Boolean)) keys.push(button(joined + "명으로 시작", () => { room.phones = joined; room.names = room.names.slice(0, joined); if (room.more && joined <= DESKS) { TvRoom.drop(room.more); room.more = undefined; } begin(); }));
+  if (joined && joined < room.phones && room.names.slice(0, joined).every(Boolean)) keys.push(button(joined + "명으로 시작", () => { room.phones = joined; room.names = room.names.slice(0, joined); if (room.rooms) room.rooms.splice(joined).forEach((id) => TvRoom.drop(id)); if (room.more && joined <= DESKS) { TvRoom.drop(room.more); room.more = undefined; } begin(); }));
   keys.push(button("취소", () => { closeRooms(); room = null; setup(); }));
   join("폰으로 참가하세요", [el("p", "", "폰 카메라로 QR 코드를 찍고 이름을 적으면 됩니다."), list, el("p", "", joined + " / " + room.phones + "대 · 다 모이면 바로 시작합니다.")], keys);
 }

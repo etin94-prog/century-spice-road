@@ -1,5 +1,7 @@
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const speed = () => globalThis.GameSpeed?.factor ?? 1;
+// Seen from a sofa a piece needs about twice the time it has under a finger.
+const far = new URLSearchParams(location.search).has("tv") ? 2 : 1;
+const speed = () => (globalThis.GameSpeed?.factor ?? 1) * far;
 const wood = new Set(["quarto", "quixo", "gobble"]);
 const dice = new Set(["stop", "worms"]);
 
@@ -176,8 +178,12 @@ export function tableMotion(board, status) {
     ],{duration:185*k,delay,easing,fill:"backwards"}));
     return delay+185*k;
   }
-  function snapshot(source, move) {
+  // seatBadge: on the shared TV screen a piece whose way is not seen on the table comes from the player who moved it.
+  let badge = null;
+  function snapshot(source, move, seatBadge) {
+    badge = null;
     if (reduced.matches || document.hidden) return;
+    badge = seatBadge?.getBoundingClientRect() || null;
     if (move?.motion) {
       pending={ original:originalSnapshot(source,move.motion) };
       return;
@@ -239,6 +245,7 @@ export function tableMotion(board, status) {
     const change = pending;
     pending = null;
     if (!change || reduced.matches) return 0;
+    const was = new Map(change.pieces);
     if (change.original) return originalSettle(change.original);
     const changed = [], departed = [];
     const roll = /굴리기/.test(change.move?.label ?? "");
@@ -262,11 +269,19 @@ export function tableMotion(board, status) {
     const rotated = document.documentElement.classList.contains("card-landscape") && matchMedia("(orientation: portrait)").matches;
     let used = false;
     const wait = changed.length ? lead() : 0;
+    // Of what is new, the pieces that were nowhere in their group before.
+    const fresh = badge && !roll ? changed.filter(node => node.dataset.face!=="roll" && !["·","—"].includes(node.dataset.value) &&
+      !(was.get(node.closest("[data-key]")?.dataset.key) ?? []).some(old => old.value === node.dataset.value)).slice(0,2) : [];
     for (const [i,node] of changed.slice(0,9).entries()) {
       const key = signature(node);
       const options = departed.filter(old=>old.key===key);
-      const origin = change.source?.key===key ? change.source : options.length===1 ? options[0] : null;
-      const flew = !used && !rotated && node.dataset.face!=="roll" && origin && flight(origin,node,document.body,wait);
+      let origin = change.source?.key===key ? change.source : options.length===1 ? options[0] : null;
+      const sent = !origin && fresh.includes(node);
+      if (sent) {
+        const part = component(node), to = part.getBoundingClientRect(), k = .5;
+        origin = {node:part, style:finishStyles(part), rect:{left:badge.left+badge.width/2-to.width*k/2, top:badge.top+badge.height/2-to.height*k/2, width:to.width, height:to.height}};
+      }
+      const flew = (!used || sent) && !rotated && node.dataset.face!=="roll" && origin && flight(origin,node,document.body,wait);
       if (flew) used = true;
       const isDie = node.dataset.face==="roll";
       component(node).animate(isDie ? tumbling : landing,{
@@ -276,6 +291,7 @@ export function tableMotion(board, status) {
       });
     }
     if (!changed.length) status.animate([{opacity:.72},{opacity:1}],{duration:150});
+    return changed.length ? wait+(used ? 380 : 230)*speed() : 0;
   }
   return {snapshot,clear,settle,isStaged:()=>Boolean(pending?.original)};
 }
