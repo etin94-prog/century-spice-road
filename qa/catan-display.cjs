@@ -1,0 +1,54 @@
+'use strict';
+// The whole screen and the long side on the ordinary Catan page: node qa/catan-display.cjs [folder for pictures]
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const base = process.env.GAME_URL || 'http://127.0.0.1:8088/', shots = process.argv[2];
+
+(async () => {
+  const browser = await chromium.launch(process.env.QA_CHANNEL ? { channel: process.env.QA_CHANNEL } : {});
+  // lock: the phone turns the picture itself; refuse: it has a full screen but must be turned by hand; none: Safari on iPhone.
+  for (const [kind, width, height] of [['lock', 390, 844], ['refuse', 360, 740], ['none', 375, 812], ['lock', 740, 360], ['desktop', 1280, 800]]) {
+    const phone = kind !== 'desktop', page = await browser.newPage({ viewport: { width, height }, isMobile: phone, hasTouch: phone }), errors = [];
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(kind => {
+      window.turns = [];
+      if (!screen.orientation) Object.defineProperty(screen, 'orientation', { value: {} });
+      screen.orientation.lock = async way => { if (kind !== 'lock' || !document.fullscreenElement) throw new DOMException('no', 'NotSupportedError'); turns.push(way); };
+      screen.orientation.unlock = () => turns.push('free');
+      if (kind === 'none') { Element.prototype.requestFullscreen = undefined; Element.prototype.webkitRequestFullscreen = undefined; }
+    }, kind);
+    await page.goto(new URL('catan.html?mode=classic', base).href);
+    await page.locator('#config .primary').click();
+    const full = page.locator('#catanFull'), wide = page.locator('#catanWide'), note = page.locator('#catanDisplayNote');
+    const on = () => page.evaluate(() => !!document.fullscreenElement), lit = key => key.getAttribute('aria-pressed');
+    // Every key of the bar is whole, on one line and inside the map.
+    const keys = await page.locator('.mapViewBar button:visible').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(), m = b.closest('.map').getBoundingClientRect(); return { name: b.textContent, y: Math.round(r.y), tall: r.height, inside: r.left >= m.left && r.right <= m.right, whole: b.scrollWidth <= b.clientWidth + 1 }; }));
+    assert.equal(keys.length, phone ? 4 : 3, JSON.stringify(keys));
+    assert(keys.every(k => k.inside && k.whole && k.tall >= 40 && k.y === keys[0].y), JSON.stringify(keys));
+    if (shots) await page.screenshot({ path: shots + '/display-' + kind + '-' + width + '.png' });
+    await full.click();
+    await page.waitForTimeout(300);
+    assert.equal(await on(), kind !== 'none');
+    assert.equal(await lit(full), String(kind !== 'none'));
+    assert.equal(await note.isVisible(), kind === 'none');
+    if (kind !== 'none') { await full.click(); await page.waitForFunction(() => !document.fullscreenElement); assert.equal(await lit(full), 'false'); }
+    if (phone) {
+      await wide.click();
+      await page.waitForTimeout(300);
+      assert.equal(await lit(wide), String(kind === 'lock'));
+      assert.equal(await note.isVisible(), kind !== 'lock');
+      if (kind === 'lock') {
+        assert(await page.evaluate(() => turns.at(-1) === 'landscape' && !!document.fullscreenElement));
+        await wide.click();
+        await page.waitForFunction(() => !document.fullscreenElement && turns.at(-1) === 'free');
+        assert.equal(await lit(wide), 'false');
+      }
+      if (shots && kind !== 'lock') await page.screenshot({ path: shots + '/display-' + kind + '-note.png' });
+    }
+    assert.deepEqual(errors, []);
+    console.log(kind, width + '×' + height, 'full screen and long side passed');
+    await page.close();
+  }
+  await browser.close();
+})().catch(e => { console.error(e); process.exit(1); });

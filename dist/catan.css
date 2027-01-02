@@ -363,3 +363,11 @@ header > a[href^="index.html"] { display: inline-flex; align-items: center; min-
 @media (prefers-reduced-motion: reduce) { .cardDialog[open] .cardLarge { animation: none; } }
 #controls .ccPick .ccNote { grid-column: 1 / -1; margin: 0; }
 .cardKeys .primary { color: #22190a; }
+
+/* ---- The whole screen and the long side (catan-display.js) ---- */
+#catanWide { margin-right: auto; }
+.mapViewBar button { white-space: nowrap; }
+@media (max-width: 380px) { .mapViewBar { gap: 4px; } .mapViewBar button { padding-inline: 7px; } }
+@media (hover: hover) and (pointer: fine) { #catanWide { display: none; } #catanFull { margin-right: auto; } }
+#catanDisplayNote { margin: 4px 8px 0; padding: 8px 12px; border-radius: 8px; background: #102e30e6; font-size: 14px; }
+html:is([data-tv], [data-pad]) #catanDisplayNote { display: none; }
