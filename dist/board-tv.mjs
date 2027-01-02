@@ -242,12 +242,23 @@ function onRequest(request) {
 function onRoom(r, first = 0) {
   if (!room) return;
   if (!r) { if (room.started) notice("방이 닫혔습니다. 새 TV 방을 만들어 주세요."); return; }
-  if (room.started) { if (r.pending && table) onRequest({ ...r.pending, seat: r.pending.seat + first }); return; }
+  if (room.started) { if (r.pending && table && !busyWith(first ? room.more : room.id, r.pending, r.pending.seat + first)) onRequest({ ...r.pending, seat: r.pending.seat + first }); return; }
   const names = range(room.phones).map((i) => (i < first || i >= first + DESKS ? room.names[i] || null : r.seats?.["s" + (i - first)] ? r.names?.["s" + (i - first)] || i + 1 + "번" : null));
   const same = names.join("|") === room.names.join("|");
   room.names = names;
   if (names.every(Boolean)) begin();
   else if (!same) waitScreen();
+}
+// What a phone is busy with (choosing a place, trading): shown on the screen, and only the slot it came in is emptied. The
+// phones hear nothing, so what somebody is choosing stays under the finger. A view that is on its way empties it as well.
+function busyWith(id, request, seat) {
+  let a = {};
+  try { a = JSON.parse(request.action) || {}; } catch {}
+  if (a.doing === undefined) return false;
+  if (request.revision !== room.revision) return true;
+  table.doing?.(seat, a.doing);
+  if (!publishing) TvRoom.connect().then(({ db, database }) => db.remove(db.ref(database, "ceptRooms/" + id + "/pending"))).catch(() => {});
+  return true;
 }
 const watchMore = (id) => TvRoom.watch(id, (r) => { if (room?.more === id) onRoom(r, DESKS); }, lost);
 function closeRooms() {

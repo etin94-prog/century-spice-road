@@ -292,7 +292,7 @@
       if (view.look) CatanLook.follow(view.look); // the phone shows the pictures and the slant of the shared screen
       if (view.flat != null) angled = !view.flat;
       remote = { me: view.seat, on: actor() === view.seat && !view.toss, send: submit, actions: view.actions, drawn };
-      if (moved) selected = aim = cam = null;
+      if (moved) { selected = aim = cam = null; toldOf = "0"; }
       waiting = false;
     } else {
       g = view.state;
@@ -315,12 +315,49 @@
     }
     await deliver({ a: pack(a) });
   }
+  // ---- What I am busy with, for the shared screen: [kind, place or partner]. Nothing that is secret: no cards, neither
+  // held nor picked for a trade, and not that a development card is being looked at. The room takes one request at a time
+  // and refuses the next until the screen has read it, so a real move that follows at once is tried again for a moment.
+  let toldOf = "0", tellTimer = 0, toldAt = 0, toldWait = null;
+  let roomApi; // a constant of the page around this one, not a property of its window
+  const link = () => { try { return (roomApi ??= parent !== window && parent.eval("typeof TvRoom === 'object' && TvRoom")) || null; } catch { return null; } };
+  const quietSend = (message) => link().send(new URLSearchParams(parent.location.search).get("room"), plan.seat, plan.rev, message).then(() => true, () => false);
+  function busy() {
+    if (!remote?.on || over() || !live) return 0;
+    if (CatanTrade.KINDS.includes(selected)) return state.phase === "turn" ? [selected, CatanTrade.partner] : 0;
+    return locationKinds.includes(selected) ? [selected, aim ? aim[1] : -1] : 0;
+  }
+  function tellBusy() {
+    clearTimeout(tellTimer);
+    if (tv || !catan || plan?.rev == null || !link()) return;
+    tellTimer = setTimeout(async () => {
+      const now = JSON.stringify(busy());
+      if (now === toldOf || sending || grip || !remote?.on) return;
+      toldAt = performance.now();
+      const was = toldOf;
+      toldOf = now;
+      const sent = (toldWait = quietSend({ doing: JSON.parse(now) }));
+      if (!(await sent) && toldOf === now) toldOf = was;
+    }, Math.max(140, 650 - (performance.now() - toldAt)));
+  }
+  async function pressing(message) {
+    clearTimeout(tellTimer);
+    if (!toldWait || performance.now() - toldAt > 4000) return false;
+    await toldWait;
+    toldWait = null;
+    const from = plan.rev;
+    for (let i = 0; i < 9 && plan.rev === from; i++) {
+      if (await quietSend(message)) { parent.TvPadOptions?.feel("commit", "place"); return true; }
+      await new Promise((ok) => setTimeout(ok, 130));
+    }
+    return false;
+  }
   async function deliver(message) {
     if (JSON.stringify(message).length > 128) return game === "splendor" ? refuse("선택이 너무 깁니다.") : refuseBoardMove("항로가 너무 깁니다. 더 짧은 길을 골라 주세요.");
     sending = true;
     root.dataset.sending = "";
     if (!catan && online) online.pending = true;
-    const ok = await api.send(message);
+    const ok = (catan && await pressing(message)) || await api.send(message);
     delete root.dataset.sending;
     if (ok || !sending) return;
     sending = false; // refused: the table had already moved on
@@ -365,7 +402,7 @@
       catanSeats();
       catanMap();
       if (tv) { catanLife(); catanMotion(); }
-      if (!tv) { catanMine(); catanTrade(); catanNews(); hand(); }
+      if (tv) showBusy(); else { catanMine(); catanTrade(); catanNews(); hand(); tellBusy(); }
       catanEnd();
     }
     // The bar would give the numbers away while the dice still turn.
@@ -1038,7 +1075,7 @@
           track(e, [{ opacity: 0, transform: go(.5, 0, .4) }, { opacity: 0, transform: go(.5, 0, .4), offset: .55 }, { opacity: 1, transform: go(.8, 20, 1.2), offset: .62 }, { opacity: 1, transform: go(1.05, 24, 1), offset: .7 }, { opacity: 0, transform: go(1.2, 2, .4), offset: .86 }, { opacity: 0, transform: go(1.2, 2, .4) }], 0, ms);
         }
         const name = add("b", "tvWorkName");
-        name.append(Object.assign(document.createElement("i"), { textContent: "★".repeat(level) + "☆".repeat(islandRelief.steps.length - level) }), islandRelief.works[t.res === 8 ? 4 : t.res][level - 1]);
+        name.append(Object.assign(document.createElement("i"), { textContent: level > 6 ? "♛".repeat(level - 6) : "★".repeat(level) + "☆".repeat(6 - level) }), islandRelief.works[t.res === 8 ? 4 : t.res][level - 1]);
         const up = (dy, k = 1) => "translate(" + (x - name.offsetWidth / 2) + "px," + (y + unit * 36 + dy) + "px) scale(" + k + ")";
         track(name, [{ opacity: 0, transform: up(8, .6) }, { opacity: 0, transform: up(8, .6), offset: .55 }, { opacity: 1, transform: up(0, 1.15), offset: .64 }, { opacity: 1, transform: up(0), offset: .7 }, { opacity: 1, transform: up(0), offset: .93 }, { opacity: 0, transform: up(-6) }], 0, ms);
       }
@@ -1220,6 +1257,63 @@
     const costs = Object.assign(document.createElement("button"), { type: "button", className: "tvCosts", textContent: "비용 카드", onclick: () => CatanTrade.showCosts(state, j) });
     box.replaceChildren(...text.map((t, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: t })), costs);
   }
+  // ---- The shared screen shows what the player whose turn it is does: a plate in the corner of the sea, a line on the
+  // seat, and on the island every place that can be chosen, with the piece where the finger points. ----
+  let doing = null, busyKey = "";
+  // [the whole line, the short one for the seat]
+  const DOING = { road: ["도로 놓을 자리를 고르는 중", "도로 놓는 중"], ship: ["배 띄울 자리를 고르는 중", "배 놓는 중"], village: ["마을 지을 자리를 고르는 중", "마을 짓는 중"], city: ["도시로 키울 마을을 고르는 중", "도시 짓는 중"], robber: ["도둑 옮길 땅을 고르는 중", "도둑 옮기는 중"], pirate: ["해적 옮길 바다를 고르는 중", "해적 옮기는 중"], sail: ["옮길 배를 고르는 중", "배 옮기는 중"], relocate: ["배의 새 항로를 고르는 중", "배 옮기는 중"], recruit: ["기사 세울 자리를 고르는 중", "기사 모집 중"], wall: ["성벽 쌓을 도시를 고르는 중", "성벽 쌓는 중"], bank: ["은행·항구와 교역하는 중", "교역 중"], offer: ["교환할 상대를 고르는 중", "교환 중"], answer: ["교환 제안을 살펴보는 중", "제안 보는 중"], discard: ["버릴 카드를 고르는 중", "카드 버리는 중"], steal: ["카드를 가져올 상대를 고르는 중", "상대 고르는 중"] };
+  const PICTURE = { road: "road1-", ship: "ship-", village: "village-", city: "city-", recruit: "knight-", relocate: "ship-", sail: "ship-" };
+  const PHASE = { setupVillage: ["village", -1], setupRoad: ["road", -1], robber: ["robber", -1], victim: ["steal", -9], discard: ["discard", -9] };
+  function hearBusy(seat, d) {
+    if (!catan || !live || seat !== actor()) return;
+    doing = Array.isArray(d) && typeof d[0] === "string" && Object.hasOwn(DOING, d[0]) && Number.isInteger(d[1]) ? { seat, count, k: d[0], n: d[1] } : null;
+    showBusy();
+  }
+  function showBusy() {
+    const seat = actor(), map = document.querySelector(".map"), svg = mapSvg();
+    if (doing && (doing.count !== count || doing.seat !== seat)) doing = null;
+    const s = state, human = seat >= 0 && seat < plan.phones && !over();
+    const now = !human ? null : doing || (s.phase === "offer" && s.offer.from !== seat ? { k: "answer", n: s.offer.from } : PHASE[s.phase] ? { k: PHASE[s.phase][0], n: PHASE[s.phase][1] } : null);
+    document.querySelectorAll("#scores .tvBusy").forEach((e) => e.remove());
+    const box = $("tvBusy");
+    if (!now || !svg) { box?.remove(); busyKey = ""; return; }
+    const partner = ["offer", "answer"].includes(now.k) && now.n >= 0 && now.n !== seat ? s.players[now.n] : null;
+    const [long, short] = DOING[now.k], text = now.k === "offer" && partner ? "교환을 준비하는 중" : long;
+    const tag = (cls, t) => Object.assign(document.createElement("span"), { className: cls, textContent: t });
+    for (const j of partner ? [seat, now.n] : [seat]) seatOn(j)?.append(tag("tvBusy", j === seat ? short : s.players[seat].name + " 님과 교환"));
+    const key = [count, seat, now.k, now.n, angled, svg.getAttribute("viewBox"), svg.clientWidth, svg.clientHeight].join();
+    if (box && key === busyKey) return;
+    busyKey = key;
+    const place = box || Object.assign(document.createElement("div"), { id: "tvBusy" });
+    if (!box) { place.setAttribute("aria-hidden", "true"); map.append(place); }
+    const note = document.createElement("p"), plate = (j) => { const b = document.createElement("b"); seatTag(b, j); return b; }, line = tag("tvDo", "");
+    if (PICTURE[now.k]) line.append(Object.assign(document.createElement("img"), { alt: "", src: CatanLook.file(PICTURE[now.k] + seat) }));
+    else if (["robber", "steal"].includes(now.k)) line.append(Object.assign(document.createElement("img"), { alt: "", src: CatanLook.file("robber") }));
+    line.append(text);
+    const who = tag("tvWho", "");
+    who.append(plate(seat));
+    if (partner) who.append(tag("tvSwap", "⇄"), plate(now.n));
+    note.append(who, line, document.createElement("i"));
+    note.style.setProperty("--seat", colors[seat]);
+    place.replaceChildren(note);
+    // The places: one sheet over the map that only fades, so the island is not painted again.
+    const P = (v) => (angled ? islandRelief.point(300 + v.x * 55, 277 + v.y * 55) : [300 + v.x * 55, 277 + v.y * 55]), edges = ["road", "ship", "sail", "relocate"].includes(now.k), tile = ["robber", "pirate"].includes(now.k);
+    if (now.n < -1 || partner || ["offer", "bank"].includes(now.k)) return;
+    const spots = [...new Set(Catan.choices(s).filter((a) => a[0] === now.k).map((a) => a[1]))], r = svg.getBoundingClientRect(), m = map.getBoundingClientRect();
+    const sheet = (cls, html) => { const e = document.createElement("div"); e.className = cls; Object.assign(e.style, { left: r.left - m.left + "px", top: r.top - m.top + "px", width: r.width + "px", height: r.height + "px" }); e.innerHTML = '<svg viewBox="' + svg.getAttribute("viewBox") + '">' + html + "</svg>"; place.append(e); return e; };
+    const ends = (n) => [P(s.nodes[s.edges[n].a]), P(s.nodes[s.edges[n].b])], cut = ([ax, ay], [bx, by]) => [ax + (bx - ax) * .2, ay + (by - ay) * .2, bx - (bx - ax) * .2, by - (by - ay) * .2].map((v) => v.toFixed(1));
+    const mark = (n) => {
+      if (edges) { const [a, b, c, d] = cut(...ends(n)); return [["#120b04", 11], ["#fff3b0", 8], [colors[seat], 4]].map(([color, w]) => '<path d="M' + a + " " + b + "L" + c + " " + d + '" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round"/>').join(""); }
+      const [x, y] = P(tile ? s.tiles[n] : s.nodes[n]), size = tile ? 21 : 9;
+      return '<circle cx="' + x + '" cy="' + (y + (tile ? 8 : 0)) + '" r="' + size + '" fill="' + (tile ? "none" : "#fff3b0") + '" stroke="#120b04" stroke-width="6"/><circle cx="' + x + '" cy="' + (y + (tile ? 8 : 0)) + '" r="' + size + '" fill="none" stroke="' + colors[seat] + '" stroke-width="3.4"/>';
+    };
+    if (now.n < 0) return void sheet("tvSpots", spots.map(mark).join(""));
+    if (!spots.includes(now.n)) return;
+    sheet("tvSpots few", mark(now.n));
+    const [x, y] = edges ? [0, 1].map((i) => (ends(now.n)[0][i] + ends(now.n)[1][i]) / 2) : P(tile ? s.tiles[now.n] : s.nodes[now.n]);
+    const ghost = now.k === "road" ? islandRelief.road(...ends(now.n), seat, colors[seat], angled) : now.k === "ship" || now.k === "relocate" ? islandRelief.ship(x, y, seat) : tile ? islandRelief.robber(x - (s.tiles[now.n].num ? 17 : 3), y + 10) : now.k === "village" || now.k === "city" ? islandRelief.building(x, y, seat, now.k === "city") : "";
+    if (ghost) sheet("tvGhost", ghost);
+  }
   // What came into my hand in secret: the card the robber took (the one who lost it sees it too), and a card just drawn.
   let known = null;
   function catanNews() {
@@ -1336,6 +1430,7 @@
     if (moving() || !live || (over() && !catan) || (catan && !e.target.closest("#mapAngle")) || (game === "expedition" && !e.target.closest("[data-seat]")) || e.target.closest("[data-bank], [data-deck]")) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
 
+  if (catan && !tv) CatanTrade.onPick = tellBusy;
   const api = window.BoardTv = {
     mode, game, fast: params.has("fast"),
     // The page has loaded. A fresh table waits behind the lobby; a phone waits for its first view.
@@ -1346,7 +1441,7 @@
     tools: () => (!catan || !live ? [] : [
       ["움직임 " + (CatanLife.on ? "끄기" : "켜기"), () => { CatanLife.on = !CatanLife.on; catanLife(); }],
       [angled ? "평면 보기" : "입체 보기", () => { angled = !angled; render(); api.onChange?.(); }],
-      ...(islandRelief.pictured ? [["구성품", () => CatanLook.open()]] : []),
+      ...(CatanLook.choosing && islandRelief.pictured ? [["구성품", () => CatanLook.open()]] : []),
     ]),
     look() { faces.clear(); if (tv && live) api.onChange?.(); },
     // How long the cards are held up, beside the speed of everything.
@@ -1356,6 +1451,7 @@
     hold: () => (catan && !api.fast ? Math.max(0, landAt - performance.now()) : 0),
     // A phone holds the dice, or has put them down again. What has just been thrown, once, for the phones to throw along.
     shake(seat, on) { if (catan && live && seat === actor() && state.phase === "turn" && !state.rolled) shake(on); },
+    doing: hearBusy,
     toss() { const t = tossed; tossed = null; return t && { seat: t.seat, dice: t.dice, ms: Math.max(0, Math.round(t.ms - (performance.now() - t.at))) }; },
     get count() { return count; },
     get plan() { return plan; },

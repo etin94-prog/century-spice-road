@@ -18,6 +18,9 @@
 #board svg.moving { will-change: transform; }
 .zoomed #board { touch-action: none; }
 #board [data-index] { cursor: pointer; }
+#board .spot { fill: #fff3b0; stroke: #1c1206; stroke-width: 2.2; stroke-dasharray: none; }
+#board .halo { fill: none; stroke: #ffe27a; stroke-width: 2.4; pointer-events: none; }
+#board .dusk { fill: #04100d; fill-opacity: .4; pointer-events: none; }
 /* First settlements: the corners whose numbers come up most. */
 #board [data-good] .spot { fill: #e0342b; stroke: #fff6e0; stroke-width: 2.5; stroke-dasharray: none; }
 #board [data-good] text { fill: #fff; }
@@ -366,6 +369,8 @@ header > a[href^="index.html"] { display: inline-flex; align-items: center; min-
 
 /* ---- The whole screen and the long side (catan-display.js) ---- */
 #catanWide { margin-right: auto; }
+/* While a place is chosen its own keys take this corner. */
+.map:has(.mapNavigation:not([hidden])) :is(#catanFull, #catanWide) { visibility: hidden; }
 .mapViewBar button { white-space: nowrap; }
 @media (max-width: 380px) { .mapViewBar { gap: 4px; } .mapViewBar button { padding-inline: 7px; } }
 @media (hover: hover) and (pointer: fine) { #catanWide { display: none; } #catanFull { margin-right: auto; } }

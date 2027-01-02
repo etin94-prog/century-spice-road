@@ -91,6 +91,7 @@ const CatanTrade=(()=>{
     }
     t??=fresh(s,pick==='bank'?-1:null);
     const again=()=>draw(box,{state:s,me,actions,act,many,pick,leave}),change=f=>()=>{if(t.sent)return;t.result=null;f();again();};
+    queueMicrotask(()=>CatanTrade.onPick?.());
     const offers=actions.filter(a=>a[0]==='offer'),banks=actions.filter(a=>a[0]==='bank'),bank=t.to===-1,locked=t.sent;
     const rate=r=>banks.find(a=>a[1]===r)?.[3];
     const top=el('div','tradeWho');
@@ -207,5 +208,5 @@ const CatanTrade=(()=>{
     const title=CatanCities.names[c.card];
     return explain(CatanCards.emblemCard(CatanCards.trackKinds[c.track],title,null,{label:title}),title,DOES[c.card],use?'지금 사용할 수 있습니다.':'',lead||CatanCities.tracks[c.track]+' 진보 카드',use);
   }
-  return {DOES,explain,telling,devCard,progressCard,KINDS,draw,news,refused,close,victims,costs,showCosts,award,awards,say,get open(){return !!t;},get waiting(){return !!t?.sent;}};
+  return {DOES,explain,telling,devCard,progressCard,KINDS,draw,news,refused,close,victims,costs,showCosts,award,awards,say,get open(){return !!t;},get partner(){return t?.to??-9;},onPick:null,get waiting(){return !!t?.sent;}};
 })();

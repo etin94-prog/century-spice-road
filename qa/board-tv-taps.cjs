@@ -193,7 +193,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const T = x.tv, figures = () => T.locator(".tvLife :is(canvas, .film)").count(), tools = () => T.evaluate(() => BoardTv.tools().map((t) => t[0])), press = (name) => T.evaluate((name) => BoardTv.tools().find((t) => t[0] === name)[1](), name);
     // Nothing to press lies over the map: these keys are in the bar above it.
     assert.equal(await T.locator(".map button:visible").count(), 0);
-    assert.deepEqual(await tools(), ["움직임 끄기", "평면 보기", "구성품"]);
+    assert.deepEqual(await tools(), ["움직임 끄기", "평면 보기"]);
     for (let i = 0; i < 80 && !(await T.evaluate(() => Catan.choices(state).some((c) => c[0] === "roll"))); i++) await x.p.evaluate(() => (tv.actor() < tv.plan.phones ? tv.auto() : 0)), await x.p.waitForTimeout(20);
     await x.show("tv");
     await T.evaluate(() => { BoardTv.fast = false; render(); });
@@ -212,6 +212,21 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     assert(Math.abs(await figures() - many) <= 5, "figures seen flat: " + await figures() + " of " + many);
     await x.shot("life-flat", "tv");
     await press("입체 보기");
+    // Nine steps to the end of a long game, each with a picture of its own, and the next one is there before it is needed.
+    const steps = await T.evaluate(async () => {
+      const out = [], full = state.tiles.filter((t) => t.res >= 0 && t.num).length;
+      for (const n of islandRelief.steps) {
+        state.tiles.forEach((t) => { t.grown = n; }); render();
+        const level = islandRelief.wealth(state.tiles.find((t) => t.res >= 0 && t.num)), now = [...document.querySelectorAll('.ground [href*="/up-"]')].map((e) => e.getAttribute("href"));
+        await Promise.all([...new Set(now)].map((src) => Object.assign(new Image(), { src }).decode()));
+        out.push(level === out.length + 1 && now.length === full && now.every((h) => h.includes("-" + level + "-")));
+      }
+      return out;
+    });
+    assert.deepEqual(steps, Array(9).fill(true));
+    await x.shot("life-nine", "tv");
+    const early = await T.evaluate(async () => { state.tiles.forEach((t) => { t.grown = 0; }); render(); await new Promise((k) => setTimeout(k, 300)); return performance.getEntriesByType("resource").filter((e) => /up-\w+-1-/.test(e.name)).length; });
+    assert(early >= 4, "the first step is not fetched ahead: " + early);
     // A land the dice chose prospers: the island shows the old one until the tile has turned over, then the new one stays.
     const grown = await T.evaluate(() => { state.tiles.forEach((t) => { t.grown = 3; }); render(); return document.querySelectorAll('.ground [href*="/up-"][href*="-2-"]').length; });
     assert.equal(grown, await T.evaluate(() => state.tiles.filter((t) => t.res >= 0 && t.num).length));

@@ -24,7 +24,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:8088/', shots = process.a
     const on = () => page.evaluate(() => !!document.fullscreenElement), lit = key => key.getAttribute('aria-pressed');
     // Every key of the bar is whole, on one line and inside the map.
     const keys = await page.locator('.mapViewBar button:visible').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(), m = b.closest('.map').getBoundingClientRect(); return { name: b.textContent, y: Math.round(r.y), tall: r.height, inside: r.left >= m.left && r.right <= m.right, whole: b.scrollWidth <= b.clientWidth + 1 }; }));
-    assert.equal(keys.length, phone ? 4 : 3, JSON.stringify(keys));
+    assert.equal(keys.length, phone ? 3 : 2, JSON.stringify(keys));
     assert(keys.every(k => k.inside && k.whole && k.tall >= 40 && k.y === keys[0].y), JSON.stringify(keys));
     if (shots) await page.screenshot({ path: shots + '/display-' + kind + '-' + width + '.png' });
     await full.click();
@@ -46,6 +46,20 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:8088/', shots = process.a
       }
       if (shots && kind !== 'lock') await page.screenshot({ path: shots + '/display-' + kind + '-note.png' });
     }
+    // While a place is chosen "취소" takes the corner of these keys: nothing may lie under it, and the places stand out.
+    await page.evaluate(() => { let s; do { s = Catan.start('classic', 3); s.players.forEach(p => { p.ai = true; }); for (let i = 0; i < 900 && !(s.phase === 'turn' && s.turn === 0 && s.rolled); i++) Catan.play(s, Catan.ai(s)); s.players[0].hand = [5, 5, 5, 5, 5]; } while (!Catan.choices(s).some(a => a[0] === 'road')); s.players[0].ai = false; state = s; selected = 'road'; render(); });
+    const back = page.locator('#mapNavigation button:visible').first();
+    await back.waitFor();
+    assert(await back.evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
+    assert.deepEqual([await full.isVisible(), await wide.isVisible()], [false, false]);
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#board .dusk').length, document.querySelectorAll('#board .halo').length > 0]), [1, true]);
+    await back.click();
+    assert(await full.isVisible());
+    assert.equal(await page.locator('#board .dusk').count(), 0);
+    // Animals come to the lands that have grown, on a screen with room for them.
+    const lives = grown => page.evaluate(grown => { state.tiles.forEach(t => { if (t.res >= 0) t.grown = grown; }); CatanLife.clear(); render(); return document.querySelectorAll('.tvLife > *').length; }, grown);
+    const few = await lives(0), many = await lives(25);
+    assert(width < 700 ? few && many === few : many >= few + 10, width + ': ' + few + ' → ' + many);
     assert.deepEqual(errors, []);
     console.log(kind, width + '×' + height, 'full screen and long side passed');
     await page.close();
