@@ -126,7 +126,12 @@ function outlook(face){
   const pos=rank.indexOf(game.turn);
   return '배치 후 '+counts[game.turn]+'개 · '+(pos<0?'동수 제외':pos>=casino.notes.length?'지급권 밖':(pos+1)+'위 · '+money(casino.notes[pos]))+' 예상';
 }
-let lastPhase,rolling=false,stillAt=0,throwNo=0,strength=0,moveEnd=0,choosing=0,marked=-1,counted=null;
+let lastPhase,rolling=false,stillAt=0,throwNo=0,strength=0,moveEnd=0,choosing=0,marked=-1,counted=null,moveNo=0;
+// The light on one casino, the others in the dark; -1 is light for all.
+function aimAt(face){
+  document.querySelectorAll('#casinos .casino').forEach((e,f)=>e.classList.toggle('aim',f===face));
+  $('casinos').classList.toggle('aiming',face>=0);
+}
 const parts=new WeakMap();
 const keep=(node,sign)=>node&&parts.get(node)===sign;
 // A number was chosen: its dice rise and its casino shines for a moment, then go() puts them there.
@@ -135,7 +140,7 @@ function choose(face,go,ms){
   const at=game,n=game.roll.filter(v=>v===face).length,felt=$('dice');
   clearTimeout(timer);marked=face;if(MODE)$('status').textContent='';
   VegasDice.mark(felt,face+1);
-  document.querySelector('.casino[data-face="'+face+'"]')?.classList.add('aim');$('casinos').classList.add('aiming');
+  aimAt(face);
   felt.append(Object.assign(document.createElement('p'),{className:'vdSum',textContent:(face+1)+'번 × '+n}));
   VegasDice.sound('chosen');
   const no=choosing=setTimeout(()=>{if(choosing!==no)return;choosing=0;if(at===game)go();},ms);
@@ -174,7 +179,7 @@ function render(){
     const sign=JSON.stringify([c.notes,c.counts,settled,settled&&c.winners,active&&qty,game.players.map((p,i)=>name(i))]);
     replace($('casinos'),f,sign,()=>drawCasino(c,f,qty,active,settled)).classList.remove('aim');
   });
-  if(!choosing)$('casinos').classList.remove('aiming');
+  if(!choosing){moveNo++;$('casinos').classList.remove('aiming');}
   while($('casinos').children.length>6)$('casinos').lastChild.remove();
   game.players.forEach((p,i)=>{
     const node=replace($('seats'),i,[name(i),p.left,!MODE&&p.level].join('/'),()=>drawSeat(p,i));
@@ -183,6 +188,10 @@ function render(){
     if(node.dataset.bills!==sign){node.dataset.bills=sign;fillPurse(i,p.bills);}
   });
   while($('seats').children.length>game.players.length)$('seats').lastChild.remove();
+  // The key beside the felt comes and goes before the dice are laid: it changes how wide the felt is, and dice that had
+  // just stopped used to jump to other places.
+  const a=$('action');a.hidden=!settled&&(game.turn!==0||game.phase!=='roll');
+  if(online)a.hidden=game.phase!=='over'&&!(game.phase==='settled'&&myTurn());
   felt.classList.toggle('rolling',rolling);
   const pickable=!MODE&&game.phase==='place'&&(online?myTurn()&&g.turn===game.turn:!game.turn),feltKey=rollKey+'/'+pickable+(game.phase==='roll'?game.players[game.turn].left:'');
   if(felt.dataset.lying!==feltKey){
@@ -212,17 +221,17 @@ function render(){
   let travel=0;
   if(moved){
     const stack=document.querySelectorAll('.casino')[moved.f].querySelectorAll('[data-stack="'+moved.i+'"] .vegas-held'),to=[...stack].slice(-moved.n);
-    // A friend's choice arrives with the move already made: it is shown first here.
+    // A friend's choice arrives with the move already made: it is shown first here. Their casino keeps its light until
+    // the last one lies: the lights of all six changing at the start made the start stumble.
+    const lights=++moveNo;aimAt(moved.f);
     const wait=told?0:500;
-    travel=VegasDice.carry(old,{value:moved.f+1,to,home:document.querySelectorAll('#seats .seat')[moved.i].getBoundingClientRect(),wait,step:Math.min(260,GameSpeed.ms(MODE?90:60)),ms:Math.max(280,Math.min(3000,GameSpeed.ms(MODE?750:560)))});
+    travel=VegasDice.carry(old,{value:moved.f+1,to,home:document.querySelectorAll('#seats .seat')[moved.i].getBoundingClientRect(),wait,step:Math.min(260,GameSpeed.ms(MODE?80:55)),ms:Math.max(320,Math.min(3400,GameSpeed.ms(MODE?860:680))),done:()=>lights===moveNo&&aimAt(-1)});
     moveEnd=performance.now()+travel;
     const hand=felt.querySelector('.vdHand');
     if(hand&&!stillMotion())hand.animate([{opacity:0},{opacity:1}],{duration:220,delay:Math.max(0,travel-220),fill:'backwards'});
   }
   felt.setAttribute('aria-label',game.phase==='roll'?'손에 든 주사위 '+game.players[game.turn].left+'개':rolling?'주사위 굴리는 중':'굴린 눈 '+game.roll.map(v=>v+1).join(', '));
   write($('last'),(storageError?'저장 공간 사용 불가 · ':'')+(online?g.log[0]?.msg||'':game.message));
-  const a=$('action');a.hidden=!settled&&(game.turn!==0||game.phase!=='roll');
-  if(online)a.hidden=game.phase!=='over'&&!(game.phase==='settled'&&myTurn());
   a.textContent=game.phase==='over'?'최종 순위':settled?'다음 라운드':'주사위 굴리기';
   a.classList.toggle('rollKey',!settled&&!a.hidden);
   if(a.matches('.rollKey'))a.append(Object.assign(document.createElement('small'),{textContent:'꾹 눌러 흔들고 놓기'}));

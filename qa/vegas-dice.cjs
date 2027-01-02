@@ -27,7 +27,12 @@ const base = process.env.GAME_URL || "http://127.0.0.1:8088/";
     assert.deepEqual([thrown.phase, thrown.busy, thrown.open, thrown.told], ["place", true, 0, "주사위 굴리는 중"]);
     assert.equal(thrown.dice, thrown.roll);
     assert.deepEqual([thrown.hidden, thrown.flying], [true, 1]);
+    // Where they stop is where they stay: nothing lays them again afterwards.
+    const places = () => page.evaluate(() => [...document.querySelectorAll("#dice .vdSpot")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.x) + "," + Math.round(r.y); }).join(" "));
+    const aimed = await places();
     await page.waitForFunction(() => !VegasDice.busy);
+    await page.waitForTimeout(150);
+    assert.equal(await places(), aimed, "the dice jumped after they had stopped");
     assert.equal(await page.locator("#dice .roll-pick").count(), 8);
     assert(await page.locator(".casino:enabled").count());
     // They stay as they stopped: big enough to touch, none on another, and where they were after the page is opened again.

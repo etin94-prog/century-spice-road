@@ -67,8 +67,9 @@ const VegasDice=(()=>{
   // How each number sits on the cube, and the turn that brings it to the front.
   const SEAT=[rotY(0),rotX(90),rotY(90),rotY(-90),rotX(-90),rotY(180)],FRONT=[[0,0],[-90,0],[0,-90],[0,90],[90,0],[0,180]],TILT=rotX(21);
   // Draws a die of the given edge with its middle at x, y. ax and ay: how far it still has to turn to show its number.
-  function draw(g,k,{x,y,size,value,player,turn=0,ax=0,ay=0,lit=false}){
-    const set=paint(player),[fx,fy]=FRONT[value-1],m=mul(mul(TILT,rotZ(turn)),mul(rotX(fx+ax),rotY(fy+ay))),seen=[];
+  // tip: the same over its edges, in the direction head (0 up, then clockwise). lit: how bright its rim shines, 0-1.
+  function draw(g,k,{x,y,size,value,player,turn=0,ax=0,ay=0,tip=0,head=0,lit=0}){
+    const set=paint(player),[fx,fy]=FRONT[value-1],lean=mul(TILT,rotZ(turn)),over=tip?mul(mul(rotZ(head),rotX(tip)),rotZ(-head)):null,m=mul(over?mul(lean,over):lean,mul(rotX(fx+ax),rotY(fy+ay))),seen=[];
     for(let n=0;n<6;n++){const f=mul(m,SEAT[n]);if(f[2][2]>.02)seen.push([n,f]);}
     const put=(image,f,edge)=>{
       const [u,v,w]=f,z=size*edge*k/SIDE,h=size/2;
@@ -87,7 +88,7 @@ const VegasDice=(()=>{
       const [u,v,w]=mul(m,SEAT[value-1]),h=size/2;
       if(w[2]<.3)return;
       g.setTransform(u[0]*k,u[1]*k,v[0]*k,v[1]*k,(x+w[0]*h)*k,(y+w[1]*h)*k);
-      g.lineWidth=size*.07;g.strokeStyle='#ffdf6e';g.beginPath();g.roundRect(-h,-h,size,size,size*.17);g.stroke();
+      g.globalAlpha=alpha*Math.min(1,+lit);g.lineWidth=size*.07;g.strokeStyle='#ffdf6e';g.beginPath();g.roundRect(-h,-h,size,size,size*.17);g.stroke();g.globalAlpha=alpha;
     }
   }
   // How many dots of the screen one length of this page covers: the shared screen enlarges it.
@@ -198,24 +199,39 @@ const VegasDice=(()=>{
     const g=shade.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,32);l.addColorStop(0,'#000b');l.addColorStop(.55,'#0006');l.addColorStop(1,'#0000');g.fillStyle=l;g.fillRect(0,0,64,64);
     return shade;
   };
+  let halo;
+  const glow=()=>{
+    if(halo)return halo;
+    halo=document.createElement('canvas');halo.width=halo.height=64;
+    const g=halo.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,32);l.addColorStop(0,'#ffd75e');l.addColorStop(.5,'#ffd75e88');l.addColorStop(1,'#ffd75e00');g.fillStyle=l;g.fillRect(0,0,64,64);
+    return halo;
+  };
   // A canvas over the page on which each(time) draws until it returns false. Only what was drawn is wiped again.
-  function sky(each,parent){
+  // settle: whatever starts to move has often just changed the page, and the browser is late with its next pictures. So
+  // the clock stands, with everything drawn where it is, until the pictures come evenly (at most this long).
+  function sky(each,parent,settle=0){
     const box=document.createElement('canvas'),[wide,high]=VIEW.size(),k=Math.min(density(),Math.sqrt(2200000/(wide*high)));
     box.className='vdFly';box.setAttribute('aria-hidden','true');
     box.width=Math.round(wide*k);box.height=Math.round(high*k);box.style.width=wide+'px';box.style.height=high+'px';
-    const g=box.getContext('2d');let frame=0,last=0,now=0,seen=0,used=[];
+    const g=box.getContext('2d');let frame=0,last=0,now=0,seen=0,used=[],even=0,born=0;
     const api={box,end(){cancelAnimationFrame(frame);box.remove();},
-      put(d,{x=d.x,y=d.y,z=1,up=0,alpha=1,dim=1,...turn}){
+      // Anything else: paint(g) draws in lengths of the page inside this rect.
+      free(x,y,w,h,paint){g.setTransform(k,0,0,k,0,0);g.globalAlpha=1;paint(g);used.push([x*k,y*k,w*k,h*k]);},
+      put(d,{x=d.x,y=d.y,z=1,up=0,alpha=1,dim=1,halo=0,...turn}){
         const size=d.size*z,r=size*1.05;
         g.setTransform(1,0,0,1,0,0);g.globalAlpha=alpha*dim;
         const w=size*1.24*k,sx=(x+up*.25)*k,sy=(y+size*.2+up*.3)*k;
         g.drawImage(shadow(),sx-w/2,sy-w*.36,w,w*.72);
+        if(halo>.01){const l=size*2*k;g.globalAlpha=alpha*halo;g.drawImage(glow(),x*k-l/2,(y-up)*k-l/2,l,l);used.push([x*k-l/2,(y-up)*k-l/2,l,l]);}
         g.globalAlpha=alpha;draw(g,k,{x,y:y-up,size,value:d.value,player:d.player,turn:d.turn,...turn});
         used.push([(x-r)*k,(y-up-r)*k,2*r*k,2*r*k],[sx-w/2,sy-w*.36,w,w*.72]);
       }};
     const step=t=>{
       // A screen that stumbles loses time, not a piece of the way: nothing ever jumps.
-      if(seen++>1)now+=Math.min(t-last,36);
+      const gap=t-last;
+      if(!seen++)born=t;
+      else if(settle){even=gap<24?even+1:0;if(even>2||t-born>settle)settle=0;}
+      else now+=Math.min(gap,36);
       last=t;
       g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;
       for(const [a,b,c,d] of used)g.clearRect(a-2,b-2,c+4,d+4);
@@ -234,25 +250,66 @@ const VegasDice=(()=>{
 
   let live=null;
   const cut=()=>live?.end();
-  // Height over the table in the course of a throw (0-1): one flight and ever smaller bounces. Then they roll.
-  const HOPS=[[0,.27,1],[.27,.43,.4],[.43,.53,.15],[.53,.59,.05]],ROLLS=.5;
+  // A throw, in parts of its time (0-1): one flight and a small bounce, then from AIR on they roll.
+  const AIR=.38,HOPS=[[0,.25,1],[.25,AIR,.2]];
   const height=u=>{for(const [a,b,h] of HOPS)if(u>=a&&u<b){const t=(u-a)/(b-a);return 4*h*t*(1-t);}return 0;};
-  // A rolling cube hangs on its sides and falls over its edges.
-  const tumble=(deg,much)=>deg-much*Math.sin(4*deg*RAD)/4/RAD;
+  // How a cube rolls to its end, reckoned once: it slows down climbing over an edge and falls onto the next side, loses
+  // some of its swing with every side it lands on, and when that no longer carries it over, it rocks back and lies.
+  // at: how far it still has to turn, for every part of the time; hits: when a side meets the table, and how hard.
+  const STEPS=240,PULL=9000;
+  let ways;
+  function way(swing){
+    const dt=1/3000,path=[],hits=[];let a=0,w=swing,t=0,rocks=0;
+    const fall=(x,v)=>v-PULL*(Math.cos(x*RAD)-Math.sin(x*RAD))*dt;
+    while(t<3){
+      const side=Math.floor(a/90+1e-9)*90;
+      if(!rocks){
+        w=fall(a-side,w);const b=a+w*dt;t+=dt;
+        if(b<side+90){a=b;path.push(a);continue;}
+        a=side+90;hits.push([t,Math.min(1,w/swing)]);w*=.72;path.push(a);
+        if(w*w/2<PULL*(Math.SQRT2-1)/RAD){rocks=-1;w*=.82;}
+      }else{
+        // On its last side: up on one edge, back, a little less on the other edge, and still.
+        if(w<45)break;
+        let x=0,v=w;rocks=-rocks;
+        do{v=fall(x,v);x+=v*dt;t+=dt;path.push(a+rocks*Math.max(0,x));}while(x>0);
+        hits.push([t,Math.min(.35,-v/swing)]);w=-v*.5;
+      }
+    }
+    const roll=1-AIR,fly=swing*t/roll,at=Float32Array.from({length:STEPS+1},(_,i)=>{
+      const u=i/STEPS;
+      return (u<AIR?(u-AIR)*fly:path[Math.min(path.length-1,Math.floor((u-AIR)/roll*path.length))]||0)-a;
+    });
+    at[STEPS]=0;
+    return {at,hits:hits.map(([x,hard])=>[AIR+x/t*roll,hard])};
+  }
+  const along=(at,u)=>{const x=Math.min(1,Math.max(0,u))*STEPS,i=Math.min(STEPS-1,Math.floor(x));return at[i]+(at[i+1]-at[i])*(x-i);};
+  // A turn of the cube in lengths of its edge: without slipping at the end, skidding a little when it has just landed.
+  const travel=deg=>Math.sign(deg)*3.9*(1-Math.exp(-Math.abs(deg)/420));
   // spots: the dice as they will lie (lay). from: rects they leave (the hand), or one rect (a seat). area: the table, a
   // rect of the window they may cross. ms: how long they roll. landed(last): called as each one stops.
   // Returns {done, still}: done resolves when all lie; they then are exactly where the spots are.
   function roll({spots,area,from,ms=1400,parent,landed}){
     cut();rest();
     const n=spots.length,quiet=calm(),starts=Array.isArray(from)?from:[],one=Array.isArray(from)?null:from;
-    const order=spots.map((_,i)=>i).sort(()=>Math.random()-.5),dice=lift(spots).map((d,k)=>{
-      const r=starts[k]||one,time=ms*(n>1?.72+.28*order.indexOf(k)/(n-1):1),side=Math.random()<.5?-1:1;
-      return {...d,time,ax0:r?r.left+r.width/2:area.left+area.width/2,ay0:r?r.top+r.height/2:area.top+area.height,
+    ways??=[1840,1900,1960,2020,2080,2140].map(way);
+    const order=spots.map((_,i)=>i).sort(()=>Math.random()-.5),lying0=lift(spots),cx=lying0.reduce((t,d)=>t+d.x,0)/n,cy=lying0.reduce((t,d)=>t+d.y,0)/n,dice=lying0.map((d,k)=>{
+      const r=starts[k]||one,time=ms*(n>1?.76+.24*order.indexOf(k)/(n-1):1),side=Math.random()<.5?-1:1,{at,hits}=ways[Math.floor(Math.random()*ways.length)];
+      const ax0=r?r.left+r.width/2:area.left+area.width/2,ay0=r?r.top+r.height/2:area.top+area.height,far=Math.hypot(d.x-ax0,d.y-ay0)||1;
+      // They roll apart: each in the one of its four directions that leads away from the others and from the hand, and
+      // for which there is table enough.
+      const length=-travel(along(at,AIR))*d.size,edge=d.size*.6;let best=null;
+      for(const head of [0,90,180,270]){
+        const a=(head+d.turn)*RAD,dx=Math.sin(a),dy=-Math.cos(a),x=d.x-dx*length,y=d.y-dy*length;
+        const out=Math.max(0,area.left+edge-x,x-area.left-area.width+edge)+Math.max(0,area.top+edge-y,y-area.top-area.height+edge);
+        const good=((d.x-cx)*dx+(d.y-cy)*dy)/d.size+((d.x-ax0)*dx+(d.y-ay0)*dy)/far+Math.random()*.6-out/d.size*3;
+        if(!best||good>best.good)best={good,head,dx,dy,x,y};
+      }
+      const reach=Math.hypot(best.x-ax0,best.y-ay0),push=Math.min(reach*1.4,(travel(along(at,AIR+.02))-travel(along(at,AIR)))/.02*AIR*d.size);
+      return {...d,...best,time,at,hits:hits.slice(),ax0,ay0,push,
         big:Math.max(1.15,Math.min(2.3,area.height*some(.24,.3)/d.size)),small:starts[k]?starts[k].width/ROOM/d.size:.4,
-        // Over a point in the open table, then back to where it comes to lie.
-        mx:area.left+area.width*(.1+.8*(order.indexOf(k)+Math.random())/n),my:area.top+area.height*some(.25,.55),up:Math.min(area.height*.2,d.size*1.3),
-        spinX:-some(1150,1500),spinY:side*some(500,820),knocks:HOPS.map(h=>h[1]),side:null,beat:0,down:false};
-    });
+        up:Math.min(area.height*.2,d.size*1.3),spinX:-some(200,420),spinY:side*some(260,520),knocks:HOPS.map(h=>h[1]),beat:0,down:false,endX:d.x,endY:d.y};
+    }).sort((a,b)=>a.time-b.time); // those that lie are drawn below those that still roll
     let finish;const done=new Promise(ok=>finish=ok);
     const job={end(){if(live!==job)return;live=null;clearTimeout(late);air.end();finish();}};
     const late=setTimeout(()=>job.end(),ms*2+2500);
@@ -265,18 +322,22 @@ const VegasDice=(()=>{
         if(quiet){
           // Less motion: the dice stay where they are and only their numbers run, then stop one after another.
           if(u<1&&t-d.beat>85){d.beat=t;d.face=1+Math.floor(Math.random()*6);}
-          to.put(u<1?{...d,value:d.face||1}:d,{});
+          to.put({...d,x:d.endX,y:d.endY,value:u<1?d.face||1:d.value},{});
         }else{
-          const g=1-Math.pow(1-u,2.5),h=height(u),w=(1-g)*(1-g),m=2*g*(1-g),much=.72*Math.min(1,Math.max(0,(u-.3)/.3)),ax=tumble(d.spinX*Math.pow(1-u,2),much),ay=d.spinY*Math.pow(Math.max(0,1-u/.72),2);
+          const tip=along(d.at,u),h=height(u),spin=Math.pow(Math.max(0,1-u/(AIR+.04)),2);let x,y;
+          if(u<AIR){
+            // A bow from the hand to where it starts to roll, already in that direction and as fast.
+            const s=u/AIR,s2=s*s,s3=s2*s,p=2*s3-3*s2+1,q=s3-2*s2+s,r=3*s2-2*s3,o=s3-s2;
+            x=p*d.ax0+q*(d.x-d.ax0)*1.5+r*d.x+o*d.push*d.dx;y=p*d.ay0+q*(d.y-d.ay0)*1.5+r*d.y+o*d.push*d.dy;
+          }else{const left=travel(tip)*d.size;x=d.endX+d.dx*left;y=d.endY+d.dy*left;}
           // On its edge a cube stands higher than on its side.
-          const edge=d.size*.16*Math.abs(Math.sin(2*ax*RAD))*(much/.72);
-          to.put(d,{x:w*d.ax0+m*d.mx+g*g*d.x,y:w*d.ay0+m*d.my+g*g*d.y,up:d.up*h+edge,z:(1+(d.big-1)*Math.min(1,h+m*.9))*(d.small+(1-d.small)*Math.min(1,u/.16)),dim:Math.min(1,u/.1)*(1-.6*h),ax,ay});
-          if(u>=d.knocks[0]){const k=HOPS.length-d.knocks.length;d.knocks.shift();play('land',{gain:[.8,.45,.25,.14][k],pan,pitch:some(-3,3)});}
-          const side=Math.round(ax/90);
-          if(u>ROLLS&&d.side!==null&&side!==d.side)play('tip',{gain:.2+.35*u,pan,pitch:some(-2,2)});
-          d.side=side;
+          const on=((tip%90)+90)%90*RAD,edge=u<AIR?0:d.size*.38*(Math.sin(on)+Math.cos(on)-1);
+          to.put(d,{x,y,up:d.up*h+edge,z:(1+(d.big-1)*h)*(d.small+(1-d.small)*Math.min(1,u/.16)),dim:Math.min(1,u/.1)*(1-.6*h),tip,head:d.head,ax:d.spinX*spin,ay:d.spinY*spin});
+          if(u>=d.knocks[0]){const k=HOPS.length-d.knocks.length;d.knocks.shift();play('land',{gain:[.8,.35][k],pan,pitch:some(-3,3)});}
+          // Every side that meets the table is heard as hard as it falls.
+          if(d.hits.length&&u>=d.hits[0][0]){const [,hard]=d.hits.shift();play('tip',{gain:.12+.6*hard,pan,pitch:some(-2,2)});}
         }
-        if(u>=1&&!d.down){d.down=true;lying++;play('tip',{gain:.5,pan,pitch:some(-4,-1)});landed?.(lying===n);if(lying===n&&!landed)buzz(30);}
+        if(u>=1&&!d.down){d.down=true;lying++;if(quiet)play('tip',{gain:.5,pan,pitch:some(-4,-1)});landed?.(lying===n);if(lying===n&&!landed)buzz(30);}
       }
       if(lying===n){job.end();return false;}
     },parent);
@@ -284,14 +345,17 @@ const VegasDice=(()=>{
     return {done,still:ms};
   }
 
-  // old: dice lifted off the felt (lift). to: the small dice they become, as many as were chosen; each is hidden until its
-  // own arrives. home: where the others are collected (a rect). wait: how long all of them stay first.
-  // Returns how long it takes until the last one lies.
-  function carry(old,{value,to,home,wait=0,step=90,ms=620}){
-    const mine=old.filter(d=>d.value===value).map((d,i)=>({...d,lit:true,el:to[i],r:to[i]?.getBoundingClientRect(),start:wait+i*step})).filter(d=>d.el),others=old.filter(d=>d.value!==value);
-    const away=ms*.6,all=calm()?wait:wait+Math.max(away,(mine.length-1)*step+ms);
-    let over=false;const finish=()=>{if(over)return;over=true;air.end();mine.forEach(land);};
-    const land=d=>{if(d.down)return;d.down=true;d.el.style.removeProperty('visibility');};
+  // old: dice lifted off the felt (lift), chosen ones as mark shows them. to: the small dice they become, as many as were
+  // chosen; each is hidden until its own arrives. home: where the others are collected (a rect). wait: how long all of
+  // them stay first. done: called when the last one lies. Returns about how long that takes.
+  const SETTLE=300,MELT=150;
+  function carry(old,{value,to,home,wait=0,step=90,ms=620,done}){
+    const mine=old.filter(d=>d.value===value).map((d,i)=>({...d,el:to[i],r:to[i]?.getBoundingClientRect(),start:wait+i*step})).filter(d=>d.el),others=old.filter(d=>d.value!==value);
+    const away=ms*.6,all=calm()?wait:wait+Math.max(away,(mine.length-1)*step+ms+MELT);
+    let over=false;const finish=()=>{if(over)return;over=true;air.end();mine.forEach(land);done?.();};
+    const land=d=>{d.el.style.removeProperty('visibility');};
+    // No start, no stop and no change of speed that could be seen as one.
+    const glide=u=>u*u*u*(u*(u*6-15)+10);
     mine.forEach(d=>{d.el.style.visibility='hidden';});
     const air=sky((t,on)=>{
       for(const d of others){
@@ -299,16 +363,18 @@ const VegasDice=(()=>{
         if(u<1)on.put(d,{x:d.x+(home.left+home.width/2-d.x)*e,y:d.y+(home.top+home.height/2-d.y)*e,z:1-.75*e,alpha:.45*(1-e)});
       }
       for(const d of mine){
-        if(d.down)continue;
-        const u=Math.max(0,Math.min(1,(t-d.start)/(all===wait?1:ms))),e=u*u*(3-2*u),h=4*e*(1-e),x=d.r.left+d.r.width/2,y=d.r.top+d.r.height/2,end=d.r.width/d.size;
-        if(u>=1){land(d);play('set',{gain:.7,pan:(x/innerWidth-.5)*.8,pitch:some(-1.5,1.5)});continue;}
-        on.put(d,{x:d.x+(x-d.x)*e,y:d.y+(y-d.y)*e,up:8*(1-e)+h*Math.min(90,40+Math.hypot(x-d.x,y-d.y)*.16),z:1.14+(end-1.14)*e+h*.16,dim:1-.5*h,ay:-360*(1-e)*(u>0),turn:d.turn*(1-e),lit:u<.9});
+        const past=t-d.start-ms;
+        if(past>=MELT)continue;
+        const u=Math.max(0,Math.min(1,(t-d.start)/(all===wait?1:ms))),e=glide(u),h=Math.sin(Math.PI*e),x=d.r.left+d.r.width/2,y=d.r.top+d.r.height/2,end=d.r.width/d.size;
+        if(u>=1&&!d.down){d.down=true;land(d);play('set',{gain:.7,pan:(x/innerWidth-.5)*.8,pitch:some(-1.5,1.5)});}
+        // It leans into its way, and melts into the small die that lies on the card.
+        on.put(d,{x:d.x+(x-d.x)*e,y:d.y+(y-d.y)*e,up:8*(1-e)+h*Math.min(70,24+Math.hypot(x-d.x,y-d.y)*.12),z:1.14+(end-1.14)*e+h*.1,dim:1-.5*h,ax:16*h,turn:d.turn*(1-e),lit:1-e*e,halo:Math.max(0,1-e*3),alpha:past>0?1-past/MELT:1});
       }
       if(t>all){finish();return false;}
-    });
+    },null,calm()?0:SETTLE);
     air.box.classList.add('carry');
     setTimeout(finish,all*2+1500);
-    return all;
+    return all+(all===wait?0:60);
   }
   return {set bus(to){bus=to;},set view(to){VIEW=to;},sound:play,die,paint,hand,shake,rest,lay,mark,lift,roll,carry,sky,cut,get busy(){return !!live;},get since(){return shaking?.since||0;},get shaking(){return !!shaking;}};
 })();
