@@ -91,10 +91,12 @@ const CatanCards=(()=>{
     return `<span class="ccFace tt-card tt-tilt"${n>1?` data-stack="${Math.min(3,n-1)}"`:''}><span class="ccArt">${art}</span><span class="ccName"${name.replace(/\s/g,'').length>3?' data-long':''}><span>${name}</span></span></span>${extra}`+(n==null?'':`<b class="ccCount" aria-hidden="true">${n}</b>`);
   }
   // A resource card (or a stack of them). `n` is the count held; null hides the badge.
+  const goods=['wood','brick','wool','grain','ore','cloth','paper','coin'];
   function resource(r,name,n,tag='div'){
     sprite();
     const scenery=r<5?tableTheme.terrain(r):'art/table-themes/terrain-'+(r%6)+'.webp';
-    const picture=tableTheme.theme==='original'&&r>=5?art('ccRes'+r,'ccPic'):print(tableTheme.art(scenery,2,r),'ccPic');
+    const own=tableTheme.theme==='original'&&CatanLook.picture('card-'+goods[r]);
+    const picture=own?print(own,'ccPic'):tableTheme.theme==='original'&&r>=5?art('ccRes'+r,'ccPic'):print(tableTheme.art(scenery,2,r),'ccPic');
     const card=el(tag,'ccCard',faceHTML(picture+tableTheme.portrait(r)+tableTheme.prop(r),name,n));
     card.dataset.res=r;
     if(n===0)card.classList.add('ccEmpty');
@@ -104,7 +106,8 @@ const CatanCards=(()=>{
   function emblemCard(kind,title,n,{fresh=0,label}={}){
     sprite();
     const [ink,band]=emblems[kind], index=Object.keys(emblems).indexOf(kind);
-    const card=el('div','ccCard ccDev',faceHTML(print(tableTheme.art('art/table-themes/terrain-'+(index%6)+'.webp',1,index),'ccPic')+tableTheme.portrait(index+3)+tableTheme.prop(index)+art('ccEm-'+kind,'ccEmblem'),title,n,fresh?'<i class="ccFresh" aria-hidden="true">새</i>':''));
+    const own=tableTheme.theme==='original'&&CatanLook.picture('dev-'+kind);
+    const card=el('div','ccCard ccDev',faceHTML(own?print(own,'ccPic'):print(tableTheme.art('art/table-themes/terrain-'+(index%6)+'.webp',1,index),'ccPic')+tableTheme.portrait(index+3)+tableTheme.prop(index)+art('ccEm-'+kind,'ccEmblem'),title,n,fresh?'<i class="ccFresh" aria-hidden="true">새</i>':''));
     card.style.setProperty('--cc-ink',ink);card.style.setProperty('--cc-band',band);
     card.setAttribute('role','img');card.setAttribute('aria-label',label||title+' '+n+'장');
     return card;
@@ -114,8 +117,9 @@ const CatanCards=(()=>{
   // `caption` is only shown for the hidden hand, where the pile stands for cards in hand.
   function pile(count,label,tint,caption=''){
     sprite();
+    const own=tableTheme.theme==='original'&&CatanLook.picture(/발전|진보/.test(label)?'dev-back':'card-back');
     const card=el('div','ccCard ccPile',count
-      ?`<span class="ccFace ccBack tt-pile">${tableTheme.theme==='original'?art('ccBack','ccPic'):print(tableTheme.variant(2),'ccPic')}</span><b class="ccCount" aria-hidden="true">${count}</b>`
+      ?`<span class="ccFace ccBack tt-pile">${own?print(own,'ccPic'):tableTheme.theme==='original'?art('ccBack','ccPic'):print(tableTheme.variant(2),'ccPic')}</span><b class="ccCount" aria-hidden="true">${count}</b>`
       :'<span class="ccSlot"></span>');
     if(caption)card.append(el('small','',caption));
     if(card.lastChild.tagName==='SMALL')card.lastChild.setAttribute('aria-hidden','true');

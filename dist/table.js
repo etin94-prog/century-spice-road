@@ -1,10 +1,19 @@
 "use strict";
 const artOf=c=>c.vp?'order':c.up?'upgrade':sum(c.cost)?'trade':'produce';
+// Every card has a picture of its own, dist/art/century/<name>.webp, once it is painted (tools/century-art.py writes the
+// list in century-prints.js). Until then it borrows one of the old shared scenes.
+const printNames=new Map([...MERCHANTS.map((c,i)=>[c,'merchant-'+String(i).padStart(2,'0')]),...POINTS.map((c,i)=>[c,'order-'+String(i).padStart(2,'0')]),
+  [{cost:[],gain:[2,0,0,0],up:0},'merchant-43'],[{cost:[],gain:[],up:2},'merchant-44']].map(([c,name])=>[printKey(c),name]));
+function printKey(c){const bag=b=>[0,1,2,3].map(t=>b?.[t]||0).join('');return [c.vp||0,c.up||0,bag(c.cost),bag(c.gain)].join('/');}
+function ownPrint(c){
+  const name=tableTheme.theme==='original'&&window.centuryPrints?.names.includes(printNames.get(printKey(c)))&&printNames.get(printKey(c));
+  return name?'art/century/'+name+'.webp?v='+centuryPrints.version:null;
+}
 // Card faces must survive market shifts, JSON restores and action replays.
 function spicePrint(c){
   const art=artOf(c);
   const fingerprint=(c.vp||c.up||0)+[...(c.cost||[]),...(c.gain||[])].reduce((n,v,i)=>n+v*(i+1),0);
-  const image=tableTheme.spice(art,fingerprint);
+  const image=ownPrint(c)||tableTheme.spice(art,fingerprint);
   return {art,fingerprint,image};
 }
 function smallPrint(c,cls){
@@ -300,9 +309,12 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
   }
   if(!rect&&!end){if(a.kind==='order')actionSound('order');return;}
   const order=a.kind==='order';
-  const collectAfter=order?670:0,travelTime=order?830:950;
+  // A merchant comes to the middle of the table and stays there a moment, so that everybody sees who took which card.
+  const reveal=a.kind==='buy'?{rise:520,hold:1150}:null;
+  const collectAfter=order?670:reveal?reveal.rise+reveal.hold:0,travelTime=order?830:reveal?700:950;
   showFlightTurn(actor,lead+pace(collectAfter+travelTime));refreshTurn();
   const layer=el('flightLayer');
+  endFlights();
   const center=(r,defaultY)=>r?[r.left+r.width/2,r.top+r.height/2]:[innerWidth/2,defaultY];
   const from=center(rect,innerHeight/2),to=center(end,actor===mySeat()?innerHeight-32:40);
   // render() has detached the selected card. Carry its original face and dimensions.
@@ -327,13 +339,26 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
     Array.from(row.children).slice(a.i).forEach((card,j)=>{
       const old=following[j],next=card.getBoundingClientRect();
       const frames=old?[{transform:'translate('+(old.left-next.left)+'px,'+(old.top-next.top)+'px)'},{transform:'none'}]:[{opacity:0},{opacity:1}];
-      card.animate(frames,{delay:lead+pace(collectAfter+180),duration:pace(320),fill:'backwards',easing:'ease-out'});
+      card.animate(frames,{delay:lead+pace(reveal?reveal.rise:collectAfter+180),duration:pace(320),fill:'backwards',easing:'ease-out'});
     });
   }
-  const frames=flightFrames(from,to,width,height,1,.62,22);
+  const middle=[innerWidth/2,innerHeight/2],grow=reveal?Math.max(1,Math.min(innerHeight*.62/height,innerWidth*.5/width,2.4)):1;
+  let frames=flightFrames(reveal?middle:from,to,width,height,grow,.62,22);
+  let timing={fill:'both',delay:lead+pace(collectAfter),duration:pace(travelTime),easing:'ease-in-out'};
+  if(reveal){
+    node.style.willChange='auto'; // drawn sharp at the size it grows to
+    const total=reveal.rise+reveal.hold+travelTime,away=(reveal.rise+reveal.hold)/total;
+    const rise=flightFrames(from,middle,width,height,1,grow,16,true).map((f,i)=>({...f,offset:reveal.rise/total*i/12}));
+    frames=[...rise,...frames.map((f,i)=>({...f,offset:away+(1-away)*(i/12)**1.4}))];
+    timing={fill:'both',delay:lead,duration:pace(total),easing:'linear'};
+    const tag=document.createElement('span');
+    tag.className='flightTag';tag.textContent=seatName(actor)+(substitute?' · AI 대행':'')+' · 상인 영입';
+    Object.assign(tag.style,{left:middle[0]+'px',top:middle[1]-height*grow/2+'px'});layer.append(tag);
+    const shown=tag.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.88},{opacity:0}],{fill:'both',delay:lead+pace(reveal.rise*.7),duration:pace(reveal.hold+reveal.rise*.3)});
+    shown.onfinish=shown.oncancel=()=>tag.remove();
+  }
   frames[0].opacity=1;frames[frames.length-3].opacity=1;frames[frames.length-1].opacity=0;
   node.style.transform=frames[0].transform;
-  const timing={fill:'both',delay:lead+pace(collectAfter),duration:pace(travelTime),easing:'ease-in-out'};
   const anim=node.animate(frames,timing);
   if(order&&coin){
     const badge=node.querySelector('.coin');
@@ -361,9 +386,9 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
     token.className='spiceFlight';token.setAttribute('aria-hidden','true');
     token.innerHTML=cube(t)+(gaining?' +':' −')+Math.abs(delta);
     layer.append(token);
-    const origin=from;
+    const origin=reveal?middle:from;
     const cardPoint=[origin[0]+t*6,origin[1]];
-    const delay=order?30+t*35:180+t*55;
+    const delay=reveal?reveal.rise+80+t*70:order?30+t*35:180+t*55;
     const path=flightFrames(gaining?cardPoint:target,gaining?target:cardPoint,token.offsetWidth,token.offsetHeight,1.1,.85,24);
     const amount=stock?.querySelector('b')||stock;
     amount?.animate([{transform:'scale(1)'},{transform:gaining?'scale(1.4)':'scale(.65)',offset:.45},{transform:'scale(1)'}],
@@ -374,6 +399,9 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
     flight.oncancel=()=>token.remove();
   });
 }
+
+// The next move may come while a card is still on its way: that one is home at once.
+function endFlights(){el('flightLayer').getAnimations({subtree:true}).forEach(a=>a.finish());el('flightLayer').replaceChildren();}
 
 // A short swipe remains native scrolling. Holding lifts a card and reveals
 // a reachable landing area even when the player's hand is below the fold.
@@ -392,11 +420,12 @@ function beginGesture(e,x,y){
 }
 function liftGesture(s){
   s.ghost=s.card.cloneNode(true);s.ghost.removeAttribute('data-kind');s.ghost.removeAttribute('data-i');s.ghost.classList.add('lifted');s.ghost.setAttribute('aria-hidden','true');
-  s.zone=document.createElement('div');s.zone.className='dropzone';s.zone.textContent={buy:'여기에 놓아 손패로 가져오기',play:'여기에 놓아 카드 사용',order:'여기에 놓아 주문 달성'}[s.kind];
+  s.zone=document.createElement('div');s.zone.className='dropzone';s.zone.textContent={buy:'위로 올려 놓으면 영입',play:'위로 올려 놓으면 사용',order:'위로 올려 놓으면 달성'}[s.kind];
   s.zone.style.top='max(8px, env(safe-area-inset-top))';
   document.body.append(s.ghost,s.zone);
 }
-function inside(zone,x,y){const r=zone.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;}
+// Lifted upwards is enough, anywhere on the screen; back down where it came from takes nothing.
+const raised=(s,y)=>s.y-y>=Math.min(56,s.y*.5);
 function trackGesture(e,x,y){
   const s=gesture;if(!s)return;
   if(!s.ghost){
@@ -408,7 +437,7 @@ function trackGesture(e,x,y){
   const left=Math.max(4,Math.min(innerWidth-s.ghost.offsetWidth-4,x-45));
   const top=Math.max(4,Math.min(innerHeight-s.ghost.offsetHeight-4,y-s.ghost.offsetHeight-12));
   s.ghost.style.transform='translate('+left+'px,'+top+'px) rotate(-6deg)';
-  s.zone.classList.toggle('armed',inside(s.zone,x,y));
+  s.zone.classList.toggle('armed',raised(s,y));
 }
 function endGesture(e,x,y){
   const s=gesture;if(!s)return;
@@ -418,7 +447,7 @@ function endGesture(e,x,y){
     suppressClick=true;setTimeout(()=>suppressClick=false,350);
     return;
   }
-  const confirm=s.card.isConnected&&s.zone&&inside(s.zone,x,y);
+  const confirm=s.card.isConnected&&s.ghost&&raised(s,y);
   if(s.ghost){if(e.cancelable)e.preventDefault();suppressClick=true;setTimeout(()=>suppressClick=false,350);}
   clearGesture();
   if(confirm){

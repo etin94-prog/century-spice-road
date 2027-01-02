@@ -246,6 +246,7 @@
     }
   };
   document.addEventListener('click',e=>{
+    if(document.documentElement.hasAttribute('data-own-touch'))return; // TV mode asks by itself before it plays
     // A lesson handles incorrect taps itself and expects exactly one tap per step.
     if(document.body.hasAttribute('data-lesson')||document.querySelector('.lesson-card:not([hidden])')){
       if(selected)clear();

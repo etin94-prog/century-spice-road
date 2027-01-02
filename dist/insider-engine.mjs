@@ -1,15 +1,16 @@
+import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=50';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
   TYPES, CONNECTION_TYPES, DIFFICULTIES, DIFFS_BY_ID,
   CHARACTERS, CHARS_BY_ID, CARDS, CARDS_BY_ID,
   PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=22';
+} from './insider-data.mjs?v=34';
 import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=22';
+} from './insider-effects.mjs?v=50';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -24,6 +25,15 @@ export function getWeeklyTarget(state) {
   }
   if (state.characterId === 'plutocrat') {
     base = Math.round(base * 1.70);
+  }
+  // Short runs and strong starting engines face pressure from week one.
+  const pressure = {
+    ape:.54, plutocrat:.63, limitless:.57, crowd:1.88, computer:.84,
+    big_pharma:.58, flies:.25, falling_knife:.25, hand:-.32, black_swan:-.20
+  }[state.characterId] ?? (state.difficultyId==='trainee' ? .14 : state.difficultyId==='junior' ? .025 : .09);
+  if (state.week>=2 || pressure>.20 || pressure<0) {
+    const rampWeeks = ['crowd','computer'].includes(state.characterId) ? 2 : 3;
+    base = Math.round(base * (1 + pressure * Math.min(1,state.week/rampWeeks)));
   }
   if (state.skippedOffers) base = Math.round(base * (1 + state.skippedOffers * 0.22));
   if (state.eventId === 'upturn') {
@@ -76,10 +86,10 @@ export function getActionCost(state, kind) {
   if (kind === 'discard' && state.freeDiscardsLeft > 0) return 0;
   if (kind === 'upgrade' && state.freeUpgradesLeft > 0) return 0;
   if (state.actionsUsedToday === 0) return 0;
-  return state.modCost;
+  return state.modCost + Number(encounter(state).cards);
 }
 
-export function createRun({ seed, characterId = 'insider', difficultyId = 'trainee', sandbox = null } = {}) {
+export function createRun({ quest=0, seed, characterId = 'insider', difficultyId = 'trainee', sandbox = null } = {}) {
   const seedStr = (seed && String(seed).trim()) ? String(seed).trim().toUpperCase() : randomSeedString();
   const rng = new Rng(seedStr);
   const ch = CHARS_BY_ID[characterId] || CHARACTERS[0];
@@ -110,6 +120,7 @@ export function createRun({ seed, characterId = 'insider', difficultyId = 'train
     dayInWeek: 1, // 1..5 (MON..FRI)
     totalDay: 1,
     endless: false,
+    arc:{season:2,veteran:true,relay:true,mode:[1,2].includes(quest)?quest:0,count:0},
     balance: 1000,
     price: 100,
     openPrice: 100,
@@ -252,6 +263,7 @@ export function moveCard(state, fromIdx, toIdx) {
   }
   const [item] = state.queue.splice(fromIdx, 1);
   state.queue.splice(toIdx, 0, item);
+  if(state.arc)state.arc.moved=true;
   return { ok: true, cost };
 }
 
@@ -316,6 +328,7 @@ export function upgradeCard(state, idx) {
     state.actionsUsedToday++;
   }
   const inst = state.queue[idx];
+  inst.enhanced=true;
   inst.bonusTriggers = (inst.bonusTriggers || 0) + 1;
   inst.bonusPct = (inst.bonusPct || 0) + 1;
   return { ok: true, cost };
@@ -329,6 +342,10 @@ export function rotCard(state, idx) {
   state.queue.splice(idx, 1);
   state.deck = state.deck.filter(d => d.uid !== inst.uid);
   state.tokens += 2;
+  if(state.arc){
+    state.arc.rotTypes=[...new Set([...(state.arc.rotTypes||[]),CARDS_BY_ID[inst.cardId].type])];
+    state.arc.count=state.arc.rotTypes.length;
+  }
   return { ok: true, gained: 2 };
 }
 
@@ -338,6 +355,7 @@ export function usePill(state, slotIdx) {
   const def = PILLS_BY_ID[pillId];
   if (!def) return { ok: false };
   const rng = new Rng(state.rngState);
+  if(state.arc && state.characterId==='big_pharma')state.arc.count++;
   state.pills.splice(slotIdx, 1);
   let msg = `[${def.ko}] 사용!`;
 
@@ -445,6 +463,52 @@ export function closeRange(state) {
   return [Math.min(...prices), Math.max(...prices)];
 }
 
+export const RARE_RATES = [25, 50, 75];
+export function rareCandidates(state) {
+  const { groups, comboMask } = detectCombos(state, state.queue);
+  return [
+    new Set(groups.map(g=>g.type)).size >= 2 && 'twins',
+    state.queue.some((c,i)=>comboMask[i] && ['rare','unique'].includes(CARDS_BY_ID[c.cardId]?.rarity)) && 'prism',
+    groups.some(g=>g.end-g.start>=6) && 'line'
+  ];
+}
+
+export const RARE_PLAYS = {
+  "twins": [
+    "쌍둥이 엔진",
+    "서로 다른 타입의 콤보 2개 이상"
+  ],
+  "prism": [
+    "프리즘",
+    "콤보에 희귀·고유 카드 포함"
+  ],
+  "line": [
+    "일곱 별",
+    "같은 타입 콤보 7장 이상 연속"
+  ]
+};
+
+// Credit only the day's positive result, once per recipe per week.
+// Higher tiers require distinct recipes within this run.
+function settleCombo(run, ids, gain) {
+  if (!(gain > 0)) return null;
+  const book = run.rareBook ??= {};
+  const id = ids.find(key => key && book[key] !== run.week);
+  if (!id) return null;
+  const tier = Object.keys(RARE_PLAYS).filter(k=>book[k] || k===id).length;
+  const rate = RARE_RATES[tier-1];
+  const basis = rareBasis(gain, getWeeklyTarget(run));
+  const bonus = Math.round(basis * rate / 100);
+  if (!bonus) return null;
+  book[id] = run.week;
+  return { id, rate, bonus, reduced:basis<gain };
+}
+
+export function investorChain(state) {
+  return state.characterId==='hand' && [3,5].includes(state.dayInWeek) &&
+    state.queue.filter(c=>CARDS_BY_ID[c.cardId]?.type==='investor').length>=2;
+}
+
 export function executeDay(state, mode = 'trade') {
   if (state.phase !== 'market') return { ok: false, reason: '거래 단계가 아님' };
   if (mode === 'skip' && !canSkipDay(state)) return { ok: false, reason: '이번 주는 SKIP 불가' };
@@ -474,6 +538,7 @@ export function executeDay(state, mode = 'trade') {
     state.tokens += getSkipReward(state);
   }
 
+  const candidates = rareCandidates(state);
   // Run full queue
   const { ticks, log, comboCount, marketValueBonus } = resolveQueue(state, mode, rng);
   const queueCashDelta = state.balance - startBalance;
@@ -495,6 +560,46 @@ export function executeDay(state, mode = 'trade') {
     pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
   }
 
+  // Bound runaway compounding before fees and awards, without reducing existing capital.
+  const ceiling=Math.min(1e12,50*getWeeklyTarget(state));
+  const limited=profit>ceiling;
+  if(limited){
+    profit=ceiling;
+    state.balance=startBalance+profit;
+    pctReturn=+((profit/Math.max(1,startBalance))*100).toFixed(2);
+    log.push('일일 기본 수익 상한 적용 +' + ceiling);
+  }
+  const terms=encounter(state);
+  const baseFee=Math.round(Math.max(0,profit)*Math.max(0,terms.fee-12)/100);
+  const fee = Math.round(Math.max(0,profit)*terms.fee/100);
+  if (fee) {
+    state.balance-=fee;
+    profit-=fee;
+    pctReturn=+((profit/Math.max(1,startBalance))*100).toFixed(2);
+    log.push('보스 수수료 −'+fee);
+  }
+  const rarePlay = settleCombo(state, candidates, profit);
+  if (rarePlay) {
+    state.balance += rarePlay.bonus;
+    profit += rarePlay.bonus;
+    pctReturn = +((profit / Math.max(1,startBalance))*100).toFixed(2);
+    log.push(RARE_PLAYS[rarePlay.id][0]+' +$'+rarePlay.bonus);
+  }
+  const campaign = resolveCampaign(state, [
+    mode==='trade' && closePrice>startPrice && profit>0, mode!=='trade', comboCount>0 || investorChain(state)
+  ], profit-(rarePlay?.bonus||0), rarePlay);
+  campaign.fee=fee;
+  settlePact(state,campaign,Math.max(0,fee-baseFee));
+  if(campaign.finisher===1) state.tokens+=2;
+  if(campaign.skill && campaign.route===1) state.tokens+=3;
+  if (campaign.reward) state.tokens+=4;
+  if (campaign.kill) state.tokens+=1;
+  if (campaign.complete) state.tokens+=2;
+  if (campaign.bonus) {
+    state.balance+=campaign.bonus;
+    profit+=campaign.bonus;
+    pctReturn=+((profit/Math.max(1,startBalance))*100).toFixed(2);
+  }
   // End-of-day perks & events
   const payToWork = getPerkCount(state, 'pay_to_work');
   if (payToWork > 0) state.tokens = Math.max(0, state.tokens - 10 * payToWork);
@@ -524,7 +629,21 @@ export function executeDay(state, mode = 'trade') {
   if (state.dayInWeek === 1 || !state.weekLedger) state.weekLedger = [];
   state.weekLedger.push({ day: state.dayInWeek, mode, comboCount, delta: state.balance - startBalance });
 
+  // Each fill changes marked wealth. Round cumulative values so cents telescope.
+  const cards = {};
+  let raw = 0;
+  const marked=()=>Math.round(Math.max(-startBalance,Math.min(ceiling,raw)));
+  for (const t of ticks) {
+    const prior = marked();
+    raw += t.cashDelta;
+    if (mode === 'trade') raw += t.closingShares*t.close - t.openingShares*t.open;
+    if (mode === 'short') raw += boughtShares*(t.open-t.close);
+    t.contribution = marked() - prior;
+    cards[t.cardId] = (cards[t.cardId] ?? 0) + t.contribution;
+  }
+  const net = state.balance - startBalance;
   state.lastReport = {
+    limited, attribution: { cards, other: net - marked(), net },
     mode,
     startBalance,
     endBalance: state.balance,
@@ -534,16 +653,23 @@ export function executeDay(state, mode = 'trade') {
     closePrice,
     shares: state.shares,
     comboCount,
-    marketValueBonus,
+    marketValueBonus, rarePlay, campaign,
     interestEarned,
     ticks,
     log,
   };
 
+  chronicle(state,campaign,state.lastReport);
   // Friday Quota Check vs Mid-week Aftermarket
   if (state.dayInWeek >= 5) {
     const target = getWeeklyTarget(state);
-    const passed = state.balance >= target;
+    const blocked = campaign.required && campaign.hit<campaign.hp;
+    const challenge=mandate(state);
+    const failed=challenge && !challenge.done;
+    if(failed)state.arc.failed=true;
+    const missed=!state.endless && state.week===state.totalWeeks && !!state.arc?.mode && !objective(state).done;
+    if(missed)state.arc.missed=true;
+    const passed = !blocked && !failed && !missed && state.balance >= target;
     let overBonus = 0;
     if (passed && CHARS_BY_ID[state.characterId]?.overachieveBonus) {
       const ratio = state.balance / Math.max(1, target);
@@ -554,7 +680,7 @@ export function executeDay(state, mode = 'trade') {
       week: state.week,
       target,
       balance: state.balance,
-      passed,
+      passed, blocked,
       overBonus,
       clearedRun: passed && !state.endless && state.week >= state.totalWeeks,
     };

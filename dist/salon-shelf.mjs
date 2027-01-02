@@ -1,6 +1,6 @@
 import { games, counts } from "./salon-core.mjs";
 const shelf = document.querySelector("#salon nav");
-const vegas = ["vegas", "라스베가스", "Las Vegas", "주사위를 나눠 여섯 카지노의 상금을 겨루세요.", "order", "2–4"];
+const vegas = ["vegas", "라스베가스", "Las Vegas", "주사위를 나눠 여섯 카지노의 상금을 겨루세요.", "order", "2–5"];
 const cards = [...games.slice(0,7), vegas, ...games.slice(7)].map(([id, name, en, description, , count, family], i) => {
   const link = document.createElement("a");
   link.href = id === "vegas" ? "vegas.html" : "salon.html?game=" + id;

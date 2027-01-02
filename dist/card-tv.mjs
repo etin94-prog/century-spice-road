@@ -2,8 +2,8 @@
 // players, shows only what everyone at the table may see, and sends each phone (tv-pad.html) its own hand and choices
 // through tv-room.js. The rules, the phones' views and all wording about a move come from card-tv-rules.mjs; the table
 // itself is the original game's page, drawn by card-tv-table.mjs.
-import * as T from "./card-tv-rules.mjs?v=4";
-import { openTable, speed, speeds, setSpeed } from "./card-tv-table.mjs?v=5";
+import * as T from "./card-tv-rules.mjs?v=5";
+import { openTable, speed, speeds, setSpeed } from "./card-tv-table.mjs?v=7";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), game = T.games[params.get("game")] ? params.get("game") : null;

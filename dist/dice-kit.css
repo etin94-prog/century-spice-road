@@ -1,0 +1,22 @@
+/* Dice kit, built by sync.py from vegas-dice.css. --die is the edge of a cube. */
+.vd{position:absolute;left:50%;top:50%;width:calc(var(--die)*1.7);height:calc(var(--die)*1.7);margin:calc(var(--die)*-.85) 0 0 calc(var(--die)*-.85);pointer-events:none}
+/* Dice that lie on the felt where they stopped (lay), and the canvas on which they fly. */
+.vdFelt{position:relative!important;display:block!important}
+.vdSpot,button.vdSpot{position:absolute!important;width:calc(var(--die)*1.16)!important;height:calc(var(--die)*1.2)!important;min-width:0!important;min-height:0!important;margin:calc(var(--die)*-.6) 0 0 calc(var(--die)*-.58)!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:visible!important;line-height:0;opacity:1!important}
+.vdShadow{position:absolute;left:0;top:30%;width:100%;height:75%;border-radius:50%;background:radial-gradient(closest-side,#000b,#0006 55%,#0000);pointer-events:none}
+.vdFly{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9980;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.vdFly.carry{pointer-events:none}
+/* The number that was chosen: its dice rise and shine, the others step back, its casino waits. */
+.vdFelt .vd{transition:transform .38s cubic-bezier(.2,.8,.3,1.2),opacity .35s}.vdFelt .vdShadow{transition:opacity .35s}
+.vdSpot.chosen{z-index:2}.vdSpot.chosen .vd{transform:translateY(-8px) scale(1.14)}
+.vdSpot.chosen .vdShadow{left:-45%;top:-30%;width:190%;height:170%;background:radial-gradient(closest-side,#ffd75e,#ffd75e88 50%,#ffd75e00)}
+.vdSpot.left :is(.vd,.vdShadow){opacity:.45}
+.vdSum{position:absolute;left:50%;top:0;z-index:3;translate:-50% -70%;margin:0;padding:3px 16px;border-radius:14px;white-space:nowrap;background:#1b0d0be8;color:#ffe9ae;font:800 clamp(17px,4vmin,26px)/1.25 system-ui,"Malgun Gothic",sans-serif;letter-spacing:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.vdFelt .vd{transition:none}}
+
+/* My dice in the hand, before a roll. */
+.vdIn{position:relative;display:inline-block;flex:none;width:var(--die);height:var(--die)}
+.vdHand{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--die)*.26);touch-action:none}
+.rollKey{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.rollKey.held{translate:0 3px}
+.rolling>*{visibility:hidden}

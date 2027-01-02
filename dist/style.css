@@ -93,7 +93,7 @@ dialog:has(#collection){width:min(900px,100%);max-width:100vw;max-height:100dvh}
 dialog:has(#confirm){width:min(430px,94vw);max-height:92dvh}
 dialog:has(#confirm)::backdrop{background:transparent}
 .actionConfirm{position:static;background:none;padding:0}
-.dropzone{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 18px}
+.dropzone{left:8px;right:8px;padding:8px 12px;font:600 15px/1.3 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mast #latestMove{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;color:#f5ddb1;padding-inline:8px;font-weight:400}
 .mast #latestMove span{white-space:nowrap}
 @media(max-width:520px){.mast{flex-wrap:wrap}.mast #latestMove{order:1;flex:0 0 100%;min-height:22px;height:22px;padding-block:0;border:0}.mast .wordmark{margin-right:auto}}
@@ -127,6 +127,7 @@ button[data-kind]{touch-action:manipulation}
  main>#rival{grid-template-columns:none;grid-template-rows:minmax(0,1fr)}
 }
 #flightLayer{position:fixed;inset:0;z-index:21;contain:strict;overflow:hidden;pointer-events:none;background:transparent}
+#flightLayer .flightTag{position:absolute;translate:-50% calc(-100% - 8px);padding:5px 14px;border-radius:999px;background:#173f36;border:1px solid #ebc881;color:#fff3cc;font:700 16px/1.3 system-ui,sans-serif;white-space:nowrap}
 #flightLayer .flying,#flightLayer .spiceFlight{position:absolute;top:0;left:0;margin:0;pointer-events:none;will-change:transform}
 .marketmat .card{-webkit-tap-highlight-color:transparent}
 #playedCard{position:fixed;inset:0;box-sizing:border-box;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;background:transparent;overflow:hidden;touch-action:manipulation}

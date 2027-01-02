@@ -1,20 +1,22 @@
+import * as Campaign from './insider-campaign.mjs?v=50';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=28';
+} from './insider-data.mjs?v=50';
 import {
-  nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
+  investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
   finishAftermarket, canFinishAftermarket, buyPill, openPerkBox,
+  RARE_PLAYS, RARE_RATES, rareCandidates,
   pickPerk, skipPerkBox, proceedNextWeek, pickConnection,
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=28';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=28';
-import { createInsiderSave } from './insider-save.mjs?v=28';
-import { createTradingAudio } from './insider-audio.mjs?v=28';
+} from './insider-engine.mjs?v=50';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=50';
+import { createInsiderSave } from './insider-save.mjs?v=50';
+import { createTradingAudio } from './insider-audio.mjs?v=50';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -45,23 +47,56 @@ function sprite(sheet, cell, classes, columns = 6, rows = 6) {
   return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % columns * 100 / (columns - 1)}% ${Math.floor(cell / columns) * 100 / (rows - 1)}%"></span>`;
 }
 
+const familyOrder='glitch tool junk authority investor system monkey bird pharma ideology bull bear'.split(' ');
+function familyArt(id,cls=''){
+  const k=Math.max(0,familyOrder.indexOf(id));
+  return '<span aria-hidden="true" class="family-art '+cls+'" style="--fx:'+(k%4*100/3)+'%;--fy:'+(Math.floor(k/4)*100/2)+'%"></span>';
+}
+// Keep each card's symbol legible in hand. Detailed scenery is visible on larger prints.
+const plateCache = new Map();
+const landscapes = [
+  'M0 73 12 88 18 85 26 94 32 91 48 98 67 89 72 93 86 78 88 83 100 66',
+  'M0 81Q8 70 14 84T27 92Q24 87 17 86Q27 83 34 93T62 95Q73 86 80 91Q94 90 89 80L85 84Q90 68 100 76',
+  'M0 73H6V79H11V86H18V82H22V90H31V95H43V98H65V93H79V86H85V78H91V83H95V70H100',
+  'M0 65Q12 75 10 84L15 78Q17 91 30 93L28 87Q36 96 53 98Q70 96 80 83L78 92Q87 89 94 74L93 84L100 64',
+  'M0 70H4V81L12 89H20L28 97H40L43 94H57L60 97H72L80 89H88L96 81V70H100'
+];
+function basicPlate(id) {
+  if (plateCache.has(id)) return plateCache.get(id);
+  const n=commonCells.indexOf(id);
+  if(n<0)return '';
+  const [ink,scene] = n<9?['#78ffc8',0]:n<18?['#ff9873',0]:n<23?['#ffe37a',2]:n<25?['#de9cff',4]:n<30?['#ffd080',3]:n<37?['#a5deff',1]:n<39||id==='virus'?['#8bf2b9',4]:n<48?['#ffa18e',2]:n<56?['#b7e1ff',4]:['#ffe071',3];
+  const sky = landscapes[scene];
+  const stars=Array.from({length:5},(_,i)=>{
+    const x=6+(n*37+i*21)%88,y=5+(i*9+n*13)%16;
+    return 'M'+x+' '+y+'l.8 -3 .8 3 2.4 .8 -2.4 .8 -.8 3 -.8 -3 -2.4 -.8Z';
+  }).join('');
+  const svg='<svg class="plate" viewBox="0 0 100 100" aria-hidden="true">'+
+    '<path fill="'+ink+'" opacity=".42" d="M0 0H100L82 4H25L0 12Z"/>'+
+    '<path fill="#fffad2" d="'+stars+'"/>'+
+    '<path d="'+sky+'V100H0Z" fill="#0c1124" fill-opacity=".8" stroke="'+ink+'" stroke-width=".85"/>'+
+    '<path fill="none" stroke="#fff6bd" stroke-width=".65" d="M3 32V12L12 3H29M71 3H88L97 12V32M3 76V89L11 97H25M75 97H89L97 89V76"/>'+
+    '<path fill="'+ink+'" stroke="#301d31" stroke-width=".6" d="M1 1H10L1 10ZM99 1H90L99 10ZM44 98L50 93L56 98Z"/></svg>';
+  const html=(n>=16 && n<32?sprite('stories',n-16,'print-art basic-art',4,4):sprite('basic',n,'print-art',8,8)).replace('</span>',svg+'</span>');
+  plateCache.set(id,html);
+  return html;
+}
+
 function printArt(id) {
   const cell = rareCells.indexOf(id);
-  if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 8, 8);
+  if (cell < 0) return basicPlate(id);
   const gold = CARDS_BY_ID[id].rarity === 'unique';
-  return sprite('rare', cell, gold ? 'print-art foil gold-foil' : 'print-art foil');
+  return engravedPrint('rare',cell,cell,gold);
 }
 
 
-function typeSpr(typeId, sm = false) {
-  const idx = TYPE_IDX[typeId] ?? 0;
-  return `<span class="spr-type${sm ? ' sm' : ''}" style="--spr-i:${idx}"></span>`;
+function typeSpr(typeId, sm = false) { return familyArt(typeId,sm?'sm':'');
 }
 function pillSpr(id) {
   return sprite('faces', 18 + PILL_IDX[id], 'spr-pill');
 }
 function perkSpr(perk) {
-  if (!perk.id || perk.id === 'passive') return sprite('faces', portraits.indexOf(state.characterId), 'spr-perk');
+  if (!perk.id || perk.id === 'passive') return sprite('heroes', portraits.indexOf(state.characterId), 'spr-perk',3,4);
   return sprite('badges', badgeCells.indexOf(perk.id), 'spr-perk');
 }
 
@@ -118,8 +153,34 @@ function hideToast() {
   clearTimeout(toastTimer);
   toastEl.classList.remove('show');
 }
+function showReceipt(art, title, detail) {
+  document.querySelector('.card-receipt')?.remove();
+  const note = document.createElement('div');
+  note.className = 'card-receipt';
+  note.setAttribute('role', 'status');
+  note.innerHTML = `${art}<span><strong></strong><small></small></span>`;
+  note.querySelector('strong').textContent = title;
+  note.querySelector('small').textContent = detail;
+  (document.querySelector('dialog[open]') || document.body).append(note);
+  setTimeout(() => note.remove(), 1500);
+}
+
+function cardDetail(def, inst) {
+  if (!inst?.bonusPct && !inst?.bonusTriggers) return esc(def.desc);
+  const extra = inst.bonusTriggers ? ' · 추가 발동 +' + inst.bonusTriggers : '';
+  return `기본 효과 · ${esc(def.desc)}<br><strong>현재 ${esc(cardShortBadge(def, inst))}${extra}</strong>`;
+}
+
+function zoomButton(def) {
+  return `<button class="zoom-card" type="button" data-act="zoom-card" data-id="${def.id}" aria-label="${esc(def.ko)} 확대">${printArt(def.id)}</button>`;
+}
+
 function showToast(msg) {
   toastEl.textContent = msg;
+  queueMicrotask(()=>{
+    const host = document.querySelector('dialog[open]') || document.body;
+    if (toastEl.parentElement !== host) host.append(toastEl);
+  });
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
@@ -188,6 +249,7 @@ function toggleLandscape() {
 const saveApi = createInsiderSave((remote) => {
   if (remote) {
     meta = remote;
+    earned = medals().map(([, ,n,max])=>n>=max);
     if (remote.run && !state) state = sanitizeRun(remote.run);
     document.body.classList.toggle('force-landscape', !!meta.landscape);
     render();
@@ -219,7 +281,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=28'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=50'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -287,7 +349,7 @@ const TUTORIAL_STEPS = [
   {
     target: '.queue-zone',
     title: '사수 · 3/5 대기열 카드 & 콤보',
-    body: '카드가 왼쪽부터 순서대로 발동하네. 같은 타입 5장+ 인접 시 콤보(2회 발동+보너스 토큰)! 카드를 버리면 덱에서 새 카드가 그 자리에 들어오고, 매일 첫 큐 조작 1회(이동·버리기 합산)는 무료라네.',
+    body: '왼쪽부터 발동! 같은 타입 5장 연속이면 두 번 발동하고 토큰도 받네. 매일 첫 이동 또는 교체는 무료야.',
   },
   {
     target: '.trade-pair',
@@ -313,6 +375,7 @@ function recordSeen(s) {
 }
 function persist() {
   recordSeen(state);
+  checkAwards();
   meta.run = (state && state.phase !== 'gameover') ? state : null;
   saveApi.save(meta);
 }
@@ -393,14 +456,32 @@ function dealQueue() {
 }
 
 function render() {
+  document.body.dataset.back=String(meta.backStyle||0);
+  document.body.classList.toggle("calm-ui",!!meta.quietFx);
+  const live=state && uiScreen==='play' && !animating && state.phase==='market' && !reportScreen ? state:null;
+  document.body.classList.toggle("raid-live",!!live && Campaign.encounter(live).required);
+  if(live && !document.querySelector("dialog[open]")) flashRun(live);
   syncMusic();
+  enterScene(uiScreen === 'title' || !state ? 'title' : reportScreen ? 'report' : state.phase);
   try {
     if (uiScreen === 'title' || !state) {
       app.classList.remove('is-play');
       renderTitle();
     } else {
       app.classList.add('is-play');
+      const openingDeck = deckViewTab && !app.querySelector('.deck-inside');
+      const oldOffers = app.querySelector('[data-act="pick-draft"]');
+      const draftScroll = oldOffers?.closest('.am-inside').scrollTop;
+      const inShop=app.querySelector('.supply-toggle')?.open;
       renderGame();
+      if (openingDeck) app.querySelector('.chart-zone')?.scrollIntoView({block:'start'});
+      const offers = app.querySelector('[data-act="pick-draft"]')?.closest('.am-inside');
+      if (offers && oldOffers) {
+        const fold=offers.querySelector('.supply-toggle');
+        if(fold)fold.open=!!inShop;
+        offers.scrollTop = draftScroll;
+      }
+      else offers?.classList.add('dealing-offers');
       dealQueue();
     }
   } catch (err) {
@@ -429,7 +510,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v28 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v50 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -437,6 +518,7 @@ function renderTitle() {
           <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM X' : '♪ BGM'}</button>
           <button class="pill-btn" data-act="open-options">⚙ 옵션</button>
           <button class="pill-btn" data-act="open-codex">도감</button>
+          <button class="pill-btn" data-act="open-records">기록 ★${Object.keys(meta.rareFinds || {}).length}/3</button>
           <button class="pill-btn" data-act="open-help">튜토리얼</button>
           ${canResume ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">초기화</button>` : ''}
           <button class="pill-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
@@ -444,9 +526,9 @@ function renderTitle() {
       </div>
 
       <div class="hero-banner">
-        <img class="hero-art" src="insider-title.webp" alt="인사이더 트레이딩" onerror="this.style.display='none'">
+        <div class="hero-art exchange-poster" role="img" aria-label="황금 황소와 내부자"><i></i></div>
         <div class="hero-copy">
-          <h1>INSIDER TRADING</h1>
+          <h1 class="exchange-logo"><b>INSIDER</b> TRADING</h1>
           <p>주식 차트를 카드로 조작해 매주 금요일 목표 금액을 달성하는 네온 CRT 덱빌딩 로그라이크.<br>
           같은 타입을 이어 콤보를 만들고, 종가를 예측해 거래하세요.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -454,35 +536,33 @@ function renderTitle() {
             ${canResume ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${((meta.lang || 'ko') === 'en' ? DAY_NAMES : DAY_NAMES_KO)[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
             <button class="pill-btn" data-act="daily-seed">오늘의 시드</button>
             <input id="seed-input" type="text" placeholder="시드 (비우면 랜덤)" value="${esc(seedInput)}" style="background:#040a07;color:var(--neon);border:1.5px solid var(--neon-dim);border-radius:4px;padding:8px 10px;min-height:40px;width:155px;font-family:var(--mono)">
+            ${questLine(todaySeed().replaceAll('-',''))}
           </div>
+          ${coronation(selChar)}
         </div>
       </div>
 
       <div class="am-box">
         <div class="sec-bar"><span class="pipe">난이도 선택 (8단계)</span><span style="font-size:11px;color:var(--muted)">${esc(diff.desc)}</span></div>
         <div class="diff-row">
-          ${DIFFICULTIES.map(d => `
-            <button class="diff-btn ${d.id === selDiff ? 'selected' : ''}" data-act="sel-diff" data-id="${d.id}">
+          ${DIFFICULTIES.map((d,i) => `
+            <button class="diff-btn ${d.id === selDiff ? 'selected' : ''}" data-act="sel-diff" data-id="${d.id}" aria-pressed="${d.id === selDiff}">
+              ${stake(i, clearCount(selChar,d.id))}
               ${esc(d.ko)} <small style="opacity:0.75">(${d.weeks}주)</small>
             </button>
           `).join('')}
         </div>
       </div>
 
-      <div class="am-box">
-        <div class="sec-bar"><span class="pipe">트레이더 선택 (10인 + 샌드박스)</span><span style="font-size:11px;color:var(--muted)">${esc(ch.ko)} — ${esc(ch.passiveName)}</span></div>
+      <div class="am-box roster-panel">
+        <div class="sec-bar"><span class="pipe">트레이더 선택</span><span>10인 + 샌드박스</span></div>
         <div class="char-grid">
-          ${CHARACTERS.map(c => `
-            <button class="char-card ${c.id === selChar ? 'selected' : ''}" data-act="sel-char" data-id="${c.id}">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <b style="color:${c.color}">${sprite("faces", portraits.indexOf(c.id), "portrait")} ${esc(c.ko)}</b>
-                <span style="font-size:10px;font-family:var(--mono);color:var(--muted)">${esc(c.badge)}</span>
-              </div>
-              <div style="font-size:11px;font-weight:700;color:var(--gold)">${esc(c.passiveName)}</div>
-              <div style="font-size:11px;color:var(--muted);line-height:1.3">${esc(c.passiveDesc)}</div>
-            </button>
-          `).join('')}
+          ${CHARACTERS.map(c => `<button class="char-card ${c.id === selChar ? 'selected' : ''}" data-act="sel-char" data-id="${c.id}" aria-pressed="${c.id === selChar}" title="${esc(c.passiveName)}">
+            ${face(c.id)}<b>${esc(c.ko)}</b><small>${clearCount(c.id,selDiff) ? '★ '+clearCount(c.id,selDiff)+'회' : c.badge}</small>
+          </button>`).join('')}
         </div>
+        <div class="trader-profile" aria-live="polite">${spotlight(ch.id)}<div><b>${esc(ch.ko)} · ${esc(ch.passiveName)}</b>
+          <p>${esc(ch.passiveDesc)}</p><small>${ch.startTypes.map(t=>TYPES[t]?.ko || t).join(' · ')} · 시작 ${ch.startTokens ?? 5}T</small></div></div>
       </div>
     </div>
   `;
@@ -519,6 +599,7 @@ function renderGame() {
   const displayBalance = animating && animBalance !== null ? animBalance : state.balance;
   const displayTokens = animating && animTokens !== null ? animTokens : state.tokens;
   const planning = !animating && state.phase === 'market';
+  const readyPlay = planning && rareCandidates(state).find(id=>id && state.rareBook?.[id]!==state.week);
   const mv = (planning ? estShares : activeShares) * displayPrice;
   const priceDelta = animating || state.phase === 'market'
     ? (state.openPrice > 0 ? ((displayPrice - state.openPrice) / state.openPrice) * 100 : 0)
@@ -554,7 +635,7 @@ function renderGame() {
       <div class="chart-status">
         <span>${esc(diff.ko)}</span>
         ${!animating && !reportScreen && state.phase==='market' ? '<b class="plan">'+esc(planLabel())+'</b>' : '<span class="mid">'+esc(animLog)+'</span>'}
-        <span>${esc(ch.ko)}</span>
+        ${readyPlay ? '<button class="rare-ready" data-act="rare-book">★ '+RARE_PLAYS[readyPlay][0]+'</button>' : '<span>'+esc(ch.ko)+'</span>'}
       </div>
     `;
   } else if (state.phase === 'aftermarket') {
@@ -574,7 +655,7 @@ function renderGame() {
 
   const canResume = state && state.phase !== 'gameover';
   app.innerHTML = `
-    <div class="crt-frame ${animCrtGlitch}">
+    <div class="crt-frame ${planning&&!deckViewTab&&!reportScreen?"planning":""} ${animCrtGlitch}">
       <div class="crt-body">
         <!-- LEFT / MAIN: UNIFIED HEADER + CHART/AFTERMARKET + ASSETS + QUEUED CARDS -->
         <div class="crt-main${isChartMode ? '' : ' is-panel-mode'}">
@@ -584,11 +665,12 @@ function renderGame() {
               <div class="chart-head-left">
                 <button class="hdr-btn" data-act="go-title">${t.menu}</button>
                 <button class="hdr-btn opt" data-act="open-options">${t.opt}</button>
-                <span class="pipe">${topPanelTitle}</span>
+                <button class="hdr-btn dispatch" data-act="bulletin" aria-label="시장 소식">${marketArt(ev)} 소식</button>
+                ${planning && !deckViewTab ? bossChip(state) : '<span class="pipe">'+topPanelTitle+'</span>'}
               </div>
               <div class="chart-head-right">
                 <span class="hdr-chip">${dayStr} · ${t.dayTag(state.totalDay, dTotal, state.week, wTotal)}</span>
-                <span class="hdr-chip tok">● ${displayTokens}T<small>+${interest}/${maxInt}</small>${animTokenDiff ? `<span class="diff-badge tok">${esc(animTokenDiff)}</span>` : ''}</span>
+                <span class="hdr-chip tok ${animTokenDiff ? 'cash-hit' : ''}">● ${displayTokens}T<small>+${interest}/${maxInt}</small>${animTokenDiff ? `<span class="diff-badge tok">${esc(animTokenDiff)}</span>` : ''}</span>
                 <div class="pill-tray" aria-label="보유 알약">${renderPillTray()}</div>
               </div>
             </div>
@@ -597,20 +679,20 @@ function renderGame() {
 
           <!-- ZONE B: ASSETS -->
           <section class="assets-zone">
-            <div class="sec-bar"><span class="pipe">${t.assets}</span><span style="font-size:10.5px;color:var(--muted)">BUFF <b style="color:var(--neon)">${buff.toFixed(2)}×</b>${comboCount > 0 ? ` · <b style="color:var(--gold)">COMBO ×${comboCount}</b>` : ''}</span></div>
+            <div class="sec-bar"><span class="pipe">${planning?'현금 '+formatMoney(state.balance):t.assets}</span>${planning?'<span class="mini-goal" style="--quota:'+progress+'%">목표 '+formatMoney(target)+' · '+progress+'%</span>':''}<span style="font-size:10.5px;color:var(--muted)">BUFF <b style="color:var(--neon)">${buff.toFixed(2)}×</b>${comboCount > 0 ? `<span class="extra-combo"> · <b style="color:var(--gold)">COMBO ×${comboCount}</b></span>` : ''}</span></div>
             <div class="assets-grid">
               <div class="assets-left">
-                <div class="asset-bar price">
+                <div class="asset-bar price ${animating && animLiveCandle ? (animLiveCandle.close>animLiveCandle.open ? 'quote-rise' : animLiveCandle.close<animLiveCandle.open ? 'quote-fall' : '') : ''}">
                   <span>${t.price}</span>
                   <span>${formatPrice(displayPrice)} <small style="color:${priceDelta >= 0 ? '#86efac' : '#ff99a0'}">(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(1)}%)</small></span>
                 </div>
                 <div class="asset-bar shares">
-                  <span>${planning ? '매수 가능' : t.shares}</span>
+                  <span>${planning ? '매수 가능' : reportScreen ? '거래 수량' : t.shares}</span>
                   <span>${(planning ? estShares : activeShares).toLocaleString()}주</span>
                 </div>
               </div>
               <div class="mv-box ${animMvPulse}">
-                <span class="mv-tag">${planning ? '매수 금액' : t.mv}</span>
+                <span class="mv-tag">${planning ? '매수 금액' : reportScreen ? '종가 평가' : t.mv}</span>
                 <div class="mv-num">
                   <b>${formatMoney(mv)}</b>
                   <span>(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(2)}%)</span>
@@ -622,7 +704,7 @@ function renderGame() {
           <!-- ZONE C: REPORT (in place of bull/bear cards after day close) OR QUEUED CARDS -->
           ${reportScreen && !animating ? `
           <section class="queue-zone report-zone">
-            <div class="sec-bar"><span class="pipe">보고서</span><span style="font-size:10.5px;color:var(--muted)">확인 후 오른쪽 [다음 →]</span></div>
+            <div class="sec-bar"><span class="pipe">보고서</span><span style="font-size:10.5px;color:var(--muted)">확인 후 [다음 →]</span></div>
             ${renderReportInside()}
           </section>
           ` : isChartMode ? `
@@ -630,14 +712,14 @@ function renderGame() {
             <div class="sec-bar">
               <span class="pipe">${t.queue} (${state.queue.length}) ${buff > 1 ? `<span class="buff-chip">강화 +${(buff - 1).toFixed(2)}×</span>` : ''} ${getComboProgressText(state, comboCount)}</span>
               <div class="q-btns">
-                ${ch.hasUpgrade ? `<button class="btn-upg" data-act="upgrade-card" ${!selInst || animating ? 'disabled' : ''}>강화 (${upgCost ? `-${upgCost}` : '0'})</button>` : ''}
+                ${ch.hasUpgrade ? `<button class="btn-upg" data-act="upgrade-card" ${!selInst || animating ? 'disabled' : ''}>강화${selInst?" "+(1+(selInst.bonusTriggers||0))+"→"+(2+(selInst.bonusTriggers||0))+"회":""} (${upgCost ? `-${upgCost}` : '0'})</button>` : ''}
                 ${ch.hasRot ? `<button class="btn-rot" data-act="rot-card" ${!selInst || animating ? 'disabled' : ''}>부패 +2T</button>` : ''}
                 <button class="btn-move" data-act="move-left"  ${!selInst || selectedSlot <= 0 || animating ? 'disabled' : ''}>← ${t.move} (${moveCost ? `-${moveCost}` : '0'})</button>
                 <button class="btn-move" data-act="move-right" ${!selInst || selectedSlot >= state.queue.length - 1 || animating ? 'disabled' : ''}>${t.move} → (${moveCost ? `-${moveCost}` : '0'})</button>
                 <button class="btn-disc" data-act="discard-card" ${!selInst || animating ? 'disabled' : ''}>${t.discard} (${discCost ? `-${discCost}` : '0'})</button>
               </div>
             </div>
-            <div class="queue-row">
+            <div class="queue-row" style="--queue-size:${Math.max(10,state.queue.length)}">
               ${state.queue.map((inst, i) => {
                 const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
                 const badge = cardShortBadge(def, inst);
@@ -649,9 +731,9 @@ function renderGame() {
                 const deletedCls = (animating && animDeletedSlots.has(i)) ? 'card-deleted' : '';
                 const sweepCls = animSweepOut ? 'sweep-out' : '';
                 return `
-                  <div class="q-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${comboMask[i] ? 'combo' : ''} ${selectedSlot === i ? 'selected' : ''} ${isTickActive ? 'active-tick ' + tiltCls : ''} ${comboFlashCls} ${deletedCls} ${sweepCls}"
+                  <div class="q-card rank-${cardRank(def.id)} ${inst.bonusTriggers?"up-etch":""} ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${comboMask[i] ? 'combo' : ''} ${selectedSlot === i ? 'selected' : ''} ${isTickActive ? 'active-tick ' + tiltCls : ''} ${comboFlashCls} ${deletedCls} ${sweepCls}"
                        style="${animSweepOut ? `--sweep-delay:${i * 22}ms` : ''}"
-                       draggable="true" data-act="select-slot" data-idx="${i}" title="${esc(def.ko)}: ${esc(def.desc)}">
+                       role="button" tabindex="0" aria-pressed="${selectedSlot===i}" draggable="true" data-act="select-slot" data-idx="${i}" title="${esc(def.ko)}: ${esc(def.desc)}">
                     <span class="q-num">${i + 1}</span>
                     ${inst.locked ? `<span class="q-lock">🔒</span>` : (usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : '')}
                     <div class="q-name">${esc(def.ko)}</div>
@@ -669,7 +751,7 @@ function renderGame() {
               ${animComboBanner ? `<div class="queue-combo-banner">${comboMask.filter(Boolean).length}장 콤보 <b>+1회</b></div>` : ''}
             </div>
             <div class="card-detail-bar ${selDef ? 'has-sel' : ''}">
-              ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : t.queueHint}
+              ${selDef ? `${zoomButton(selDef)}<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${cardDetail(selDef, selInst)}` : t.queueHint}
             </div>
           </section>` : ''}
         </div>
@@ -702,12 +784,12 @@ function renderGame() {
           </div>
 
           <div class="sec-bar"><span class="pipe">${t.balance}</span></div>
-          <div class="balance-box">
+          <div class="balance-box ${animating && animBalanceDiff ? 'cash-hit' : ''}">
             <div class="big">${formatMoney(displayBalance)}${balDiff ? `<span class="diff-badge ${balDiff.cls}">${esc(balDiff.text)}</span>` : ''}</div>
             <div class="sub"><span>${t.avail}</span><span>${esc(state.seed)}</span></div>
           </div>
 
-          ${ev ? `<div class="event-chip"><b style="color:var(--gold)">⚡ ${esc(ev.ko)}</b><br>${esc(ev.desc)}</div>` : ''}
+          ${ev ? `<button class="event-chip" data-act="bulletin">${marketArt(ev)}<span><b>${esc(ev.ko)}</b><br>${esc(ev.desc)}</span></button>` : ''}
 
           <div class="deck-strip">
             <button data-act="cycle-deck-prev" title="이전 덱 보기">◀</button>
@@ -765,7 +847,8 @@ function renderGame() {
 
 function animateReportCounter(rep) {
   const el = document.getElementById('report-hero-num');
-  if (!el || !rep) return;
+  if (!el || !rep || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.closest('.report-inside').classList.add('settling');
   const isSkip = rep.mode === 'skip';
   const target = isSkip ? Number(rep.skipReward || 0) : Number(rep.profit || 0);
   const start = performance.now();
@@ -773,7 +856,7 @@ function animateReportCounter(rep) {
   const step = (now) => {
     const t = Math.min(1, (now - start) / dur);
     const eased = 1 - Math.pow(1 - t, 3);
-    const cur = Math.round(target * eased);
+    const cur = t === 1 ? target : Math.round(target * eased);
     if (isSkip) {
       el.textContent = `+${cur} 토큰`;
     } else {
@@ -810,9 +893,9 @@ function renderReportInside() {
     ? `+${skipTok} 토큰`
     : `${profit >= 0 ? '+' : '-'}${formatMoney(Math.abs(profit))}`;
   return `
-    <div class="report-inside report-compact" data-act="close-report" style="cursor:pointer" title="확인 후 다음(토큰으로 구매)으로 이동">
+    <div class="report-inside report-compact">
       <div class="report-hero ${heroCls}">
-        <span class="report-hero-label">${heroLabel}</span>
+        ${rep.rarePlay ? rareResult(rep.rarePlay) : '<span class="report-hero-label">'+heroLabel+'</span>'}
         <strong class="report-hero-num" id="report-hero-num">${heroFinal}</strong>
         <span class="report-hero-sub">
           ${isSkip
@@ -821,6 +904,7 @@ function renderReportInside() {
         </span>
       </div>
       <div class="report-side">
+        ${rep.limited?'<b>일일 기본 수익 상한 도달</b>':''}${campaignResult(rep.campaign)}${contributionTable(rep.attribution)}
         <div class="report-row">
           <span>토큰 이자 (5T당 +1, 최대 ${maxInt}):</span>
           <span class="r-val">+${intEarned} 토큰</span>
@@ -845,7 +929,8 @@ function renderDeckInside() {
     ? state.queue
     : (deckViewTab === 'remain' ? state.deck.filter(d => !qUids.has(d.uid)) : state.deck);
   const remainCnt = state.deck.filter(d => !qUids.has(d.uid)).length;
-  const selDef = deckInspectId ? CARDS_BY_ID[deckInspectId] : null;
+  const inspected = list.find(inst => String(inst.uid) === deckInspectId);
+  const selDef = inspected && CARDS_BY_ID[inspected.cardId];
   return `
     <div class="deck-inside">
       <div class="deck-inside-head">
@@ -856,12 +941,12 @@ function renderDeckInside() {
         </div>
         <button class="deck-close-btn" data-act="close-deck">✕</button>
       </div>
-      <div class="deck-grid">
+      <div class="deck-grid"><button class="jr-btn" style="grid-column:1/-1" data-act="analysis">▥ 덱 분석 · 전설 경로</button>
         ${list.map(inst => {
           const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
           const badge = cardShortBadge(def, inst);
           const usesLeft = def.maxUses ? Math.max(0, def.maxUses - (inst.uses || 0)) : null;
-          return `<button class="deck-tile ${def.color} ${deckInspectId === def.id ? 'selected' : ''}" data-act="inspect-deck-card" data-id="${def.id}" title="${esc(def.desc)}">
+          return `<button class="deck-tile ${def.color} ${inst === inspected ? 'selected' : ''}" data-act="inspect-deck-card" data-id="${inst.uid}" title="${esc(def.desc)}">
             ${usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : ''}
             ${printArt(def.id)}
             <span class="dt-name">${esc(def.ko)}</span>
@@ -870,7 +955,7 @@ function renderDeckInside() {
         }).join('')}
       </div>
       <div class="deck-inside-info">
-        ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : '카드를 탭하면 상세 효과를 확인할 수 있습니다.'}
+        ${selDef ? `${zoomButton(selDef)}<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${cardDetail(selDef, inspected)}` : '카드를 탭하면 상세 효과를 확인할 수 있습니다.'}
       </div>
     </div>
   `;
@@ -907,12 +992,12 @@ function renderAftermarketInside() {
   return `
     <div class="am-inside">
       <div class="am-head-strip">
-        <span>${isEn ? `CHOOSE NEW CARDS (${d.optional ? 'OPTIONAL' : '1 RED + 1 GREEN'})` : `새 카드 선택 (${d.optional ? '선택' : '레드1 + 그린1 필수'})`}</span>
+        <span>${isEn ? `CHOOSE NEW CARDS (${d.optional ? 'OPTIONAL' : '1 RED + 1 GREEN'})` : `새 카드 선택 · ${d.optional ? '선택 가능' : '레드·그린 각 1장'}`}</span>
         <span style="font-size:11px">정산 ${(rep.profit || 0) >= 0 ? '+' : ''}${formatMoney(rep.profit || 0)}</span>
       </div>
       <div class="draft-hint">${d.optional && state.eventId!=='choices_matter' ? '미선택 색마다 목표 +22% · 다음 상자부터 +2T' :
         '최근 8장 · 같은 타입 1장 ×1.5 / 3장 ×1.75 / 5장 ×2'}
-        ${[...new Set(state.recentTypes)].map(t=>TYPES[t].ko+' '+state.recentTypes.filter(x=>x===t).length).join(' · ')}</div>
+        ${[...d.red,...d.green].some(o=>o.picked)?draftFit(d):[...new Set(state.recentTypes)].map(t=>TYPES[t].ko+' '+state.recentTypes.filter(x=>x===t).length).join(' · ')}</div>
       <div class="draft-row">
         <div class="draft-box red">
           <div style="font-size:9.5px;font-weight:900;color:#ff99a0">${isEn ? `CHOOSE ONE NEGATIVE (${d.pickedRed}/${d.maxEach})` : `레드 카드 1장 선택 (${d.pickedRed}/${d.maxEach})`}</div>
@@ -927,31 +1012,38 @@ function renderAftermarketInside() {
           <span class="draft-status">${ready ? '✓ 선택 완료' : '레드 '+d.pickedRed+' · 그린 '+d.pickedGreen}</span>
         </div>
       </div>
-      <div class="market-art" aria-hidden="true"></div>
+      <details class="supply-toggle" open><summary class="market-art"><b>장 마감 상점</b><span>잔여 ${state.tokens}T</span></summary>
       <div class="shop-strip">
         ${s.pills.map((item, i) => {
           const p = PILLS_BY_ID[item.pillId];
           return `<button class="shop-item" data-act="buy-pill" data-idx="${i}" ${item.bought || state.tokens < item.price || state.pills.length >= state.maxPillSlots ? 'disabled' : ''}>
             ${pillSpr(item.pillId)}
-            <div class="shop-copy"><b>${esc(p.ko)}</b><div class="shop-desc">${esc(p.desc)}</div></div>
+            <div class="shop-copy"><b>${esc(p.ko)}</b><div class="shop-desc">${esc(p.desc)}</div>${item.bought?"":"<small>"+(state.pills.length>=state.maxPillSlots?"알약 칸 가득 참":state.tokens<item.price?(item.price-state.tokens)+"T 부족":"구매 후 "+(state.tokens-item.price)+"T")+"</small>"}</div>
             <b style="color:var(--gold)">${item.bought ? '✓' : `${item.price}T`}</b>
           </button>`;
         }).join('')}
         <button class="shop-item perk" data-act="open-perk-box" ${s.perkBox.opened || state.tokens < s.perkBox.price ? 'disabled' : ''}>
           ${perkSpr({ id: 'box', cursed: false })}
-          <div class="shop-copy"><b style="color:var(--gold)">특전 상자 (3택1)</b><div class="shop-desc">선택 포기 시 ${Math.max(4, Math.floor(s.perkBox.price*0.52))}T 환급</div></div>
+          <div class="shop-copy"><b style="color:var(--gold)">특전 상자 · 3택 1</b><div class="shop-desc">선택 포기 시 ${Math.max(4, Math.floor(s.perkBox.price*0.52))}T 환급</div>${s.perkBox.opened?"":`<small>${state.tokens<s.perkBox.price?(s.perkBox.price-state.tokens)+"T 부족":"구매 후 "+(state.tokens-s.perkBox.price)+"T"}</small>`}</div>
           <b style="color:var(--gold)">${s.perkBox.opened ? '✓' : `${s.perkBox.price}T`}</b>
         </button>
-      </div>
+      </div></details>
     </div>
   `;
 }
 
+function draftFit(d){
+  const picked=[...d.red,...d.green].filter(o=>o.picked).map(o=>cardInfo(o.cardId).type);
+  return [...new Set(picked)].map(type=>{
+    const n=deckIds(state).filter(id=>cardInfo(id).type===type).length;
+    return familyName(type)+' '+n+'→'+(n+picked.filter(x=>x===type).length)+'장';
+  }).join(' · ');
+}
 function renderOfferCard(o, side, idx) {
   const def = CARDS_BY_ID[o.cardId];
   const badge = cardShortBadge(def, { cardId: def.id });
   return `
-    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
+    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" aria-pressed="${!!o.picked}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${familyName(def.type)} · 보유 ${deckIds(state).filter(id=>cardInfo(id).type===def.type).length}장 · ${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
       ${o.picked ? `<span class="d-picked-tag">✓ 선택됨</span>` : ''}
       ${printArt(def.id)}
       <b>${esc(def.ko)}${o.marked ? '★' : ''}</b>
@@ -966,28 +1058,65 @@ function renderConnectionInside() {
   const gift = PILLS_BY_ID[co.giftPillId];
   const canAccept = state.pills.length < state.maxPillSlots;
   const isEn = (meta.lang || 'ko') === 'en';
-  const splitNote = state.lastSplit ? ` · ✂ ${isEn ? 'Split' : '액면 분할'} $${formatPrice(state.lastSplit.from)}→$${formatPrice(state.lastSplit.to)}` : '';
-  return `
-    <div class="am-inside">
-      <div class="am-head-strip" style="background:#6d28d9">
-        <span>🤝 ${isEn ? 'NEW CONNECTIONS — ADD NEW CARD TYPES' : '새 인맥 — 덱 풀에 추가할 카드 타입 선택'}${splitNote}</span>
-        <span style="font-size:10.5px">${isEn ? 'Gift' : '선물'}: ${esc(gift.ko)}</span>
-      </div>
-      <div class="draft-cards" style="flex:1">
-        ${co.types.map(tid => {
-          const tp = TYPES[tid];
-          return `<div class="d-card" style="border-color:${tp.color};justify-content:center;gap:5px">
-            ${typeSpr(tid)}
-            <b style="color:${tp.color};font-size:12px">${esc(tp.ko)}</b>
-            <div style="display:flex;gap:4px;width:100%">
-              <button class="btn-confirm" style="font-size:10px;min-height:26px" data-act="pick-conn" data-type="${tid}" data-gift="1" ${canAccept ? '' : 'disabled'}>${isEn ? 'ACCEPT' : '수락'}</button>
-              <button class="btn-reroll" style="font-size:10px;min-height:26px" data-act="pick-conn" data-type="${tid}" data-gift="0">+10T</button>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>
-  `;
+  const split=state.lastSplit;
+  return `<div class="am-inside network">
+    <header><div><strong>${isEn?'New connections':'새 인맥'}</strong> <small>${isEn?'Unlock one card type':'카드 풀에 추가할 타입 선택'}</small></div>
+      <span>${pillSpr(gift.id)} ${isEn?'Gift':'선물'} · ${esc(isEn?gift.en||gift.ko:gift.ko)}</span></header>
+    <div class="network-row">${co.types.map(tid=>{
+      const tp=TYPES[tid], name=isEn?tp.en:tp.ko;
+      return '<article class="contact" style="--accent:'+tp.color+'">'+familyArt(tid)+
+        '<b>'+name+'</b><div>'+
+        '<button type="button" data-act="pick-conn" data-type="'+tid+'" data-gift="1" aria-label="'+name+' · '+(isEn?'Accept gift':'선물 수락')+'" '+(canAccept?'':'disabled')+'>'+(canAccept?(isEn?'Gift':'선물'):(isEn?'Full':'가득'))+'</button>'+
+        '<button type="button" data-act="pick-conn" data-type="'+tid+'" data-gift="0" aria-label="'+name+' · +10T">+10T</button></div></article>';
+    }).join('')}</div>
+    <footer><span>${canAccept?(isEn?'Choose the gift or 10 tokens':'선물과 10토큰 중 하나를 받으세요'):(isEn?'Pills full · Take 10 tokens':'알약 칸이 가득 찼어요 · 타입 선택 시 +10T')}</span>
+    ${split?'<span>'+(isEn?'Split':'액면 분할')+' '+formatPrice(split.from)+' → '+formatPrice(split.to)+'</span>':''}</footer>
+  </div>`;
+}
+
+// Align the guide to free space around the highlighted control, including rotated layouts.
+function placeGuide(panel, target) {
+  if (!panel || !target) return;
+  const box = target.getBoundingClientRect();
+  const {width, height} = panel.getBoundingClientRect();
+  const x = width / 2 + 10, y = height / 2 + 10;
+  const options = [
+    [innerWidth/2, innerHeight-y, innerHeight-box.bottom-height],
+    [innerWidth/2, y, box.top-height],
+    [x, innerHeight/2, box.left-width],
+    [innerWidth-x, innerHeight/2, innerWidth-box.right-width],
+  ];
+  const [left, top] = options.sort((a,b) => b[2]-a[2])[0];
+  panel.style.left = left + 'px';
+  panel.style.top = top + 'px';
+}
+
+function guideProgress(index, length) {
+  return `<span class="guide-steps" aria-hidden="true">${Array.from({length},(_,i)=>`<i class="${i<=index?'lit':''}"></i>`).join('')}</span>`;
+}
+
+function weeklyBoard(rows, currency) {
+  if (!rows.length) return '';
+  const peak = Math.max(1, ...rows.map(r => Math.abs(r.amount)));
+  const signed = n => (n > 0 ? '+' : '') + currency(n);
+  return `<section class="weekly-board"><header>일별 손익 <strong>합계 ${signed(rows.reduce((sum,r)=>sum+r.amount,0))}</strong></header>
+    ${rows.map(({label,amount},i)=>`<div class="day-result ${amount<0?'negative':amount>0?'positive':'even'}">
+      <span>${label}</span><span class="day-track" aria-hidden="true"><i style="width:${Math.abs(amount)*50/peak}%;--delay:${i*65}ms"></i></span>
+      <b>${signed(amount)}</b></div>`).join('')}</section>`;
+}
+
+const marketIcons = 'pickers_market choices_matter recession stampede uncertainty upturn oil_shock black_friday inefficient cursed_week holidays dull_market lockdown restructuring zero_interest demand_shock_e'.split(' ');
+function marketArt(event) {
+  return event ? sprite('events',marketIcons.indexOf(event.id),'bulletin-art',4,4) : printArt('the_expert');
+}
+
+function showBulletin() {
+  const event = EVENTS_BY_ID[state.eventId];
+  const upcoming = nextEvent(state);
+  openModal('시장 소식', `<div class="news-sheet"><small>시드 · ${esc(state.seed)}</small>
+    <article>${marketArt(event)}<div><small>${state.week}주차 · 이번 주</small><h3>${esc(event?.ko || '일반 장세')}</h3><p>${esc(event?.desc || '이번 주에는 특별한 시장 효과가 없습니다.')}</p></div></article>
+    <article>${marketArt(upcoming)}<div><small>${state.week + 1}주차 · 예고</small><h3>${esc(upcoming.ko)}</h3><p>${esc(upcoming.desc)}</p></div></article>
+  </div>`);
 }
 
 function renderWeekEndInside() {
@@ -997,23 +1126,25 @@ function renderWeekEndInside() {
   const isEn = (meta.lang || 'ko') === 'en';
   return `
     <div class="am-inside ${isWin ? 'is-victory' : (isOver ? 'is-gameover' : '')}" style="align-items:center;justify-content:center;text-align:center">
-      ${isWin || isOver ? `<div aria-hidden="true" class="final-art ${isWin ? 'won' : 'lost'}"></div>` : ''}
+      ${isWin || isOver ? `${endingArt(state.characterId,isWin)}` : ''}
       <h2 style="margin:0;color:${isOver ? 'var(--red)' : 'var(--neon)'};font-family:var(--mono)">
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
+      ${arcLine(state,isWin)}${isWin || isOver ? duelEnding(Campaign.encounter(state),isWin) : ""}
+      ${isWin || isOver ? '<button class="jr-btn" data-act="recap">런 분석 · 재도전 · 저장</button>' : ''}
+      ${isWin || isOver ? nextChallenge(state.rareBook) : ''}
+      ${rareResult(state.lastReport?.rarePlay)}
+      ${campaignResult(state.lastReport?.campaign)}
       <p style="font-size:13px;margin:4px 0">
-        보유 현금 <b>${formatMoney(ws.balance || state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
+        보유 현금 <b>${formatMoney(ws.balance ?? state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
         ${ws.overBonus ? ` · <span style="color:var(--gold)">초과 보너스 +${ws.overBonus}T</span>` : ''}
       </p>
-      <div class="ledger">
-        ${(state.weekLedger ?? []).map(row => `<div>
-          <b>${'월화수목금'[row.day-1]} · ${({trade:'거래',short:'공매도',skip:'휴식'})[row.mode]}</b>
-          <strong style="color:${row.delta<0?'#ff8c94':'var(--neon)'}">${row.delta>0?'+':''}${formatMoney(row.delta)}</strong>
-          <small>콤보 ${row.comboCount}회</small>
-        </div>`).join('')}
-      </div>
-      ${isOver ? '<p>목표까지 '+formatMoney(ws.target-ws.balance)+' 부족</p>' : `
-        <div class="outlook"><b>${isWin?'무한 모드':'다음 주'} · ${nextEvent(state).ko} · 목표 ${formatMoney(getWeeklyTarget({...state,week:state.week+1,eventId:nextEvent(state).id}))}</b>
+      ${weeklyBoard((state.weekLedger ?? []).map(row=>({
+        label: '월화수목금'[row.day-1] + ' · ' + ({trade:'거래',short:'공매도',skip:'휴식'})[row.mode] + ' · 콤보 ' + row.comboCount,
+        amount: row.delta
+      })), formatMoney)}
+      ${isOver && ws.balance>=ws.target ? '' : isOver ? '<p>목표까지 '+formatMoney(ws.target-ws.balance)+' 부족</p>' : `
+        <div class="outlook">${marketArt(nextEvent(state))}<b>${isWin?'무한 모드':'다음 주'} · ${nextEvent(state).ko} · 목표 ${formatMoney(getWeeklyTarget({...state,week:state.week+1,eventId:nextEvent(state).id}))}</b>
         <br>${esc(nextEvent(state).desc)}</div>`}
       ${!isOver && !isWin ? '<small>다음 주차를 눌러 계속하세요.</small>' : ''}
     </div>
@@ -1033,8 +1164,8 @@ function renderTutorialOverlay() {
   wrap.innerHTML = `
     <div class="tut-backdrop"></div>
     <div class="tut-card" role="dialog" aria-label="사수 튜토리얼">
-      <div class="tut-head"><span>${esc(st.title)}</span><span class="tut-step">${tutStep + 1} / ${TUTORIAL_STEPS.length}</span></div>
-      <p class="tut-body">${esc(st.body)}</p>
+      <div class="tut-head">${face('insider')}<span>${esc(st.title.replace(/^사수 · \d\/5 /,''))}</span><span class="tut-step">${tutStep + 1} / ${TUTORIAL_STEPS.length}</span></div>
+      ${guideProgress(tutStep,TUTORIAL_STEPS.length)}<p class="tut-body">${esc(st.body)}</p>
       <div class="tut-actions">
         <button class="foot-btn" data-act="tut-skip">건너뛰기</button>
         <div style="display:flex;gap:6px">
@@ -1045,10 +1176,13 @@ function renderTutorialOverlay() {
     </div>
   `;
   document.body.appendChild(wrap);
+  if (target && !target.matches('.trade-pair')) target.scrollIntoView({block:'center'});
+  placeGuide(wrap.querySelector('.tut-card'),target);
 }
 
 // --- Animated Day Execution (1:1 Insider Trading / Balatro-rhythm: Buy/Token burst, accelerating card pops, combo group strobe, sell glitch, sweep-out) ---
 async function runAnimatedDay(mode) {
+  if(modal.open)return;
   if (animating) return;
   audio.unlock();
   const prevPrice = state.price;
@@ -1063,6 +1197,12 @@ async function runAnimatedDay(mode) {
     return;
   }
   const rep = res.report;
+  for(const tick of rep.ticks) noteUse(state,tick.cardId);
+  noteClose(state,rep,state.balance,rep.profit,state.dayInWeek);
+  recordRare(state, rep.rarePlay);
+  Campaign.keepTrophies(meta,state,rep.campaign);
+  Campaign.awardCrown(meta,state);
+  app.querySelector('.chart-zone')?.scrollIntoView({block:'start',behavior:'instant'});
   animating = true;
   animTicks = rep.ticks || [];
   animIdx = -1;
@@ -1099,6 +1239,7 @@ async function runAnimatedDay(mode) {
     sfx.bell();
     if (mode === 'skip') {
       animLog = `SKIP · 관측 보상 +${skipReward}T`;
+      if (skipReward>0) animPop = {id:'skip',cls:'fill-ticket paid',text:'관측 보상 +'+skipReward+'T'};
       animTokens = prevTokens + skipReward;
       if (skipReward > 0) {
         animTokenDiff = `+${skipReward}T`;
@@ -1114,6 +1255,7 @@ async function runAnimatedDay(mode) {
       animLog = mode === 'short' ? `SHORT ${shares.toLocaleString()}주 · 진입 중...` : `BOUGHT ${shares.toLocaleString()}주 · 매수 중...`;
       sfx.buy();
       // 2-step balance count-down into shares (matches YouTube $1,060 -> $530 -> $0 rhythm)
+      animPop = {id:'open',cls:'fill-ticket spent',text:(mode==='short'?'공매도':'매수')+' · '+shares.toLocaleString()+'주 × '+formatPrice(prevPrice)};
       animShares = shares;
       animBalance = Math.round(prevBalance - spent * 0.5);
       render();
@@ -1124,6 +1266,7 @@ async function runAnimatedDay(mode) {
       await sleep(200 / speed);
     }
 
+    animPop = null;
     // Track combo group re-trigger wave (in original game, combo strobe fires right before repeat wave!)
     const firstSeenCount = {};
     let comboBannerFired = false;
@@ -1267,9 +1410,15 @@ async function runAnimatedDay(mode) {
       ? `SKIP 마감 · ${formatPrice(rep.closePrice)} (${daySign}${rep.pctReturn}%)`
       : `${daySign}${rep.pctReturn}%에 판매 완료!!!`;
     animPop = { id: `close-${Date.now()}`, text: closeLabel, cls: rep.profit >= 0 ? 'up' : 'down' };
+    const cash = rep.profit;
+    if (mode !== 'skip') {
+      animPop.cls = 'fill-ticket ' + (cash < 0 ? 'loss' : 'paid');
+      animPop.text = (mode==='short'?'상환':'매도')+' · 손익 '+daySign+formatMoney(cash);
+    }
     animLog = closeLabel;
+    const settledTokens = state.tokens - animTokens;
     animTokens = state.tokens;
-    animTokenDiff = null;
+    animTokenDiff = settledTokens > 0 ? '+'+settledTokens+'T' : null;
     if (mode !== 'skip') {
       sfx.sell(rep.profit);
       animCrtGlitch = rep.profit >= 0 ? 'crt-glitch-green' : 'crt-glitch-red';
@@ -1316,14 +1465,17 @@ async function runAnimatedDay(mode) {
     animTokenDiff = null;
     animShares = null;
   }
+  flashRun(state,rep,rep.profit);
+  if (!state.runCounted && !state.endless && ['gameover','victory'].includes(state.phase)) saveComparison(state);
   if (state.phase === 'gameover') {
     sfx.lose();
     if (!state.runCounted) { meta.runsPlayed++; state.runCounted = true; }
   } else if (state.phase === 'victory') {
     sfx.win();
-    if (!state.runCounted) { meta.runsPlayed++; meta.wins++;
+    if (!state.runCounted) { meta.runsPlayed++; meta.wins++; markVariant(state);
       const key = state.characterId + '/' + state.difficultyId;
       meta.clears ??= {};
+      if (!meta.clears[key] && meta.wins > 1) unlockNotice(face(state.characterId), CHARS_BY_ID[state.characterId].ko + " · " + DIFFS_BY_ID[state.difficultyId].ko);
       meta.clears[key] = (meta.clears[key] || 0) + 1;
       state.runCounted = true; }
   } else if (rep.profit > 0 || mode === 'skip') {
@@ -1359,6 +1511,7 @@ function openModal(title, html) {
     <div style="font-size:13px;line-height:1.5">${html}</div>
   `;
   modal.showModal();
+  modal.scrollTop = 0;
 }
 function showOptionsModal() {
   const bVol = Number.isFinite(Number(meta.bgmVolume)) ? Number(meta.bgmVolume) : 45;
@@ -1366,6 +1519,7 @@ function showOptionsModal() {
   const pSize = meta.popupSize || 'large';
   const curLang = meta.lang || 'ko';
   openModal('⚙ 옵션 (SETTINGS)', `
+    ${backControl()}<button class="jr-btn" data-act="quiet-fx">연출 강도 · ${meta.quietFx?"절제":"기본"}</button><div class="settings-head">${face(selChar)}<strong>거래 설정</strong><button class="pill-btn" data-act="rare-book">★ 희귀 조합</button></div>
     <div class="opt-row">
       <span><b>언어 (Language)</b></span>
       <div style="display:flex;gap:6px">
@@ -1377,7 +1531,7 @@ function showOptionsModal() {
       <span><b>♪ BGM</b></span>
       <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end">
         <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm-opt">${meta.bgmMuted ? 'OFF' : 'ON'}</button>
-        <input class="opt-slider" type="range" min="0" max="100" value="${bVol}" data-opt="bgmVolume">
+        <input class="opt-slider" type="range" min="0" max="100" value="${bVol}" aria-label="배경 음악 음량" data-opt="bgmVolume">
         <small id="opt-bgm-val" style="color:var(--neon);width:34px;text-align:right">${bVol}%</small>
       </div>
     </div>
@@ -1385,7 +1539,7 @@ function showOptionsModal() {
       <span><b>🔊 사운드 / 효과음</b></span>
       <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end">
         <button class="pill-btn ${meta.muted ? '' : 'active'}" data-act="toggle-mute-opt">${meta.muted ? '무음' : 'ON'}</button>
-        <input class="opt-slider" type="range" min="0" max="100" value="${sVol}" data-opt="sfxVolume">
+        <input class="opt-slider" type="range" min="0" max="100" value="${sVol}" aria-label="효과음 음량" data-opt="sfxVolume">
         <small id="opt-sfx-val" style="color:var(--neon);width:34px;text-align:right">${sVol}%</small>
       </div>
     </div>
@@ -1407,6 +1561,7 @@ function showOptionsModal() {
       <span><b>도움말 · 기타</b></span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         <button class="pill-btn" data-act="open-help-opt">튜토리얼</button>
+        <button class="pill-btn" data-act="read-guide">규칙</button>
         <button class="pill-btn" data-act="cycle-speed">배속 ${meta.speed}×</button>
         <button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">저장 초기화</button>
       </div>
@@ -1514,13 +1669,14 @@ function showPerkModal(def, stacks = 1, isPassive = false) {
 }
 
 function showHelpModal() {
-  openModal('INSIDER TRADING · 규칙', `
-    <p><b>1.</b> 매주 금요일까지 잔고를 목표 이상으로 맞추세요. <b>월요일 잔고는 $1,000으로 리셋</b>되며 주가는 이월되지만, 주가가 높으면 <b>자동 액면 분할</b>이 적용됩니다.</p>
-    <p><b>2.</b> <b>거래</b>(전액 매수→장 마감 매도) vs <b>건너뛰기</b>(0주+토큰, <b>카드는 발동해 주가를 움직임</b>). 레드 카드와 건너뛰기로 주가를 낮춰 관리할 수 있습니다.</p>
-    <p><b>3.</b> 같은 타입 카드 5장+ 인접 시 흰 대각선 <b>콤보(2회 발동 + 보너스 토큰)</b>! 카드를 버리면 덱에서 새 카드가 들어오며, 매일 첫 큐 조작 1회(이동·버리기 합산)는 무료입니다.</p>
-    <p><b>4.</b> <b>시스템 상한</b>: 카드 한 장의 하루 최대 발동 횟수는 <b>12회</b>, 대기열 최대 슬롯은 <b>14장</b>입니다.</p>
-    <p><b>5.</b> <b>토큰(●)</b>은 이동·버리기·리롤·알약·특전 구매에 사용하며 5T당 매일 이자가 붙습니다. 상단 [메뉴]·[⚙ 옵션]에서 화면·소리·언어를 조절할 수 있습니다.</p>
-  `);
+  const lessons = [
+    ['the_expert','금요일 목표','금요일 마감 잔고가 목표 이상이면 통과합니다. 월요일에는 현금이 $1,000으로 돌아오고 주가는 이월됩니다. 주가가 너무 높으면 자동으로 액면 분할됩니다.'],
+    ['bull_3','거래와 건너뛰기','거래하면 살 수 있는 만큼 매수한 뒤 종가에 매도합니다. 건너뛰면 주식을 사지 않고 토큰을 받습니다. 두 경우 모두 대기열 카드가 주가를 움직입니다.'],
+    ['repeater','콤보와 대기열','같은 타입 5장 이상을 이어 놓으면 한 번 더 발동하고 보너스 토큰을 받습니다. 카드 한 장은 하루 최대 12회, 대기열은 최대 14장입니다.'],
+    ['scale_in','카드 조작과 토큰','매일 첫 이동 또는 버리기는 무료입니다. 버린 자리는 새 카드로 채웁니다. 토큰은 대기열 조작과 리롤, 알약과 특전 구매에 쓰며 5T마다 이자가 붙습니다.'],
+    ['trade_guru','장 마감과 다음 주','보고서에서 손익을 확인한 뒤 다음을 누르세요. 상점에서 선택한 카드를 다시 누르면 취소할 수 있습니다. 시장 소식을 열면 다음 주 효과를 볼 수 있습니다.']
+  ];
+  openModal('거래 가이드', `<div class="field-guide">${lessons.map(([id,title,text])=>`<article>${printArt(id)}<div><b>${title}</b><p>${text}</p></div></article>`).join('')}</div>`);
 }
 function showDeckModal() {
   const counts = {};
@@ -1538,20 +1694,1029 @@ function showDeckModal() {
 function planLabel() {
   const [lo,hi] = closeRange(state);
   const range = formatPrice(lo) + (hi > lo ? ' ~ ' + formatPrice(hi) : '');
-  return '예상 종가 ' + range + (state.dayInWeek === 5 ? ' · 다음 주 ' + nextEvent(state).ko : '');
+  const shares=Math.floor((state.balance+(state.perks.find(p=>p.id==='risk_taker')?.stacks||0)*1000)/Math.max(.0001,state.price));
+  const net=px=>Math.round(shares*(px-state.price));
+  const delta=net(lo);
+  return '예상 종가 ' + range + (selectedSlot>=0?' · 단순 차익 '+(delta>0?'+':'')+formatMoney(delta)+(lo===hi?'':'~'+formatMoney(net(hi))):(state.dayInWeek === 5 ? ' · 다음 주 ' + nextEvent(state).ko : ''));
+}
+
+const roster = CHARACTERS.map(c => [c.id, c.ko]);
+const ranks = DIFFICULTIES.map(d => [d.id, d.ko]);
+const clearCount = (id, diff) => meta.clears?.[id + '/' + diff] || 0;
+const face = id => sprite('heroes', portraits.indexOf(id), 'portrait',3,4);
+
+function stake(index, cleared) {
+  return `<span class="stake-chip rank-${index}" aria-hidden="true">${cleared ? '★' : index + 1}</span>`;
+}
+
+
+// Cosmetic awards are derived from the existing save, including older runs.
+function medals() {
+  const found = meta.seenCards.length;
+  return [
+    ['수집가', '카드 15종 발견', found, 15],
+    ['시장 탐험가', '카드 30종 발견', found, 30],
+    ['첫 종소리', '첫 승리', meta.wins, 1],
+    ['전략가', '서로 다른 조합 3개 클리어', Object.values(meta.clears ?? {}).filter(n=>n>0).length, 3]
+  ];
+}
+
+function medalIcon(index) {
+  const colors = ['#5fe6bd','#86bcff','#ffca54','#ff98bb'];
+  const symbols = ['M5 4h4v1H6v4H5zM7 6h4v5H7z','M8 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1z','M5 4h6v3h-1v1H9v2h1v1H6v-1h1V8H6V7H5z','M4 5l2 2 2-3 2 3 2-2-1 5H5z'];
+  return `<svg class="medal" aria-hidden="true" viewBox="0 0 16 18" shape-rendering="crispEdges" fill="${colors[index]}">
+    <path fill="#c44654" d="M4 10h8v8l-4-3-4 3z"/><path d="M5 0h6v2h2v2h2v6h-2v2h-2v2H5v-2H3v-2H1V4h2V2h2z"/>
+    <path fill="#272039" d="M5 2h6v2h2v6h-2v2H5v-2H3V4h2z"/><path d="${symbols[index]}"/><path fill="#fff6ca" d="M5 0h5v1H5zM3 2h2v1H3z"/></svg>`;
+}
+
+
+// The run keeps weekly eligibility. Only finds and personal bests persist across runs.
+function recordRare(run, hit) {
+  if (!hit) return;
+  const found = meta.rareFinds ??= {};
+  hit.first = !found[hit.id];
+  found[hit.id] = (found[hit.id] || 0) + 1;
+  meta.rareBest = Math.max(meta.rareBest || 0,Object.keys(run.rareBook).length);
+}
+
+function nextChallenge(book = {}) {
+  const keys = Object.keys(RARE_PLAYS);
+  const next = keys.find(k=>!meta.rareFinds?.[k]) || keys.find(k=>!book[k]);
+  return `<p class="rare-goal">★ 이번 판 ${Object.keys(book).length}/3 · ${next ? '다음 도전 '+RARE_PLAYS[next][0] : '전 조합 완성!'}</p>`;
+}
+
+
+function bossIcon(id) {
+  const shapes = [
+    ['100000000001','110011110011','111111111111','011211112110','001122112100','001111111100','000122221000','000120021000','000011110000'],
+    ['011000000110','111111111111','010111111010','001111111100','001221122100','011133331110','011032230110','001133331100','000111111000'],
+    ['000001100000','010011110010','111111111111','101222222101','011212212110','001222222100','010111111010','010101101010','011001100110']
+  ];
+  const cells=shapes[id].map((row,y)=>[...row].map((v,x)=>v==='0'?'':`<rect x="${x}" y="${y}" width="1" height="1" fill="${v==='1'?'currentColor':v==='2'?'#1c1330':'#ffe29e'}"/>`).join('')).join('');
+  return `<svg aria-hidden="true" class="boss-face" viewBox="0 0 12 9" shape-rendering="crispEdges" style="color:${['#ffcd65','#ff8698','#63e5da'][id]}">${cells}</svg>`;
+}
+function duelEnding(b,won) {
+  if (!b?.required) return '';
+  if (!won) return b.hit<b.hp ? '<div class="duel-end fallen">'+b.name+' 생존 · 남은 체력 '+(b.hp-b.hit)+' · 필수전 실패</div>' : '';
+  return '<div class="duel-end"><b>♛ '+(b.pact?'계약의 대가':'마지막 내부자')+'</b><br>'+b.name+' 격파! '+(b.pact?'저주까지 짊어진 당신의 이름이 금빛 원장에 새겨졌다.':'심판자의 마지막 주문이 사라지고, 당신의 거래 기록만 전광판에 남았다.')+'</div>';
+}
+const markNames=['미획득','격파','속전','계약'];
+function honors(id){
+  const marks=meta.trophies?.marks||{};
+  return Campaign.paths.map((_,n)=>marks[id+'_'+n]||0);
+}
+function nextHunt(id){
+  const values=honors(id),tier=Math.min(...values);
+  const route=values.indexOf(tier);
+  const goal=['필수 보스 격파','목요일까지 격파','위험 계약 후 격파'][tier];
+  return '<div class="hunt">'+(goal?'다음 훈장 · '+Campaign.paths[route][0]+' Lv.2 이상으로 '+goal:'★ 세 경로 계약 정복')+'</div>';
+}
+function honorsPanel(){
+  const earned=portraits.flatMap(honors).filter(Boolean).length;
+  return '<details class="jr-box"><summary>경로 훈장 '+earned+'/'+portraits.length*3+' · '+(earned>=3?'심연 뒷면 해금':'3칸 획득 시 심연 뒷면')+'</summary>'+
+    '<p>필수 보스를 끝낸 Lv.2 이상 경로에 기록됩니다. 목요일까지 격파하면 속전, 위험 계약으로 격파하면 최고 등급인 계약 훈장을 받습니다.</p>'+
+    '<div class="honors"><b>경로</b>'+Campaign.paths.map(([name])=>'<b>'+name+'</b>').join('')+
+    portraits.map(id=>'<span>'+CHARS_BY_ID[id].ko+'</span>'+honors(id).map(t=>'<strong data-tier="'+t+'">'+(t?markNames[t]:'·')+'</strong>').join('')).join('')+'</div></details>';
+}
+let questMode=0, modifier=0;
+function variantChoice(){
+  if(!meta.wins)return '<small>첫 승리 후 변칙 도전 3종 해금</small>';
+  return '<label class="mod-choice">변칙 도전 · 선택 시 매주 금요일 판정<select data-modifier aria-label="변칙 도전">'+
+    ['기본 규칙',...Campaign.twists.map(([name],n)=>(meta.modWins&(1<<n)?'✓ ':'')+name)].map((name,n)=>'<option value="'+n+'" '+(modifier===n?'selected':'')+'>'+name+'</option>').join('')+
+    '</select><small data-rule>'+variantRule()+'</small></label>';
+}
+function variantRule(){
+  return modifier?Campaign.twists[modifier-1][1]+' · 오늘의 장은 기본 규칙':'세 변칙 모두 승리하면 극광 뒷면 해금';
+}
+document.addEventListener('change',e=>{
+  if(!e.target.matches('[data-modifier]'))return;
+  modifier=Number(e.target.value);
+  e.target.closest('label').querySelector('[data-rule]').textContent=variantRule();
+});
+function taskLine(run){
+  const task=Campaign.mandate(run);
+  return task?'<div class="mandate">'+(task.done?'✓ ':'◆ ')+task.name+' '+task.count+'/'+task.goal+' · 금요일 필수<br>'+task.rule+'</div>':'';
+}
+function markVariant(run){
+  const task=Campaign.mandate(run);
+  if(task?.done)meta.modWins=(meta.modWins||0)|(1<<(task.id-1));
+}
+const trials=['일반','고유 도전','왕중왕'];
+const epilogues=["마지막 캔들이 닫혔다. 내일의 소식은 이제 필요 없다.","검은 깃털이 흩날렸다. 모두가 외면한 표식이 새 시대의 문장이 되었다.","갈고 닦은 칼날이 바닥을 짚었다. 추락은 도약으로 끝났다.","종이 울리자 관중석의 원숭이들이 거래소를 점령했다.","하락장 한복판에서 금고의 마지막 자물쇠가 열렸다.","골목마다 깃발이 올랐다. 오늘의 종가는 그들이 함께 썼다.","썩은 카드가 사라진 자리에 가장 작고 날카로운 덱이 남았다.","투자자들이 퇴장한 뒤에도 장갑 한 짝이 마지막 주문을 가리켰다.","마지막 약병이 비었다. 연구실 창밖으로 초록빛 도시가 깨어났다.","시스템은 마지막 연산을 마치고 처음으로 미소를 지었다.","열두 시장의 경계가 사라졌다. 새벽 하늘에 다음 판이 펼쳐졌다."];
+function contractLabel(id){
+  const [title,task,target]=Campaign.destinies[id];
+  const unit=task.endsWith('날')||task.endsWith('금요일')?'일':task.endsWith('타입')?'종':'회';
+  return '♛ '+title+' · '+(questMode===1?Campaign.silverText(id):task+' '+target+unit);
+}
+function coronation(id){
+  const unlocked=Object.keys(meta.crowns||{}).length>=3;
+  if(!unlocked && questMode===2)questMode=0;
+  return '<section class="quest-choice" data-hero="'+id+'"><b>'+contractLabel(id)+'</b><div>'+
+    trials.map((name,n)=>'<button type="button" data-quest="'+n+'" aria-pressed="'+(n===questMode)+'" '+(n===2&&!unlocked?'disabled':'')+'>'+name+(n===2&&!unlocked?' 🔒':'')+'</button>').join('')+
+    '</div><small>'+questText(id)+'</small>'+variantChoice()+'</section>';
+}
+function questText(id){
+  const [route,days,support]=Campaign.signatures[id];
+  return ['일반 승리 + 고유 목표 달성 시 동관 · 3명 달성 시 왕중왕 해금','최종 승리에 고유 목표 필수 · 은관 획득','금관 · 고유 목표 + '+Campaign.paths[route][0]+' '+days+'일 + 다른 한 경로 '+support+'일 (첫 진화로 주력 +1일)'][questMode];
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-quest]');
+  if(!btn||btn.disabled)return;
+  questMode=Number(btn.dataset.quest);
+  const wrap=btn.closest('.quest-choice');
+  for(const b of wrap.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===btn));
+  wrap.querySelector('b').textContent=contractLabel(wrap.dataset.hero);
+  wrap.querySelector('small').textContent=questText(wrap.dataset.hero);
+});
+function missedGoal(run){
+  const q=Campaign.objective(run);
+  return q.count<q.target?'고유 조건 미달':q.mode===1?'은관 경로 미달':'왕중왕 경로 미달';
+}
+function arcLine(run,win=false){
+  if(!run?.arc)return '';
+  const q=Campaign.objective(run);
+  const label=run.arc.failed?'변칙 미달':run.arc.missed?missedGoal(run):q.done?(win?['동관','은관','금관'][q.mode]+' 획득':'목표 달성'):trials[q.mode];
+  return (win?'':taskLine(run))+(win&&Campaign.mandate(run)?.done?'<div class="mandate">★ 변칙 완주 · '+Campaign.twists[run.arc.twist-1][0]+(meta.modWins===7?' · 극광 해금':'')+'</div>':'')+'<div class="arc-line '+(q.done?'complete':'')+'"><b>♛ '+q.title+' · '+label+'</b><div>'+q.task+' '+q.count+'/'+q.target+
+    (run.arc.rotTypes?.length?'<br>'+run.arc.rotTypes.map(id=>TYPES[id]?.ko).join(' · '):'')+
+    (q.sideText?'<br>은관 · '+q.sideText:'')+
+    (q.mode===2 && q.modern?'<br>보조 최고 '+q.other+'/'+q.support+'일 · '+Campaign.paths[q.route][0]+' '+q.progress+'/'+q.days+'일'+(q.evolved?' (진화 +1 포함)':' (진화 시 +1)')+(run.arc.missed?'':'<br>◆ '+q.hint):q.mode===2?' · Lv.2 경로 '+q.paths+'/3 · 진화 '+(q.evolved?'완료':'대기'):'')+'</div>'+
+    (!run.arc.failed&&!run.arc.missed&&run.arc.seal!=null?'<div>✦ '+Campaign.paths[run.arc.seal][0]+' 인장 · '+(q.done&&win?'획득':'왕관 획득 시 기록')+'</div>':'')+
+    (q.done&&win?'<p>'+epilogues[portraits.indexOf(run.characterId)]+'</p>':'')+'</div>';
+}
+function phaseLine(run){
+  const p=Campaign.phaseInfo(run), b=Campaign.encounter(run);
+  if(!run.arc || Campaign.weekBoss(run).hit>=Campaign.weekBoss(run).hp)return '';
+  return '<div class="arc-phase '+(p.active?'enraged':'')+'">'+(p.active?'◆ '+p.stage+'단계':b.required&&b.final?'Ⅲ단계 예고 · 남은 체력 2 또는 Ⅱ단계 금요일':'체력 절반부터 Ⅱ단계')+' · '+p.rule+'</div>';
+}
+function formsLine(run) {
+  const forms=Object.entries(run.campaign?.forms||{});
+  if(!forms.length)return '';
+  return '<div class="arc-line"><b>전설 진화 · 각 전설 주 1회</b>'+forms.map(([n,last])=>'<div>'+legendSigil(n)+' '+Campaign.legends[n]+' · '+(last===run.week?'사용 완료':Campaign.paths[Math.floor(n/3)][0]+' + '+Campaign.evolutions[n])+'</div>').join('')+'</div>';
+}
+function rematch(run){
+  const bits=meta.seals?.[run.characterId]||0;
+  const next=[0,1,2].find(n=>!(bits&(1<<n)))??((run.arc?.seal??0)+1)%3;
+  const q=Campaign.objective(run);
+  const goal=q.mode===1 ? Campaign.silverText(run.characterId) : q.task+' '+q.target+(q.mode===2?' · '+Campaign.paths[q.route][0]+' '+q.days+'일 + 보조 '+q.support+'일':'');
+  return '<div class="rematch"><b>'+(bits===7?'세 인장 완성 · 다른 경로로 도전':'다음 인장 · '+Campaign.paths[next][0])+'</b><br>'+
+    goal+'<br>'+Campaign.finishWeek(run)+'주차부터 '+Campaign.finishers[next]+' · 첫 필살기 후 왕관 획득'+
+    '<button class="jr-btn" data-act="new-route" data-arg="'+next+'">새 시드 · '+Campaign.paths[next][0]+' 우선으로 재도전</button></div>';
+}
+function sealList(id){
+  const bits=meta.seals?.[id]||0;
+  return Campaign.paths.map(([name],n)=>(bits&(1<<n)?'◆ ':'◇ ')+name).join(' · ');
+}
+function archive(){
+  const crowns=meta.crowns||{}, forms=meta.trophies?.evolved||{};
+  const n=Object.keys(crowns).length, count=Object.keys(forms).length;
+  return '<details class="jr-box archive"><summary>♛ 왕관 '+n+'/'+portraits.length+' · 진화 '+count+'/9</summary>'+
+    '<p>변칙 · '+Campaign.twists.map(([name],n)=>(meta.modWins&(1<<n)?'✓ ':'◇ ')+name).join(' / ')+' · 전부 승리 시 극광</p>'+
+    '<p>캐릭터 3명 왕관 → 왕중왕 모드 (고유 목표 + 주력과 다른 한 경로의 성장 일수 달성)<br>후반에 집중 또는 교대로 처음 발동한 필살기의 경로로 인장이 정해집니다. 왕관을 따면 기록됩니다. 한 캐릭터로 세 인장 수집 → 일식 뒷면<br>진화 3종 발동 → 성운 뒷면 · 9종 → 초신성 뒷면<br>전원 왕관 → 전용 금빛 엔딩 테두리</p>'+
+    portraits.map(id=>'<div><b>'+CHARS_BY_ID[id].ko+'</b> '+(crowns[id]?['','동관','은관','금관'][crowns[id]]:'미획득')+'<br>'+Campaign.destinies[id][1]+' '+Campaign.destinies[id][2]+(Campaign.silver[id]?'<br>은관 · '+Campaign.silverText(id):'')+' · 금관 '+Campaign.paths[Campaign.signatures[id][0]][0]+' '+Campaign.signatures[id][1]+'일 · 다른 한 경로 '+Campaign.signatures[id][2]+'일<br>'+sealList(id)+'</div>').join('')+
+    '<p>전설을 얻은 다음 마감부터 해당 경로가 활성화되면 주 1회 자동 발동합니다. 효과는 이번 런에만 적용되며 추가 피해는 하루 최대 1입니다.</p>'+
+    Campaign.legends.map((name,n)=>'<div><b>'+(forms[n]?'✓ ':'◇ ')+name+'</b> · '+Campaign.paths[Math.floor(n/3)][0]+'<br>'+Campaign.evolutions[n]+'</div>').join('')+'</details>';
+}
+function backOptions(){
+  const count=Object.keys(meta.trophies?.evolved||{}).length;
+  return [0,1,2,...(portraits.flatMap(honors).filter(Boolean).length>=3?[3]:[]),...(count>=3?[4]:[]),...(count>=9?[5]:[]),...(portraits.some(id=>meta.seals?.[id]===7)?[6]:[]),...(meta.modWins===7?[7]:[])];
+}
+function cycleBack(){
+  const ids=backOptions();
+  meta.backStyle=ids[(ids.indexOf(meta.backStyle||0)+1)%ids.length];
+}
+
+function guardPanel(run){
+  const t=Campaign.tactics(run),b=Campaign.encounter(run);
+  if(!b.required || b.hit>=b.hp)return '';
+  const next=t.day<3?'수요일 경로 교체':'금요일 두 경로 동시 발동';
+  const rule=t.guard?'오늘 방어 · '+t.rule:'다음 방어 · '+next;
+  return '<div class="guard-plan '+(t.urgent?'urgent':'')+'"><b>'+t.left+'일 남음 · 하루 평균 '+((b.hp-b.hit)/t.left).toFixed(1)+' 피해 필요</b>'+defenseTrack(t)+
+    '<div>'+rule+'</div>실패하면 피해 −1 · 희귀 조합이나 전술로 돌파'+
+    (t.last>=0?'<br>전날 경로 · '+Campaign.paths[t.last][0]:'')+'</div>';
+}
+function duelNotice(run) {
+  const b=Campaign.encounter(run);
+  if (!b.required) return '';
+  return '<div class="duel-note">금요일까지 격파 + 자산 목표 필수 · 전설은 경로 2개 이상 + 정확한 피해로 격파'+
+    (b.pact&&b.hit<b.hp?' · 계약 중 · 추가 납부 '+exact(run.campaign?.week===run.week?run.campaign.premium||0:0): '')+
+    (b.canPact||(b.pact&&b.hit<b.hp)?'<br>계약 수수료 +12%p · 격파 시 4T 추가 · 추가 수수료 환급 · 수요일까지 80%, 목요일 50%, 금요일 0%':'')+
+    (b.canPact?'<button type="button" data-act="pact">위험 계약 수락 · 취소 불가</button>':'')+'</div>';
+}
+function bossPreview(run) {
+  const next={...run,week:run.week+1};
+  const b=Campaign.encounter(next);
+  const id=Campaign.weekBoss(next).id;
+  return b.required?'필수전 · '+b.name+(b.final?' Ⅰ → Ⅱ → Ⅲ':''):Campaign.bosses[id]+' / '+Campaign.paths[id][0]+' 약점';
+}
+// All forecasts use a copy of the campaign. Never advance the live random stream.
+function battleReadout(run, flags, rare) {
+  const b=Campaign.encounter(run), {hp,hit,id}=Campaign.weekBoss(run);
+  const preview=positive=>Campaign.resolveCampaign({...run,arc:structuredClone(run.arc),campaign:structuredClone(run.campaign)},flags(positive),positive?1:0,positive && rare).damage;
+  const a=preview(false), z=preview(true);
+  const task=Campaign.mandate(run);
+  if(task && !task.done)return '<span class="raid-text danger-day">'+task.name+' '+task.count+'/'+task.goal+' · 보스 '+(hp-hit)+'</span>';
+  const t=Campaign.tactics(run);
+  const hint=a===z?a:Math.min(a,z)+'–'+Math.max(a,z);
+  return '<span class="raid-text'+(t.urgent?' danger-day':'')+'">'+(hit===hp?'✓ 격파':(b.required?(t.guard?(t.day===3?'교체':'복합'):t.day===4?'내일 복합':t.day===2?'내일 교체':(b.final?'최종 '+(['','Ⅰ','Ⅱ','Ⅲ'][b.stage]):'필수')):'')+' '+(hp-hit)+'/'+hp+' · '+hint+'딜')+'</span><i style="width:'+100*(hp-hit)/hp+'%"></i>';
+}
+function backControl(){
+  return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연','성운','초신성','일식','극광'][meta.backStyle||0]+'</button>';
+}
+// Nine legend illustrations in a shared engraved setting.
+const jewelTones=['#ef7044','#34d8c3','#869cff','#ed465e','#a990ff','#4dceff','#ffb128','#5a96ff','#d35dff'];
+function legendSigil(id) {
+  const x=id%3*50, y=Math.floor(id/3)*50;
+  return '<span class="jr-gem" aria-hidden="true" style="background-position:'+x+'% '+y+'%"></span>';
+}
+const trimPaths=[
+ 'M0 27V0H27L17 3H6L3 17ZM6 6L17 9L9 17ZM8 8L10 14L14 10Z',
+ 'M0 27V0H27L21 5H13L5 13V21ZM5 5H11L5 11ZM10 13L13 10L17 17Z',
+ 'M0 25V0H25L12 4L8 8L4 12ZM6 6L14 7L7 14ZM15 3L23 7L15 8Z',
+ 'M0 24V0H24L19 4H10L4 10V19ZM9 9H15V15H9ZM16 6L23 5L19 10Z'
+];
+// Engraved foregrounds: fire, peaks, city, jungle, waves, bullion, astral.
+const sceneByEdition='010101456666003314406256231523156416';
+const horizons=[
+ 'M0 63Q16 75 8 83Q19 82 14 71Q31 86 22 89Q33 95 33 81Q44 94 52 94Q69 95 66 83L78 90Q89 81 83 71L93 81L100 50',
+ 'M0 60L11 83L20 70L34 88L40 82L55 94L74 76L80 83L93 58L100 76',
+ 'M0 68H10V79H16V71H23V86H28V81H34V91H47V94H62V89H68V78H77V85H82V69L87 61L92 69V81H100',
+ 'M0 52Q12 57 10 77L21 66Q21 85 14 85L30 75L25 90L37 86L53 95L72 84L82 86Q73 71 83 64L89 77L100 49',
+ 'M0 75Q19 60 21 81Q12 75 11 84Q20 97 33 84Q43 95 60 88Q83 94 78 78Q71 74 68 82Q71 62 88 71Q91 82 100 75',
+ 'M0 65L12 61L20 75L13 82L30 79L40 92L53 93L72 87L83 76L93 76L87 67L97 57L100 62',
+ 'M0 60L10 76L7 81L19 80L32 90L40 85L51 94L58 88L69 91L81 77L88 82L100 54'
+];
+function landscape(edition,metal,hue){
+  const n=Number(sceneByEdition[edition]),outline=horizons[n]+'V101H0Z';
+  const detail=[
+    'M1 76Q14 89 9 92L19 85L24 98M80 98Q99 86 89 81L93 93L99 85',
+    'M12 82L20 71L27 82L19 78L18 82M83 77L93 60L98 74L92 69L90 76',
+    'M5 76h2v2H5zM19 76h2v4h-2zM18 82h2v2h-2zM70 81h3v3h-3zM85 69h2v10h-2zM88 83h2v3h-2z',
+    'M6 68L16 91L31 94L18 87ZM96 66L84 90L67 94L82 87Z',
+    'M4 84Q13 91 20 89Q15 94 4 84M57 91Q89 91 83 76Q97 92 57 91',
+    'M1 69L12 62L15 69L6 73ZM15 85L30 80L32 84L20 88ZM88 68L97 58L99 65L93 70Z',
+    'M9 76L19 81L30 89L16 84ZM81 78L92 76L88 81ZM51 95L59 91L69 94Z'
+  ][n];
+  const stars=Array.from({length:16},(_,k)=>{
+    const x=7+(k*37+edition*13)%86,y=5+(k*17+edition*7)%84;
+    return x>22&&x<78&&y>20?'':'M'+x+' '+y+'l1 -2 1 2 2 1 -2 1 -1 2 -1 -2 -2 -1Z';
+  }).join('');
+  return '<g class="story"><path d="'+stars+'" fill="#fffdd7" stroke="none"/><path d="'+outline+'" fill="#0b102a" fill-opacity=".84" stroke="'+metal+'"/><path d="'+outline+'" transform="translate(0 6)" fill="'+hue+'" opacity=".32"/><path d="'+detail+'" fill="'+metal+'" stroke="none"/></g>';
+}
+const engravedCache=new Map();
+function engravedPrint(sheet,cell,edition,gold){
+  if(!engravedCache.has(edition))engravedCache.set(edition,renderEngraving(sheet,cell,edition,gold));
+  return engravedCache.get(edition);
+}
+function renderEngraving(sheet,cell,edition,gold){
+  const row=Math.floor(cell/6),x=cell%6*20,y=row*20;
+  const hue=jewelTones[edition%9],metal=gold?'#ffe290':'#c6fcff';
+  const corner=trimPaths[edition%4];
+  const edge=[0,90,180,270].map(a=>'<g transform="rotate('+a+' 50 50)"><path d="'+corner+'" fill="'+metal+'"/><path d="M2 2L7 3L3 7ZM9 9L14 10L10 14Z" fill="'+hue+'"/><path d="M8 2L14 2M2 8V14M22 5H33L37 8L40 5" fill="none" stroke="'+metal+'"/><path d="M23 3H41L50 8L59 3H77" fill="none" stroke="'+metal+'"/><path fill="'+hue+'" d="M43 1H57L50 6Z"/></g>').join('');
+  return '<span aria-hidden="true" class="print-art foil '+sheet+'-art'+(gold?' gold-foil':'')+'" style="--enamel:'+hue+';background-position:'+x+'% '+y+'%"><svg class="engraving" viewBox="0 0 100 100" stroke="#1c152d" stroke-width=".7">'+landscape(edition,metal,hue)+edge+
+    '<path fill="#fffccf" stroke="none" d="M21 12L23 18L29 20L23 21L21 28L20 21L14 20L20 18ZM82 64L83 70L90 72L83 73L82 80L81 73L75 72L81 70Z"/></svg></span>';
+}
+
+function cardRank(id) {
+  const c=CARDS_BY_ID[id];
+  return ({rare:2,unique:3,uncommon:1})[c?.rarity]||0;
+}
+const ranksKo=['일반','고급','희귀','고유'];
+function bossArt(index,stage=1) {
+  if(stage===3) return '<span aria-hidden="true" class="rival-art ultimate-art"></span>';
+  const cell=index*2+stage-1;
+  return '<span aria-hidden="true" class="rival-art" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></span>';
+}
+function bossScene(index,stage,from=stage) {
+  let frames='';
+  for(let n=from;n<=stage;n++) frames+=bossArt(index,n);
+  return '<div class="rival-scene entrance-'+index+(stage-from===2?' three-forms':'')+'">'+frames+'</div>';
+}
+function showSelection() {
+  const profile=document.querySelector('.trader-profile');
+  if(!profile) return;
+  profile.classList.add('arriving');
+  const rect=profile.getBoundingClientRect();
+  if(rect.bottom>innerHeight-60 || rect.top<0) profile.scrollIntoView({block:'center'});
+}
+function spotlight(id) {
+  const index=portraits.indexOf(id);
+  const [color,angle,entry,symbol]=heroEffects[index];
+  return '<div class="spotlight" aria-hidden="true" style="--beam:'+color+';--angle:'+angle+'deg;--entry:'+entry+'">'+
+    face(id)+'<svg viewBox="0 0 32 32"><path d="'+symbol+'"/></svg></div>';
+}
+const heroEffects=[
+  ["#6affc5",-38,"scan","M2 16Q16 0 30 16Q16 32 2 16ZM11 16A5 5 0 1 0 21 16A5 5 0 1 0 11 16"],
+  ["#ed9fff",15,"wing","M3 5L26 17L21 19L25 24L12 21L17 29L5 20L11 18Z"],
+  ["#71f6ff",-54,"slash","M27 2L21 17L6 28L14 13ZM8 11L22 25L19 27L6 14Z"],
+  ["#ff964e",30,"rise","M4 6L13 11L16 4L20 11L29 6L25 25H8Z"],
+  ["#ffd764",-24,"rise","M2 13L9 5H23L30 13L16 28ZM11 13L16 24L21 13Z"],
+  ["#ff683d",50,"slash","M6 3H9V28H6ZM10 4H28L23 10L28 17H10Z"],
+  ["#c7ed64",0,"wing","M16 12C-4 -7 0 24 14 17L10 26H22L18 17C32 24 36 -7 16 12Z"],
+  ["#9d9dff",-45,"scan","M3 16L16 3L29 16L16 29ZM10 16L16 22L22 16L16 10Z"],
+  ["#7ff3e5",34,"rise","M11 2H21V6H19V13L29 27H3L13 13V6H11ZM12 18H20L16 13Z"],
+  ["#87ff62",90,"scan","M5 5H27V24H5ZM8 9V20H24V9ZM12 26H20V30H12Z"],
+  ["#ce8aff",13,"wing","M16 13C-2 -7 -2 39 16 19C34 39 34 -7 16 13ZM13 16C1 29 1 3 13 16ZM19 16C31 3 31 29 19 16Z"]
+];
+function finishFilm(win) {
+  const scene=win?
+    '<path fill="#ffdb72" stroke="#663213" stroke-width=".8" d="M77 26H123L118 45Q117 54 104 57V64H114V69H86V64H96V57Q83 54 82 45ZM80 31H69Q68 49 84 49L83 45Q74 45 73 35H81ZM120 31H131Q132 49 116 49L117 45Q126 45 127 35H119Z"/><path fill="#fff9c4" d="M100 29L103 37L111 38L105 44L107 51L100 47L93 51L95 44L89 38L97 37Z"/>':
+    '<path fill="none" stroke="#ff665c" stroke-width="3" d="M0 9L35 32L55 24L89 57L113 44L157 80L174 68L200 97"/><path fill="#ffe7ca" d="M103 0L97 36L108 34L91 64L95 50L84 53L99 27L94 29Z"/>';
+  return '<svg class="finish-film" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice">'+scene+'</svg>';
+}
+
+function endingArt(id,win) {
+  const index=portraits.indexOf(id);
+  const cols=3, rows=4;
+  const pos=(index%cols)*100/(cols-1)+'% '+Math.floor(index/cols)*100/(rows-1)+'%';
+  return '<div aria-hidden="true" class="final-art '+(win?'won':'lost')+(index>=0?' cinema':'')+(win&&Object.keys(meta.crowns||{}).length>=portraits.length?' laureate':'')+'" style="background-position:'+pos+'">'+finishFilm(win)+'</div>';
+}
+function exact(n) {
+  return (n>0?'+':'')+n.toLocaleString('ko-KR')+' 달러';
+}
+function contributionTable(a,scope='오늘') {
+  if(!a)return '';
+  const line=(name,value)=>'<div><span>'+name+'</span><b class="'+(value<0?'debit':'')+'">'+exact(value)+'</b></div>';
+  const ranked=Object.entries(a.cards).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  const rows=ranked.map(([id,n])=>line(titleOf(id),n)).join('');
+  const [top,value]=ranked[0]||[];
+  const impact=top&&value?'<span class="impact-lead">'+printArt(top)+'<span>'+safeLabel(titleOf(top))+'</span><b class="'+(value<0?'debit':'')+'">'+exact(value)+'</b></span>':'';
+  return '<details class="fills"><summary>'+scope+' 카드별 손익'+impact+'</summary>'+rows+line('기타 · 보상과 비용 포함',a.other)+line('합계',a.net)+
+    '<small>체결 당시 주식 평가액 변화와 현금 효과를 합산합니다. 공매도는 반대로 계산합니다. 기본 일일 수익은 주간 목표 50배(최대 1조 달러)까지입니다. 특전 배율 등은 기타에 포함됩니다.</small></details>';
+}
+function runTable(j) {
+  return j.accounted ? contributionTable({cards:j.accounted,other:j.other,net:j.net},'누적') : '';
+}
+const signatures=[
+  ["✦","#ffce55",390,1650,5,0.058,"triangle"],
+  ["↑","#6cfcd5",200,800,3,0.095,"sine"],
+  ["ϟ","#fff581",1620,180,7,0.033,"square"],
+  ["◆","#ff8566",150,510,2,0.17,"sawtooth"],
+  ["✧","#b996ff",950,110,4,0.09,"sine"],
+  ["▪","#89ecff",400,60,3,0.055,"square"],
+  ["▲","#e2ff81",225,88,4,0.128,"triangle"],
+  ["▼","#ffa7cc",620,72,3,0.071,"sawtooth"],
+  ["∞","#73fff0",760,1970,6,0.074,"sine"]
+];
+function legendBurst(id) {
+  const [symbol,color,pitch,end,count,gap,wave]=signatures[id];
+  for(let j=0;j<count;j++){
+    const start=pitch*(1+j*.07);
+    audio.sfx.legend(start,end,wave,j*gap);
+  }
+  const rays=Array.from({length:16},(_,k)=>{
+    const t=k*Math.PI/8, x=Math.cos(t)*105, y=Math.sin(t)*61, lane=(k%8-3.5)*28;
+    const [dx,dy]=[[x,y],[lane,-62+Math.abs(lane)*.6],[lane,Math.sin(k*2)*25],[(k%2?1:-1)*(60+k*3),-k*4],[lane,65],[x*.52,y*.9],[lane,-64],[lane*.8+30,55-k*6],[x,y*Math.cos(t)*2]][id];
+    return '<i style="--dx:'+dx+'px;--dy:'+dy+'px;--delay:'+k*17+'ms">'+symbol+'</i>';
+  }).join('');
+  return '<span class="stardust" style="color:'+color+'">'+rays+'</span>'+legendSigil(id);
+}
+function displayScene(label,visual,classes,duration) {
+  document.querySelector('.raid-fx')?.remove();
+  const fx=document.createElement('div');
+  fx.className='raid-fx '+classes;
+  if(meta.quietFx || matchMedia('(prefers-reduced-motion: reduce)').matches)fx.style.cssText='animation:none;transform:translateX(-50%)';
+  fx.style.animationDuration=duration+'ms';
+  fx.innerHTML=visual+'<b>'+label+'</b>';
+  (document.querySelector('dialog[open]')||document.body).append(fx);
+  setTimeout(()=>fx.remove(),duration);
+}
+document.addEventListener('click',event=>{
+  const rival=event.target.closest('[data-rival]');
+  if(rival){
+    const n=Number(rival.dataset.rival);
+    const visual=bossScene(n,n===5?3:2,1);
+    displayScene(rival.querySelector('b').textContent,visual,'cinematic transforming',n===5?3500:2400);
+    return;
+  }
+  const replay=event.target.closest('[data-star]');
+  if(!replay)return;
+  const id=Number(replay.dataset.star);
+  displayScene('전설 · '+Campaign.legends[id],legendBurst(id),'prize-fx constellation legend-replay',3000);
+});
+function flashRun(run,rep,profit) {
+  const b=Campaign.encounter(run), r=rep?.campaign;
+  const intro=!rep && b.required && run.dayInWeek===1 && run.introWeek!==run.week;
+  if (intro) run.introWeek=run.week;
+  if (!intro && !rep) return;
+  const record=rep?.recordHigh;
+  const label=intro?'필수전 · '+b.name:r?.transition?'Ⅱ단계 · '+b.name:r?.legend!=null?'전설 · '+Campaign.legends[r.legend]:r?.advance?r.advance+'단계 · '+r.name:r?.evolved?.length?'진화 · '+Campaign.legends[r.evolved[0]]:r?.kill?'격파 · '+r.name:rep.rarePlay?.first?'희귀 조합 발견':record?'최고 일수익 +'+ formatMoney(profit):profit<0?'손실 '+formatMoney(-profit):profit>0?'수익 +'+formatMoney(profit):'';
+  const quiet=meta.quietFx || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sigil=r?.legend??r?.evolved?.[0];
+  const star=sigil!=null?legendBurst(sigil):'';
+  const rare=rep?.rarePlay, relay=r?.relayHit||r?.relayBonus;
+  const action=relay?'교대':r?.finisher!=null?Campaign.finishers[r.finisher].split(' · ')[0]:'';
+  const names=[rare?RARE_PLAYS[rare.id][0]:'',action].filter(Boolean);
+  if((!label && !names.length) || quiet)return;
+  const boss=intro||r?.advance||r?.transition||r?.kill;
+  const phase=Campaign.phaseInfo(run);
+  const changing=r?.advance || r?.transition;
+  const stage=r?.advance || (r?.transition?2:phase.stage);
+  const visual=boss ? bossScene(phase.index,stage,changing?stage-1:stage) : '';
+  const shards=r?.kill?'<div aria-hidden="true" class="shatter">'+Array.from({length:12},(_,n)=>'<i style="--ray:'+n*30+'deg;--flight:'+(50+n%4*14)+'px"></i>').join('')+'</div>':'';
+  const classes=[r?.kill?'vanquished':'',profit<0?'loss-fx':'',boss?'cinematic':'',changing?'transforming':'',star?'constellation':'',
+    star||rep?.rarePlay?.first?'prize-fx':'',Math.abs(profit)>run.balance*.15?'big-fx':''].join(' ');
+  const caption=r?.kill ? '격파 · '+r.name+(star?' · '+Campaign.legends[sigil]:'') : r?.transition&&star ? label+' · '+Campaign.legends[sigil] : label;
+  const accent=relay?3:r?.finisher??(rare?4+Object.keys(RARE_PLAYS).indexOf(rare.id):0);
+  const glyph=['▲','↺','⚡','⇄','◆','✦','★'][accent];
+  const impact=names.length?'<span aria-hidden="true" class="impact impact-'+accent+'">'+glyph+'</span>':'';
+  const special=names.join(' × ');
+  const text=special?(boss||star?caption+'<br>'+special:special+(rare?' +'+formatMoney(rare.bonus):'')):caption;
+  displayScene(text,visual+shards+star+impact,classes+(special?' impact-scene':''),r?.kill?2100:changing?2300:boss||star?1750:special?1450:1150);
+}
+function touchCards(selector,zoom) {
+  let press, swipe, block=0, heldPreview=false;
+  function clearHold(){
+    clearTimeout(press?.timer);press=null;
+    document.querySelector('.drop-lit')?.classList.remove('drop-lit');
+  }
+  document.addEventListener('pointerdown',e=>{
+    heldPreview=false;
+    if(!e.isPrimary){clearHold();swipe=null;return;}
+    if(e.button!==0)return;
+    const el=e.target.closest(selector);
+    if(e.target.closest('.fan-zoom')) swipe={x:e.clientX,y:e.clientY};
+    if(!el)return;
+    clearHold();
+    press={x:e.clientX,y:e.clientY,el,start:performance.now()};
+    const inspect=()=>{
+      if(!el.isConnected || document.querySelector('dialog[open]'))return;
+      // A touch release can target a new dialog button underneath the finger.
+      heldPreview=e.pointerType==='touch';
+      block=performance.now()+850;
+      zoom(Number(el.dataset.idx??el.dataset.arg));
+      clearHold();
+    };
+    // A delayed mouse drag must still be able to start before the preview opens.
+    if(e.pointerType==='mouse')press.inspect=()=>{if(performance.now()-press.start>=430)inspect()};
+    else press.timer=setTimeout(inspect,430);
+  },true);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest(selector))e.preventDefault()});
+  document.addEventListener('pointermove',e=>{
+    const art=e.target.closest('.print-art');
+    if(art&&e.pointerType==='mouse'){
+      const box=art.getBoundingClientRect();
+      art.style.setProperty('--tilt',((e.clientX-box.left)/box.width-.5)*13+'deg');
+      art.style.setProperty('--foil-x',100*(e.clientX-box.left)/box.width+'%');
+    }
+    if(!press||Math.hypot(e.clientX-press.x,e.clientY-press.y)<12)return;
+    clearTimeout(press.timer);
+    press.inspect=null;
+    document.querySelector('.drop-lit')?.classList.remove('drop-lit');
+    document.elementFromPoint(e.clientX,e.clientY)?.closest(selector)?.classList.add('drop-lit');
+  },{passive:true});
+  document.addEventListener('dragstart',clearHold,true);
+  document.addEventListener('pointercancel',()=>{clearHold();swipe=null},true);
+  window.addEventListener('blur',()=>{clearHold();swipe=null});
+  document.addEventListener('pointerup',e=>{
+    if(e.pointerType==='mouse' && press?.el.contains(e.target))press.inspect?.();
+    clearHold();
+    if(swipe!=null && Math.abs(e.clientX-swipe.x)>Math.max(36,1.4*Math.abs(e.clientY-swipe.y)))document.querySelector('[data-fan="'+(e.clientX<swipe.x?1:-1)+'"]')?.click();
+    swipe=null;
+  },true);
+  document.addEventListener('click',e=>{
+    if(heldPreview && e.detail>0){heldPreview=false;e.preventDefault();e.stopImmediatePropagation();return;}
+    if(performance.now()<block && e.target.closest(selector)){e.stopImmediatePropagation();e.preventDefault()}
+    const arrow=e.target.closest('[data-fan]');
+    if(arrow)zoom(+arrow.dataset.index + Number(arrow.dataset.fan));
+  },true);
+}
+function fanNav(i,n) {
+  return '<nav class="fan-nav"><button data-fan="-1" data-index="'+i+'">← 이전</button><b>'+(i+1)+' / '+n+'</b><button data-fan="1" data-index="'+i+'">다음 →</button></nav>';
+}
+function openFan(index){
+  if (!state || !state.queue.length || animating || state.phase!=='market')return;
+  const n=state.queue.length, k=(index+n)%n;
+  const inst=state.queue[k],def=CARDS_BY_ID[inst.cardId];
+  touchDragFrom=-1;
+  openModal(def.ko,'<div class="collector-view fan-zoom">'+printArt(def.id)+'<b>'+ranksKo[cardRank(def.id)]+' · '+esc(TYPES[def.type]?.ko)+' · '+esc(cardShortBadge(def,inst))+'</b><p>'+cardDetail(def,inst)+'</p></div>'+fanNav(k,n));
+}
+touchCards('.q-card[data-idx]',openFan);
+
+function bossChip(run) {
+  const b=Campaign.encounter(run);
+  const {id,hp,hit}=Campaign.weekBoss(run);
+  return `<button type="button" class="boss-chip ${b.required?"must":""}" data-act="campaign" title="${Campaign.pattern(run)}" aria-label="주간 보스 · ${b.required?b.name:Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${b.required?'':bossIcon(id)}${battleReadout(run, ok=>[ok,false,investorChain(run)||detectCombos(run,run.queue).comboCount>0], rareCandidates(run).some(id=>id&&run.rareBook?.[id]!==run.week))}</button>`;
+}
+function todaySeed() { return new Date(Date.now()+9*3600000).toISOString().slice(0,10); }
+function questLine(date,run) {
+  const [goal,n]=Campaign.dailyQuest(date);
+  const days=meta.trophies?.days || {};
+  const done=days[date];
+  return `<div class="quest-line">◆ ${run?'일일 도전':'오늘의 도전'} · ${goal} ${run?(run.campaign?.daily||0)+'/':''}${n}${goal==='보스 피해'?'':'일'} · ${done?'✓ 수집 완료':'인장 '+Object.keys(days).length+'개'}</div>`;
+}
+function campaignPanel(run) {
+  const phase=Campaign.phaseInfo(run);
+  const b=Campaign.encounter(run);
+  const {id,hp,hit}=Campaign.weekBoss(run);
+  const xp=run.campaign?.xp || [0,0,0];
+  return `<section class="boss-panel">
+    ${bossArt(phase.index,phase.stage)}<header><div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
+    <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
+    <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · ${b.required?"필수전":"약점 "+Campaign.paths[id][0]}</b></div></header>
+    ${phaseLine(run)}${guardPanel(run)}${b.required?duelNotice(run):""}<div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
+    ${arcLine(run)}${formsLine(run)}<small class="raid-hint">딜은 상승 매수와 무수익 매수 가정치 · 실제 정산에 따라 변동</small>
+    ${b.required?'':'<p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 1토큰. 목표는 별도입니다.</p>'}
+    ${run.daily?questLine(run.daily,run):''}
+    ${run.characterId==="hand"?"<small>더 핸드 · 수·금요일 투자자 2장 이상이면 연쇄 발동</small>":""}<strong>성장 경로 · 우선순위 선택</strong><small>직접 선택한 Lv.2 이상 경로는 발동 조건을 채우면 주 1회씩 전술을 씁니다. 수·금 방어를 무시합니다.</small>
+    ${b.required?'':'<p>하루 한 경로 · 1/3/6일 승급. 다시 누르면 자동 선택(성장 일수가 적은 순).</p>'}
+    ${run.arc?.season===2?'<div class="seal-guide"><b>✦ '+Campaign.finishWeek(run)+'주차부터 · 집중 Lv.3'+(run.arc.relay?' 또는 교대 Lv.2':'')+' · 주 1회</b><br>'+(run.campaign?.finishWeek===run.week?'이번 주 사용 완료': '첫 필살기로 인장 결정 · 왕관 획득 시 기록')+'<br>'+sealList(run.characterId)+'</div>':''}
+    ${run.arc?.relay?`<button type="button" class="relay-choice" data-act="focus-path" data-arg="3" aria-pressed="${run.focusPath===3}" ${run.week<Campaign.finishWeek(run)?'disabled':''}><b>${run.focusPath===3?'◆ ':''}교대 · ${Campaign.finishWeek(run)}주차부터</b><small>전술 대신 전날과 다른 경로 우선 · Lv.2 이상으로 교체 시 주 1회 적자 20% 복구 또는 흑자 복합 피해 +1${Campaign.veteran(run)?'<br>흑자 교체 수익 +'+(3)+'% · 필수전 방어를 통과한 흑자 교체도 피해 +1':''}</small></button>`:''}
+    ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 선택 보스 피해 +1'][i]}<br>${Campaign.tactics(run).spent&(1<<i)?'✓ 이번 주 사용':'◆ '+Campaign.techniques[i]}${run.arc?.season===2?'<br>✦ '+Campaign.finishers[i]:''}</small></button>`).join('')}
+    ${b.required?'<details class="duel-more"><summary>완성 보상 · 전설 · 다음 주</summary>':''}
+    <p>◆ 경로별 Lv.3 첫 완성 +2T<br>★ Lv.3 경로와 희귀 조합으로 격파 시 전설 · 기본 수익 +15%. </p>
+    <b>다음 주 · ${b.final&&b.required?"승리 후 무한 모드":bossPreview(run)}</b>
+    ${b.required?'</details>':''}
+  </section>`;
+}
+// Persist only bounded daily observations. Saved games before this build start with no observations.
+const cardInfo=id=>CARDS_BY_ID[id];
+const titleOf=id=>cardInfo(id)?.ko || '—';
+const deckIds=run=>run.deck.map(c=>c.cardId);
+const bump=(bag,id)=>bag[id]=(bag[id]||0)+1;
+function journal(run) {
+  return run.journal ??= {days:[],played:{},combos:{},kills:[],stars:[],today:[]};
+}
+function noteUse(run,id) {
+  if(!cardInfo(id))return;
+  const book=journal(run);
+  bump(book.played,id);
+  bump(meta.usedCards??={},id);
+  book.today.push(id);
+}
+function noteClose(run,rep,total,profit,day) {
+  const book=journal(run), hit=rep.campaign;
+  const combos=[...new Set(rep.ticks.filter(t=>t.combo).map(t=>TYPES[t.type]?.ko||t.type))];
+  for(const key of combos)bump(book.combos,key);
+  const row={w:run.week,d:day,total,profit,count:rep.comboCount};
+  const ledger=rep.attribution;
+  if(ledger){
+    const scores=book.accounted??={}, lifetime=meta.cardProfit??={};
+    book.other=(book.other??0)+ledger.other;
+    book.net=(book.net??0)+ledger.net;
+    for(const [id,n] of Object.entries(ledger.cards)){
+      scores[id]=(scores[id]??0)+n;
+      lifetime[id]=(lifetime[id]??0)+n;
+    }
+  }
+  book.days.push(row);
+  if(book.days.length>120)book.days.shift();
+  rep.recordHigh=!!book.best && profit>0 && profit>book.best.profit;
+  if(!book.best || profit>book.best.profit)book.best=row;
+  book.max=Math.max(book.max||0,row.count);
+  book.today=[];
+  if(hit.kill) {
+    book.kills.push(hit.name);
+    if(book.kills.length>60)book.kills.shift();
+    bump(meta.rivals??={},hit.name);
+  }
+  if(hit.legend!=null&&!book.stars.includes(hit.legend))book.stars.push(hit.legend);
+}
+function leader(bag) { return Object.entries(bag||{}).sort((a,b)=>b[1]-a[1])[0]; }
+const safeLabel=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+const familyName=id=>TYPES[id]?.ko||'기타';
+function swapReadout(ids,out,add){
+  const next=ids.slice();
+  next[next.indexOf(out)]=add;
+  const types=[...new Set([cardInfo(out).type,cardInfo(add).type])];
+  const counts=types.map(type=>{
+    const count=list=>list.filter(id=>cardInfo(id).type===type).length;
+    return '<span>'+familyArt(type)+' '+familyName(type)+' '+count(ids)+' → '+count(next)+'장</span>';
+  });
+  const measure=list=>'레드 '+list.filter(id=>cardInfo(id).color==='red').length+' · 그린 '+list.filter(id=>cardInfo(id).color==='green').length;
+  return counts.join('')+'<small>'+measure(ids)+' → '+measure(next)+'</small>';
+}
+document.addEventListener('keydown',e=>{
+  if(!e.target.matches('[data-act="select-slot"]')||e.repeat)return;
+  if(['Enter',' '].includes(e.key)){e.preventDefault();const idx=e.target.dataset.idx;e.target.click();document.querySelector('.q-card[data-idx="'+idx+'"]')?.focus({preventScroll:true});}
+  const dir={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(dir){
+    e.preventDefault();
+    const slots=[...document.querySelectorAll('[data-act="select-slot"]')];
+    slots[slots.indexOf(e.target)+dir]?.focus();
+  }
+});
+function swapLab(run,ids){
+  if(!ids.length)return '';
+  const pool=Object.keys(CARDS_BY_ID).filter(id=>run.unlockedTypes.includes(cardInfo(id).type));
+  const options=list=>list.map(id=>'<option value="'+id+'">'+safeLabel(titleOf(id))+'</option>').join('');
+  pool.sort((a,b)=>Number(cardInfo(a).type===cardInfo(ids[0]).type)-Number(cardInfo(b).type===cardInfo(ids[0]).type));
+  if(!pool.length)return '';
+  return '<details class="swap-lab"><summary>교체 비교 · 미리보기</summary><select aria-label="뺄 카드">'+options([...new Set(ids)])+'</select> → <select aria-label="넣을 카드">'+options(pool)+'</select><output>'+swapReadout(ids,ids[0],pool[0])+'</output></details>';
+}
+document.addEventListener('change',e=>{
+  const lab=e.target.closest('.swap-lab');
+  if(!lab||!state)return;
+  const [out,add]=lab.querySelectorAll('select');
+  lab.querySelector('output').innerHTML=swapReadout(deckIds(state),out.value,add.value);
+});
+function saveComparison(run){
+  const j=journal(run), key=[run.characterId,run.difficultyId,run.arc?.mode||0].join('/');
+  meta.lastFinish??={};
+  j.previous=meta.lastFinish[key]||null;
+  meta.lastFinish[key]={peak:j.best?.profit||0,max:j.max||0};
+}
+function weeklyChart(rows,j,char){
+  const scale=Math.max(1,...Array.from(rows.values(),Math.abs)),p=j.previous;
+  const delta=(j.best?.profit||0)-(p?.peak||0);
+  const bits=meta.seals?.[char]||0;
+  return '<strong>주간 장 손익</strong>'+Array.from(rows,([w,n])=>'<div class="week-gain"><b>'+w+'주</b><i><em style="width:'+100*Math.abs(n)/scale+'%;background:'+(n<0?'#ff858f':'#54eac4')+'"></em></i>'+(n>0?'+':'')+formatMoney(n)+'</div>').join('')+
+    '<p>'+(p?'직전 동일 조건 대비 · 최고 일손익 '+(delta>0?'+':'')+formatMoney(delta)+' · 하루 최대 조합 '+p.max+' → '+(j.max||0):'같은 캐릭터·난이도·도전의 다음 완주부터 비교')+'<br>일식 해금 · '+[1,2,4].filter(n=>bits&n).length+'/3</p>';
+}
+function defenseTrack(t){
+  return '<div class="shield-days">'+['월','화','수 ◆ 교체','목','금 ◆ 복합'].map((d,k)=>'<span class="'+(k+1===t.day?'now':k+1<t.day?'past':'')+'">'+d+'</span>').join('')+'</div>';
+}
+function deckPulse(run) {
+  const ids=deckIds(run), by={}, log=run.journal||{};
+  for(const id of ids)bump(by,cardInfo(id)?.type);
+  const top=leader(log.played),combo=leader(log.combos),best=leader(log.accounted);
+  const xp=run.campaign?.xp||[0,0,0], boss=Campaign.weekBoss(run);
+  const need=Math.max(2,5-(run.perks.find(p=>p.id==='efficient')?.stacks||0)+(run.eventId==='inefficient'?2:0));
+  const [kind,qty]=leader(by)||['bull',0];
+  const hint=(TYPES[kind]?.ko||kind)+' '+qty+'장 → 콤보 '+need+'장 · '+(qty>=need?'인접 배치 가능':'덱에 '+(need-qty)+'장 더 필요')+(run.perks.some(p=>p.id==='control_freak')?' · 통제광으로 재배열':'');
+  const bars=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([id,count])=>{
+    const n=Math.round(count*100/ids.length);
+    return '<div class="mix-bar"><b>'+familyArt(id,'sm')+' '+(TYPES[id]?.ko||'기타')+'</b><i><span style="width:'+n+'%"></span></i>'+count+'장 · '+n+'%</div>';
+  }).join('');
+  const goals=Campaign.paths.map(([name,hint],i)=>{
+    const key=i*3+boss.id;
+    return '<p><b>'+name+' Lv.'+Campaign.rank(xp[i])+'</b> · '+(xp[i]>=6?'완성':'완성까지 '+(6-xp[i])+'일')+'<br>'+hint+' → '+Campaign.legends[key]+(log.stars?.includes(key)?' ✓':'')+'</p>';
+  }).join('');
+  return '<section class="jr-box"><strong>덱 구성 · '+ids.length+'장</strong>'+bars+swapLab(run,ids)+
+    '<p>'+hint+'</p>'+
+    '<p>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'기록 전')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'기록 전')+'</p>'+
+    runTable(log)+(best&&best[1]>0?'<p>기여 1위 · '+titleOf(best[0])+' '+exact(best[1])+'</p>':'')+
+    '<strong>이번 주 전설 경로</strong>'+goals+'<small>Lv.3과 희귀 조합으로 격파하세요. 필수전은 경로 2개 이상과 정확한 피해가 필요합니다.</small><p>보유 효과 · '+(run.perks.map(x=>PERKS_BY_ID[x.id]?.ko).filter(Boolean).join(' · ')||'없음')+'</p></section>';
+}
+function calendarBook() {
+  const marks=meta.trophies?.days||{};
+  const today=new Date(todaySeed()+'T00:00:00Z');
+  const cells=Array.from({length:28},(_,i)=>{
+    const day=new Date(today.getTime()-(27-i)*86400000).toISOString().slice(0,10);
+    return '<span title="'+day+'" class="'+(marks[day.replaceAll('-','')]?'marked':'')+'">'+day.slice(5).replace('-','/')+'</span>';
+  }).join('');
+  const gallery=[...Campaign.bosses,'편집 감시관','징세관','월가의 심판자'].map((name,i)=>{
+    return '<button type="button" data-rival="'+i+'">'+bossArt(i)+'<b>'+name+'</b><small>'+Number(meta.rivals?.[name]||0)+'회 격파</small></button>';
+  }).join('');
+  return '<details class="jr-box"><summary>보스 갤러리 · 최근 28일 도전</summary><div class="jr-grid">'+gallery+'</div><strong>일일 인장 · '+Object.keys(marks).length+'개</strong><div class="jr-dates">'+cells+'</div><small>새 기록부터 보스별 격파를 구분합니다. 이전 기록은 전설 도감의 주차별 합계에만 포함됩니다.</small></details>';
+}
+const goalTips={
+  "insider": "같은 타입의 상승 카드를 붙이고 상승이 약한 날은 이동 비용을 아끼세요.",
+  "black_swan": "드래프트에서 표식 카드를 먼저 확보하세요.",
+  "falling_knife": "자주 뽑는 상승 카드를 먼저 강화하고 흑자일에 발동하세요.",
+  "ape": "원숭이 카드를 남겨 발동일을 늘리세요.",
+  "plutocrat": "하락 카드가 모인 날 공매도로 이익을 내세요.",
+  "crowd": "같은 타입 사이에 카드를 옮겨 콤보를 만드세요.",
+  "flies": "아직 부패시키지 않은 타입을 골라 삭제하세요.",
+  "hand": "투자자 두 장을 한 날에 발동할 수 있도록 모으세요.",
+  "big_pharma": "약 구매 비용을 남기고 장 마감 전에 복용하세요.",
+  "computer": "시스템 카드를 붙여 콤보를 발동하세요.",
+  "limitless": "아직 발동하지 않은 타입을 드래프트에서 우선하세요."
+};
+function lossPlan(run){
+  const q=Campaign.objective(run), boss=Campaign.encounter(run), task=Campaign.mandate(run);
+  const gap=getWeeklyTarget(run)-run.balance;
+  const tips=[];
+  if(boss.required && boss.hit<boss.hp){
+    tips.push(boss.name+' 체력 '+(boss.hp-boss.hit)+' 남음 · '+(boss.final && boss.stage===1?'금요일 전에 4피해를 채워 Ⅱ단계를 여세요.':boss.stage===3?'전날과 다른 경로로 흑자를 내 추가 피해를 노리세요.':'수요일은 경로 교체, 금요일은 두 경로 동시 발동으로 방어를 깨세요.'));
+  }
+  if(task && run.arc.failed)tips.push(task.name+' '+task.count+'/'+task.goal+' · '+['월요일과 화요일의 성장 경로를 다르게 선택하세요.','상승 거래와 콤보를 함께 내거나 희귀 조합을 한 번 발동하세요.','월요일부터 작은 흑자를 확보한 뒤 위험을 늘리세요.'][task.id-1]);
+  if(run.arc?.missed){
+    if(q.count<q.target)tips.push(q.title+' · '+(q.target-q.count)+' 부족. '+goalTips[run.characterId]);
+    if(q.sideMissing)tips.push('은관 · '+q.sideText+' · 주간 보스에서 해당 경로를 우선하세요.');
+    if(q.mode===2 && q.hint!=='경로 완성')tips.push(q.modern?'왕중왕 · '+q.hint:'Lv.2 세 경로 또는 두 경로와 전설 진화를 준비하세요.');
+  }
+  if(gap>0)tips.push('목표까지 '+formatMoney(gap)+' 부족 · 목요일부터 유료 이동과 버리기를 줄이고 유리한 방향에 거래를 집중하세요.');
+  const ids=deckIds(run).filter(id=>cardInfo(id)), net=run.journal?.accounted||{};
+  const order=[...new Set(ids)].sort((a,b)=>(net[a]||0)-(net[b]||0));
+  const low=order[0],high=order.at(-1);
+  const copies=id=>ids.filter(x=>x===id).length;
+  const cards=[];
+  if(net[low]<0)cards.push(titleOf(low)+' '+copies(low)+'장 · 누적 '+exact(net[low])+' · '+(copies(low)>1?'중복 한 장을 정리 후보로 두세요.':'다음 판에서는 사용 시점을 바꿔 보세요.'));
+  if(net[high]>0)cards.push(titleOf(high)+' '+copies(high)+'장 · 누적 '+exact(net[high])+' · 같은 타입을 붙여 콤보를 노리세요.');
+  const count=Object.create(null);
+  for(const id of ids){const type=cardInfo(id).type;count[type]=(count[type]||0)+1;}
+  const best=leader(count);
+  if(best)cards.push((TYPES[best[0]]?.ko||'주력')+' '+best[1]+'장 · '+(best[1]<5?'이 타입을 5장까지 모아 콤보를 준비하세요.':'5장 이상을 붙여 배율을 노리세요.'));
+  return '<section class="loss-plan"><b>다음 판 공략</b>'+tips.map(t=>'<p>'+t+'</p>').join('')+'<b>최종 덱 점검</b>'+cards.map(t=>'<p>'+t+'</p>').join('')+'</section>';
+}
+function finishSummary(run,wonRun) {
+  const j=run.journal||{}, list=j.days||[], top=leader(j.played), combo=leader(j.combos);
+  const values=list.map(d=>d.total),hi=Math.max(...values,1),lo=Math.min(...values,hi);
+  const coords=values.map((x,i)=>[4+i*292/Math.max(1,values.length-1),61-(x-lo)*51/Math.max(1,hi-lo)]);
+  const graph=coords.length?'<svg class="jr-curve" viewBox="0 0 300 70" role="img" aria-label="일별 마감 자산"><path d="M0 12H300M0 36H300M0 60H300" stroke="#314151"/><polyline fill="none" stroke="#57f1bc" stroke-width="2.5" points="'+coords.map(x=>x.join(',')).join(' ')+'"/><circle cx="'+coords.at(-1)[0]+'" cy="'+coords.at(-1)[1]+'" r="3.5" fill="#ffd674"/></svg>':'';
+  const rows=new Map();
+  for(const d of list) rows.set(d.w,(rows.get(d.w)||0)+d.profit);
+  const mvp=leader(j.accounted);
+  const char=run.characterId;
+  const reason=run.arc?.failed?'변칙 미달':run.arc?.missed?missedGoal(run):wonRun?'최종 관문 통과':Campaign.encounter(run).required&&Campaign.weekBoss(run).hit<Campaign.weekBoss(run).hp?'보스 생존 · 경로 전환과 복합 발동을 노리세요':'목표 미달 · 후반 지출과 손실을 확인하세요';
+  return '<section class="jr-box recap"><header>'+face(char)+'<strong>'+CHARS_BY_ID[char].ko+' · '+reason+'</strong></header>'+nextHunt(char)+graph+
+    '<small>일별 마감 자산 · 최근 '+list.length+'일 '+(values.length?formatMoney(lo)+' ~ '+formatMoney(hi):'')+'</small>'+
+    arcLine(run,wonRun)+(wonRun?'':lossPlan(run))+rematch(run)+runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
+    weeklyChart(rows,j,char)+
+    '<p>최고의 날 · '+(j.best?j.best.w+'주 '+j.best.d+'일 '+formatMoney(j.best.profit):'—')+
+    '<br>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'—')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'—')+' · 하루 최대 '+(j.max||0)+'회</p>'+
+    '<p>격파 · '+(j.kills?.map(safeLabel).join(', ')||'없음')+'<br>전설 · '+(j.stars?.map(id=>Campaign.legends[id]).join(', ')||'없음')+'</p>'+
+    '<div class="jr-actions"><button class="jr-btn" data-act="same-seed">같은 시드 재도전</button><button class="jr-btn" data-export>결과 PNG 저장</button></div>'+
+    '<details><summary>최종 덱 보기 · '+run.deck.length+'장</summary><div class="jr-grid">'+deckIds(run).map(id=>'<div>'+printArt(id)+'<small>'+titleOf(id)+'</small></div>').join('')+'</div></details></section>';
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-export]');
+  if(!btn)return;
+  const panel=btn.closest('.recap');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  const lines=[...panel.querySelectorAll('header, :scope > small, :scope > p')].flatMap(el=>el.innerText.split('\n')).flatMap(line=>line.match(/.{1,31}/gu)||[]);
+  canvas.width=840;canvas.height=230+lines.length*40;
+  ctx.fillStyle='#101a29';ctx.fillRect(0,0,840,canvas.height);
+  ctx.strokeStyle='#f2b959';ctx.lineWidth=4;ctx.strokeRect(18,18,804,canvas.height-36);
+  ctx.fillStyle='#ffdd96';ctx.font='bold 38px sans-serif';ctx.fillText('인사이더 트레이딩',48,82);
+  ctx.font='24px sans-serif';ctx.fillStyle='#ebf4fc';
+  lines.forEach((line,i)=>ctx.fillText(line,48,134+i*40,740));
+  const pts=panel.querySelector('polyline')?.points;
+  if(pts){ctx.beginPath();for(const pt of pts)ctx.lineTo(45+pt.x*2.5,canvas.height-106+pt.y);ctx.strokeStyle='#6cf7c0';ctx.stroke()}
+  const a=document.createElement('a');a.download='인사이더 트레이딩-결과.png';a.href=canvas.toDataURL();a.click();
+});
+
+function trophyPanel() {
+  const a=meta.trophies || {};
+  const days=Object.keys(a.days||{}).length;
+  const count=Object.keys(a.legends||{}).length;
+  return `<section class="boss-panel collection">
+    <strong>전설 도감 · ${count}/9</strong>
+    <p>행은 성장 경로, 열은 보스입니다. Lv.3 경로로 희귀 조합과 격파를 함께 달성하세요. 필수전은 경로 2개 이상과 남은 체력에 딱 맞는 피해가 필요하며 기존 주차의 보스 칸에 기록됩니다. 희귀 보상 계산 시 주간 목표액 초과 수익은 절반만 반영합니다.</p>
+    <div class="legend-grid"><b>격파</b>${Campaign.bosses.map((name,i)=>`<span>${bossIcon(i)}${name} ${Number(a.bosses?.[i]||0)}회</span>`).join('')}
+    ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<button type="button" ${a.legends?.[i*3+j]?'class="won" data-star="'+(i*3+j)+'"':'disabled'}>${legendSigil(i*3+j)}${label}</button>`).join('')).join('')}</div>
+    <p>획득한 전설을 눌러 연출과 효과음을 다시 재생하세요. 경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
+    <strong>일일 인장 · ${days}개</strong><div class="seal-row">${[1,3,7,14,30].map((n,i)=>`<span class="${days>=n?'won':''}">${['동','은','금','백금','왕관'][i]}<br>${days>=n?'✓':n+'일'}</span>`).join('')}</div>
+  </section>`;
+}
+function campaignResult(r) {
+  if (!r) return '';
+  const bits=[];
+  if(r.rotation)bits.push('교대 수익 +'+formatMoney(r.rotation));
+  if(r.relayHit||r.relayBonus)bits.push('✦ 교대 · '+(r.relayHit?'피해 +1':'손실 20% 복구'));
+  if(r.finisher!=null)bits.push('✦ '+Campaign.finishers[r.finisher]);
+  if(r.achieved)bits.push('♛ 고유 목표 달성');
+  if(r.advance && !r.transition)bits.push('◆ '+r.advance+'단계 진입');
+  if(r.evolved?.length)bits.push('진화 · '+r.evolved.map(n=>Campaign.legends[n]).join(' / '));
+  if (r.block) bits.push('방어 발동 · 피해 −1');
+  if (r.skill) bits.push('◆ '+Campaign.paths[r.route][0]+' 전술 · '+Campaign.techniques[r.route]);
+  if (r.mark) bits.push('★ '+markNames[r.mark]+' 훈장');
+  if (r.refund) bits.push('계약 환급 '+exact(r.refund)+' 포함');
+  if (r.transition) bits.push('◆ Ⅱ단계 진입 · 수익 수수료 8%');
+  if (r.required && !r.kill && r.hit<r.hp) bits.push(r.name+' 남은 체력 '+(r.hp-r.hit));
+  if (r.reward) bits.push('계약 성공 +4T');
+  if (r.fee) bits.push('수수료 −'+formatMoney(r.fee));
+  if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]+' · 다음 마감부터 '+Campaign.evolutions[r.legend]);
+  if (r.kill) bits.push((r.name||Campaign.bosses[r.id])+' 격파 +1T');
+  if (r.complete) bits.push(Campaign.paths[r.route][0]+' 완성 +2T');
+  else if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
+  if (r.bonus) bits.push('+'+formatMoney(r.bonus));
+  if (r.stamp) bits.push('일일 인장 획득');
+  if (r.hit<r.hp && !r.damage) bits.push('피해 0 · 보스 패턴 확인');
+  if (!bits.length && r.damage) bits.push(Campaign.bosses[r.id]+' 체력 −'+r.damage);
+  return bits.length ? `<div class="boss-result ${r.legend!==null?'gold':''}">${bits.join(' · ')}</div>` : '';
+}
+
+function rareShelf(run) {
+  const entries = Object.entries(RARE_PLAYS);
+  const found = meta.rareFinds || {};
+  const ready = run?.phase === 'market' ? rareCandidates(run) : [];
+  const count = entries.filter(([id])=>found[id]).length;
+  const next = entries.find(([id])=>!found[id]);
+  return `<section class="rare-shelf">
+    <header>희귀 조합 <b>${count}/3 발견</b></header>
+    <small>발견 종류에 따라 보너스 증가 · 주간 목표액 초과 수익은 절반만 반영합니다.</small>
+    <div class="rare-steps">${RARE_RATES.map((n,i)=>`<b class="${i<Object.keys(run?.rareBook||{}).length?'lit':''}">${i+1}종 +${n}%</b>`).join('')}</div>
+    ${entries.map(([id,[name,hint]],i)=>{
+      const paid = run && run.rareBook?.[id]===run.week;
+      const mark = paid ? '금주 완료' : ready.includes(id) ? '조건 충족' : found[id] ? Number(found[id])+'회' : '미발견';
+      return `<div class="rare-rule ${found[id]?'found':''}">${medalIcon(i+1)}<span><strong>${name}</strong><em>${mark}</em><small>${hint}</small></span></div>`;
+    }).join('')}
+    <small>장 마감 수익이 양수일 때 위에서부터 1개만 지급합니다. 조합마다 주 1회, 추가금은 반올림합니다.</small>
+    <footer>한 판 최고 ${Number(meta.rareBest || 0)}/3 · ${next?'다음 도전 '+next[1][0]:meta.rareBest===3?'전 조합 완성!':'한 판에 3종 도전'}</footer>
+  </section>`;
+}
+
+function rareResult(hit) {
+  if (!hit) return '';
+  return `<div class="rare-result">${hit.first?'★ 첫 발견':'★'} ${RARE_PLAYS[hit.id][0]} · ${hit.reduced?"감액 적용":"+"+hit.rate+"%"} (${formatMoney(hit.bonus)})</div>`;
+}
+
+function medalShelf() {
+  return '<section class="medal-shelf" aria-label="업적">' + medals().map(([name,goal,n,max],i)=>
+    `<div class="${n>=max?'lit':''}">${medalIcon(i)}<span><b>${name}</b> ${n>=max?'✓':n+'/'+max}<small>${goal}</small></span></div>`
+  ).join('') + '</section>';
+}
+
+function checkAwards() {
+  const current = medals().map(([, ,n,max])=>n>=max);
+  const fresh = current.flatMap((yes,i)=>yes && !earned[i] ? [i] : []);
+  earned = current;
+  if (fresh.length) unlockNotice(medalIcon(fresh.at(-1)),fresh.map(i=>medals()[i][0]).join(' · '));
+}
+
+function unlockNotice(icon, label) {
+  queueMicrotask(()=>{
+    const note = document.createElement('aside');
+    note.className = 'unlock-note';
+    note.setAttribute('role','status');
+    note.innerHTML = icon + '<span><small>★ 해금 ★</small><strong></strong></span>';
+    note.querySelector('strong').textContent = label;
+    document.querySelector('.unlock-note')?.remove();
+    floatPanel(note);
+    const guide = document.querySelector('.coach,.tour,.tut-card');
+    const edge = guide?.getBoundingClientRect().bottom ?? 0;
+    if(document.querySelector('.final-art.cinema')) {
+      note.style.top='auto';
+      note.style.bottom='max(76px,env(safe-area-inset-bottom))';
+    } else if (edge && edge + note.offsetHeight + 100 < innerHeight) note.style.top = (edge+10)+'px';
+    else if (!document.querySelector('dialog[open]')) note.style.top = 'clamp(72px,18dvh,154px)';
+    setTimeout(()=>note.remove(),2600);
+  });
+}
+
+function floatPanel(panel) {
+  if (panel.showPopover) panel.popover = 'manual';
+  (document.querySelector('dialog[open]') || document.body).append(panel);
+  panel.showPopover?.();
+}
+
+let lastScene;
+function enterScene(key) {
+  if (key === lastScene) return;
+  lastScene = key;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const wipe = document.createElement('div');
+  wipe.className = 'scene-deal';
+  wipe.setAttribute('aria-hidden','true');
+  document.body.append(wipe);
+  setTimeout(()=>wipe.remove(),320);
+}
+
+function installHints(hints) {
+  const panel = document.createElement('div');
+  panel.id = 'action-hint';
+  panel.setAttribute('role','tooltip');
+  let timer, anchor, held, touching = false;
+  function hide() {
+    clearTimeout(timer);
+    panel.remove();
+    anchor?.removeAttribute('aria-describedby');
+    anchor = null;
+  }
+  function arm(e, touch=false) {
+    hide();
+    const btn = e.target.closest('button[data-act]');
+    const message = hints[btn?.dataset.act];
+    if (!message || btn.disabled) return;
+    anchor = btn;
+    timer = setTimeout(()=>{
+      if (!btn.isConnected) return;
+      if (touch) held = btn;
+      panel.textContent = message;
+      floatPanel(panel);
+      btn.setAttribute('aria-describedby',panel.id);
+      const r = btn.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;
+      panel.style.left = Math.max(8,Math.min(innerWidth-w-8,r.left+(r.width-w)/2))+'px';
+      panel.style.top = (r.top>h+12 ? r.top-h-8 : Math.min(innerHeight-h-8,r.bottom+8))+'px';
+      timer = setTimeout(hide,3500);
+    },touch ? 480 : 320);
+  }
+  document.addEventListener('pointerover',e=>{ if(!touching && e.pointerType==='mouse') arm(e); });
+  document.addEventListener('pointerout',e=>{ if(!touching && e.pointerType==='mouse') hide(); });
+  document.addEventListener('focusin',e=>{ if(!held && e.target.matches(':focus-visible')) arm(e); });
+  document.addEventListener('pointermove',e=>{
+    if(touching && !held && e.pointerType==='mouse' && (e.movementX || e.movementY)) {
+      touching = false;
+      arm(e);
+    }
+  });
+  document.addEventListener('pointerdown',e=>{
+    touching = e.pointerType === 'touch';
+    held = null;
+    if(e.pointerType==='touch') arm(e,true); else hide();
+  });
+  document.addEventListener('pointerup',()=>{if(!held) hide();});
+  document.addEventListener('click',e=>{
+    if (held && held.contains(e.target) && e.detail) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    } else hide();
+    held = null;
+  },true);
+  document.addEventListener('keydown',hide);
+  document.addEventListener('focusout',e=>{ if(e.target === anchor && !held) hide(); });
+  for(const event of ['scroll','resize','pointercancel']) window.addEventListener(event,hide,true);
+}
+
+function clearBoard() {
+  const rows = roster.map(([id, name]) => {
+    const counts = ranks.map(([diff]) => clearCount(id, diff));
+    return `<tr><th scope="row">${face(id)} ${name}<small>${counts.filter(Boolean).length}/${ranks.length}단계</small></th>
+      ${counts.map((n, i) => `<td class="${n ? 'earned' : ''}"><span>${ranks[i][1]}</span>${n ? '★ ' + n + '회' : '—'}</td>`).join('')}</tr>`;
+  }).join('');
+  const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
+  return `<section class="trophy-room">
+    ${archive()}${calendarBook()}${honorsPanel()}${trophyPanel()}
+    ${rareShelf(null)}
+    ${medalShelf()}
+    <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
+    <table class="clear-table"><thead><tr><th>난이도</th>${ranks.map(([,name],i)=>`<th scope="col">${stake(i,false)}${name}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></section>`;
+}
+
+function albumTools(types, count, deck = false) {
+  return `<div class="album-tools">
+    <input type="search" aria-label="카드 검색" placeholder="이름·효과 검색">
+    <select aria-label="카드 종류"><option value="">모든 종류</option>${types.map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select>
+    ${deck ? '' : '<label><input type="checkbox"> 발견만</label>'}
+    <select class="jr-sort" aria-label="종류별 정렬"><option value="base">기본 순서</option><option value="rare">등급순</option><option value="used">사용순</option><option value="name">이름순</option></select><select class="grade-filter" aria-label="등급"><option value="">모든 등급</option>${ranksKo.map((n,k)=>'<option value="'+k+'">'+n+'</option>').join('')}</select><output aria-live="polite">${count}장</output>
+  </div>`;
+}
+
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-shelf]');
+  if (!tab) return;
+  const panel = tab.closest('dialog');
+  const cards = tab.dataset.shelf === 'cards';
+  panel.querySelector('.album').hidden = !cards;
+  panel.querySelector('.extras').hidden = cards;
+  panel.querySelectorAll('[data-shelf]').forEach(el => el.setAttribute('aria-pressed', String(el === tab)));
+  panel.scrollTop = 0;
+});
+
+function filterAlbum(event) {
+  const tools = event.target.closest('.album-tools');
+  if (!tools) return;
+  const query = tools.querySelector('input').value.trim().toLowerCase();
+  const type = tools.querySelector('select').value;
+  const grade=tools.querySelector('.grade-filter').value;
+  const seen = tools.querySelector('[type="checkbox"]')?.checked;
+  let count = 0;
+  const album = tools.closest('.album');
+  if(event.target.matches('.jr-sort')) {
+    for(const grid of album.querySelectorAll('.album-grid')){
+      const tiles=[...grid.querySelectorAll('[data-family]')];
+      tiles.forEach((tile,k)=>tile.dataset.initial??=String(k));
+      const value=tile=>gradeSort==='rare' ? -Number(tile.dataset.grade) :
+        gradeSort==='used' ? -Number(meta.usedCards?.[tile.dataset.collect]||0) : Number(tile.dataset.initial);
+      const gradeSort=event.target.value;
+      grid.append(...tiles.sort((a,b)=>gradeSort==='name'?a.textContent.trim().localeCompare(b.textContent.trim(),'ko'):value(a)-value(b)));
+    }
+  }
+  for (const tile of album.querySelectorAll('[data-family]')) {
+    tile.hidden = Boolean((grade && tile.dataset.grade!==grade) || (type && tile.dataset.family !== type) ||
+      (seen && tile.classList.contains('unseen')) ||
+      (query && !tile.textContent.toLowerCase().includes(query)));
+    if (!tile.hidden) count++;
+  }
+  for (const group of album.querySelectorAll('.album-group')) {
+    group.hidden = !group.querySelector('[data-family]:not([hidden])');
+  }
+  tools.querySelector('output').textContent = count ? count + '장' : '검색 결과 없음';
+}
+document.addEventListener('input', filterAlbum);
+document.addEventListener('change', filterAlbum);
+
+// Use a second dialog so closing a card keeps the filters and scroll position.
+document.addEventListener('click', event => {
+  const tile = event.target.closest('[data-collect]');
+  if (!tile || tile.classList.contains('unseen')) return;
+  const id = tile.dataset.collect;
+  const viewer = document.createElement('dialog');
+  viewer.className = 'album-viewer';
+  viewer.setAttribute('aria-label', '카드 확대');
+  viewer.innerHTML = `<div class="collector-view">${printArt(id)}<b></b><p></p></div>
+    <form method="dialog"><button autofocus>닫기</button></form>`;
+  viewer.querySelector('b').textContent = tile.querySelector('.collect-title').textContent;
+  viewer.querySelector('p').textContent = tile.querySelector('.collect-copy').textContent;
+  const stats=document.createElement('small');
+  stats.textContent=ranksKo[cardRank(id)]+' · 누적 사용 '+Number(meta.usedCards?.[id]||0)+'회 · 누적 기여 손익 '+(meta.cardProfit?.[id]!=null?exact(meta.cardProfit[id]):'—');
+  viewer.querySelector('.collector-view').append(stats);
+  viewer.addEventListener('close', () => viewer.remove(), {once:true});
+  document.body.append(viewer);
+  viewer.showModal();
+});
+
+function showRecords() {
+  openModal('클리어 기록', `<div class="run-stats">도전 ${meta.runsPlayed}회 · 승리 ${meta.wins}회 · 최고 ${meta.bestWeek}주차</div>
+    <small>캐릭터별 클리어 횟수는 v21부터 기록됩니다.</small>${clearBoard()}`);
 }
 
 function showCodexModal() {
-  const html = `
-    <details><summary>캐릭터별 클리어 횟수 · v21부터</summary>
-      <div style="overflow:auto"><table class="records"><thead><tr><th>캐릭터</th>${DIFFICULTIES.map(d=>'<th>'+d.ko+'</th>').join('')}</tr></thead>
-      <tbody>${CHARACTERS.map(c=>'<tr><th>'+c.ko+'</th>'+DIFFICULTIES.map(d=>'<td>'+(meta.clears?.[c.id+'/'+d.id] || '·')+'</td>').join('')+'</tr>').join('')}</tbody></table></div>
-    </details>
-    <details open><summary>카드 ${CARDS.length}장 · 기본 84장 + 확장 16장</summary>
-      ${Object.values(TYPES).map(t=>`<details><summary style="color:${t.color}">${t.ko}</summary>
-        ${CARDS.filter(c=>c.type===t.id).map(c=>`<p class="album-entry">${printArt(c.id)}<b style="color:${c.color==='red'?'#ffa2aa':'var(--neon)'}">${meta.seenCards.includes(c.id)?'✓ ':''}${esc(c.ko)}</b> · ${esc(c.desc)}</p>`).join('')}</details>`).join('')}
-    </details>
-    <p style="color:var(--muted)">발견: 카드 ${meta.seenCards.length}/${CARDS.length} · 특전 ${meta.seenPerks.length}/${PERKS.length} · 알약 ${meta.seenPills.length}/${PILLS.length} · 이벤트 ${meta.seenEvents.length}/${EVENTS.length}</p>
+  const types = Object.values(TYPES).map(t => [t.id, t.ko]);
+  const html = `<div class="collection-count">카드 발견 <meter class="jr-found" min="0" max="${CARDS.length}" value="${meta.seenCards.length}"></meter> <strong>${meta.seenCards.length} / ${CARDS.length}</strong></div>
+<nav class="shelf-tabs"><button data-shelf="cards" aria-pressed="true">카드</button><button data-shelf="items" aria-pressed="false">특전 · 알약</button></nav>
+    <div class="album">${albumTools(types, CARDS.length)}
+    ${types.map(([id, label]) => {
+      const cards = CARDS.filter(c => c.type === id);
+      if (!cards.length) return '';
+      return `<section class="album-group"><h3>${typeSpr(id,true)} ${label} · ${cards.filter(c=>meta.seenCards.includes(c.id)).length}/${cards.length}</h3>
+        <div class="album-grid">${cards.map(c=>`<button type="button" class="album-entry rank-${cardRank(c.id)} ${c.color} ${meta.seenCards.includes(c.id)?'':'unseen'}" data-grade="${cardRank(c.id)}" data-family="${id}" data-collect="${c.id}">
+          ${printArt(c.id)}<b class="collect-title">${meta.seenCards.includes(c.id)?"✓ "+esc(c.ko):"미발견"}</b>
+          <span class="collect-copy">${esc(c.desc)}</span></button>`).join('')}</div></section>`;
+    }).join('')}</div>
+    <div class="extras" hidden><p style="color:var(--muted)">발견: 카드 ${meta.seenCards.length}/${CARDS.length} · 특전 ${meta.seenPerks.length}/${PERKS.length} · 알약 ${meta.seenPills.length}/${PILLS.length} · 이벤트 ${meta.seenEvents.length}/${EVENTS.length}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:5px;margin-bottom:8px">
       ${Object.values(TYPES).map(t => `<div style="display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:4px;border:1px solid ${t.color};font-size:11px">${typeSpr(t.id, true)}<b style="color:${t.color}">${esc(t.ko)}</b></div>`).join('')}
     </div>
@@ -1560,9 +2725,9 @@ function showCodexModal() {
     </div>
     <details><summary>알약 도감 (${PILLS.length})</summary>
       ${PILLS.map(p => `<p class="pill-entry">${pillSpr(p.id)}<span><b>${esc(p.ko)}</b> · ${esc(p.desc)}</span></p>`).join('')}
-    </details>
+    </details></div>
   `;
-  openModal('COLLECTION (도감)', html);
+  openModal('카드 도감', html);
 }
 
 // --- Drag & Drop Reordering ---
@@ -1572,7 +2737,19 @@ document.addEventListener('dragstart', (e) => {
   dragFrom = Number(card.dataset.idx);
   e.dataTransfer?.setData('text/plain', String(dragFrom));
 });
+function markMove(e,from){
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.q-card[data-idx]');
+  const prev=document.querySelector('.move-target');
+  if(prev===target)return;
+  prev?.classList.remove('move-target');
+  if(target&&Number(target.dataset.idx)!==from)target.classList.add('move-target');
+}
+function clearMove(){
+  document.querySelector('.move-target')?.classList.remove('move-target');
+}
+document.addEventListener('dragend',()=>{dragFrom=-1;clearMove()});
 document.addEventListener('dragover', (e) => {
+  if(dragFrom>=0)markMove(e,dragFrom);
   if (e.target.closest('.q-card[data-idx]')) e.preventDefault();
 });
 document.addEventListener('drop', (e) => {
@@ -1590,11 +2767,18 @@ document.addEventListener('drop', (e) => {
 
 // --- Touch / Pointer Drag Reordering (for mobile phones) ---
 let touchDragFrom = -1;
+document.addEventListener('pointercancel',()=>{touchDragFrom=-1;});
+window.addEventListener('blur',()=>{touchDragFrom=-1;});
 let touchStartX = 0;
 let touchStartY = 0;
+document.addEventListener('pointermove',e=>{
+  if(touchDragFrom>=0&&Math.hypot(e.clientX-touchStartX,e.clientY-touchStartY)>=18)markMove(e,touchDragFrom);
+},{passive:true});
+for(const evt of ['blur','pointerup','pointercancel','drop','pointerdown'])window.addEventListener(evt,clearMove,true);
 let suppressClickAfterDrag = false;
 document.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'touch') return;
+  if(!e.isPrimary){touchDragFrom=-1;return;}
   const card = e.target.closest('.q-card[data-idx]');
   if (!card || animating || !state || state.phase !== 'market') return;
   touchDragFrom = Number(card.dataset.idx);
@@ -1628,6 +2812,30 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   const act = btn.dataset.act;
 
+  if(act==='recap' && state){openModal('거래 결산',finishSummary(state,state.phase==='victory'));return;}
+  if(act==='analysis' && state){openModal('덱 분석',deckPulse(state));return;}
+  if(act==='back-style'){cycleBack();persist();render();showOptionsModal();return;}
+  if(act==='quiet-fx'){meta.quietFx=!meta.quietFx;persist();render();showOptionsModal();return;}
+  if((act==='same-seed'||act==='new-route') && state && ['gameover','victory'].includes(state.phase)){
+    const {seed,characterId,difficultyId,daily}=state;
+    modal.close();
+    const fresh=act==='new-route', twist=state.arc?.twist;
+    state=createRun({seed:fresh?undefined:seed,characterId,difficultyId,quest:state.arc?.mode});
+    state.arc.twist=twist;
+    if(fresh)state.focusPath=Number(btn.dataset.arg);
+    if(!fresh && daily===todaySeed().replaceAll('-',''))state.daily=daily;
+    reportScreen=false;deckViewTab=null;selectedSlot=-1;lastDayProfitDiff=null;
+    animLog='개장 기다리는 중...';persist();render();sfx.bell();return;
+  }
+  if (act === 'zoom-card') {
+    if(!deckViewTab && selectedSlot>=0){openFan(selectedSlot);return;}
+    const def = CARDS_BY_ID[btn.dataset.id];
+    const inst = state.queue[selectedSlot];
+    const selected = deckViewTab ? state.deck.find(c => String(c.uid) === deckInspectId) : inst;
+    openModal(def.ko, `<div class="collector-view">${printArt(def.id)}
+      <b>${ranksKo[cardRank(def.id)]} · ${esc(TYPES[def.type]?.ko)} · ${esc(cardShortBadge(def, selected || {}))}</b><p>${cardDetail(def, selected)}</p></div>`);
+    return;
+  }
   if (act === 'close-modal') { modal.close(); return; }
   if (act === 'toggle-mute') { meta.muted = !meta.muted; audio.syncPrefs(); persist(); render(); return; }
   if (act === 'toggle-bgm') {
@@ -1639,30 +2847,45 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
-  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); dealQueue(); return; }
+  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); app.scrollTop=0;window.scrollTo(0,0); dealQueue(); return; }
   if (act === 'tut-prev') { tutStep = Math.max(0, tutStep - 1); sfx.click(); renderTutorialOverlay(); return; }
   if (act === 'tut-next') {
     sfx.click();
     if (tutStep >= TUTORIAL_STEPS.length - 1) { tutStep = -1; meta.tutorialDone = true; persist(); }
     else tutStep++;
     renderTutorialOverlay();
+    if(tutStep<0)app.scrollTop=0;
     dealQueue();
     return;
   }
-  if (act === 'toggle-fs') { toggleFullscreen(); return; }
-  if (act === 'toggle-landscape') { toggleLandscape(); return; }
-  if (act === 'cycle-speed') { meta.speed = meta.speed === 1 ? 2 : (meta.speed === 2 ? 4 : (meta.speed === 4 ? 8 : 1)); persist(); render(); return; }
+  if (act === 'toggle-fs') { toggleFullscreen().then(() => { if (modal.open) showOptionsModal(); }); return; }
+  if (act === 'toggle-landscape') { toggleLandscape(); if (modal.open) showOptionsModal(); return; }
+  if (act === 'cycle-speed') { meta.speed = meta.speed === 1 ? 2 : (meta.speed === 2 ? 4 : (meta.speed === 4 ? 8 : 1)); persist(); render(); if (modal.open) showOptionsModal(); return; }
   if (act === 'open-help') {
-    if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
+    if (uiScreen === 'play' && state?.phase === 'market' && !reportScreen && !animating) { tutStep = 0; renderTutorialOverlay(); }
     else showHelpModal();
     return;
   }
   if (act === 'daily-seed') {
-    seedInput = new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    seedInput = todaySeed();
+    showToast('오늘의 시드 선택 완료 · 새 런 시작을 눌러 도전하세요.');
     document.querySelector('#seed-input').value = seedInput;
     return;
   }
+  if (act==='pact' || act==='campaign' || act==='focus-path') {
+    if (!state || animating || state.phase!=='market') return;
+    if (act==='pact' && Campaign.acceptPact(state)) persist();
+    if (act==='focus-path') { state.focusPath=state.focusPath===Number(btn.dataset.arg)?null:Number(btn.dataset.arg); persist(); }
+    const offset=act==='campaign'?0:modal.scrollTop;
+    openModal('주간 보스', campaignPanel(state));
+    modal.scrollTop=offset;
+    return;
+  }
+  if (act === 'rare-book') { openModal('조합 수첩',rareShelf(state)); return; }
+  if (act === 'open-records') { showRecords(); return; }
   if (act === 'open-codex') { showCodexModal(); return; }
+  if (act === 'bulletin' && state) { showBulletin(); return; }
+  if (act === 'read-guide') { modal.close(); showHelpModal(); return; }
   if (act === 'open-options') { showOptionsModal(); return; }
   if (act === 'set-lang') {
     meta.lang = btn.dataset.lang === 'en' ? 'en' : 'ko';
@@ -1688,7 +2911,7 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'open-help-opt') {
     modal.close();
-    if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
+    if (uiScreen === 'play' && state?.phase === 'market' && !reportScreen && !animating) { tutStep = 0; renderTutorialOverlay(); }
     else showHelpModal();
     return;
   }
@@ -1738,9 +2961,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'inspect-deck-card') {
+    const scroll = app.querySelector('.deck-grid').scrollTop;
     deckInspectId = deckInspectId === btn.dataset.id ? null : btn.dataset.id;
     sfx.click();
     render();
+    app.querySelector('.deck-grid').scrollTop = scroll;
     return;
   }
   if (act === 'close-report') {
@@ -1748,7 +2973,8 @@ document.addEventListener('click', (e) => {
     closeReportScreen();
     return;
   }
-  if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
+  if (act === 'sel-char' || act === 'sel-diff') seedInput = document.getElementById('seed-input').value;
+  if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); showSelection(); return; }
   if (act === 'sel-diff') { selDiff = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'go-title') {
     hideToast();
@@ -1768,7 +2994,10 @@ document.addEventListener('click', (e) => {
   if (act === 'start-run') {
     const inp = document.getElementById('seed-input');
     seedInput = inp ? inp.value.trim() : '';
-    state = createRun({ seed: seedInput, characterId: selChar, difficultyId: selDiff });
+    state = createRun({ quest:questMode, seed: seedInput, characterId: selChar, difficultyId: selDiff });
+    if (seedInput === todaySeed()) state.daily=seedInput.replaceAll('-','');
+    else if(meta.wins)state.arc.twist=modifier;
+    toastEl.classList.remove('show');
     uiScreen = 'play';
     selectedSlot = -1;
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
@@ -1803,7 +3032,10 @@ document.addEventListener('click', (e) => {
     if (r.ok) { sfx.click(); persist(); render(); } else showToast(r.reason || '버리기 불가');
   } else if (act === 'upgrade-card' && selectedSlot >= 0) {
     const r = upgradeCard(state, selectedSlot);
-    if (r.ok) { sfx.combo(); showToast('카드 강화 완료!'); persist(); render(); } else showToast(r.reason || '강화 불가');
+    if (r.ok) { sfx.combo(); persist(); render();
+      const id = state.queue[selectedSlot].cardId;
+      showReceipt(printArt(id), CARDS_BY_ID[id].ko + ' ★ 강화', '추가 발동 +1 · 비용 ' + r.cost + 'T');
+      app.querySelector('.q-card.selected')?.classList.add('upgrade-hit'); } else showToast(r.reason || '강화 불가');
   } else if (act === 'rot-card' && selectedSlot >= 0) {
     const r = rotCard(state, selectedSlot);
     if (r.ok) { selectedSlot = -1; sfx.token(); showToast('부패 완료 (+2T)'); persist(); render(); } else showToast(r.reason || '부패 불가');
@@ -1830,20 +3062,33 @@ document.addEventListener('click', (e) => {
   } else if (act === 'exec-short') {
     runAnimatedDay('short');
   } else if (act === 'pick-draft') {
-    const r = pickDraftCard(state, btn.dataset.side, Number(btn.dataset.idx));
-    if (r.ok) { sfx.click(); persist(); render(); } else showToast(r.reason || '선택 불가');
+    const {side, idx} = btn.dataset;
+    const r = pickDraftCard(state, side, Number(idx));
+    if (r.ok) {
+      sfx.click(); persist(); render();
+      const picked = app.querySelector(`[data-side="${side}"][data-idx="${idx}"]`);
+      if (picked?.classList.contains('picked')) picked.classList.add('pick-hit');
+    } else showToast(r.reason || '선택 불가');
   } else if (act === 'reroll-draft') {
     const r = rerollDraft(state);
-    if (r.ok) { sfx.click(); persist(); render(); } else showToast(r.reason || '토큰 부족');
+    if (r.ok) { sfx.click(); persist(); render(); app.querySelector('.am-inside')?.classList.add('dealing-offers'); } else showToast(r.reason || '토큰 부족');
   } else if (act === 'buy-pill') {
+    const {pillId, price} = state.shop.pills[Number(btn.dataset.idx)];
     const r = buyPill(state, Number(btn.dataset.idx));
-    if (r.ok) { sfx.token(); showToast('알약 구매 완료'); persist(); render(); } else showToast(r.reason || '구매 불가');
+    if (r.ok) { sfx.token(); persist(); render();
+      showReceipt(pillSpr(pillId), PILLS_BY_ID[pillId].ko, '구매 −' + price + 'T · 보유 ' + state.tokens + 'T'); } else showToast(r.reason || '구매 불가');
   } else if (act === 'open-perk-box') {
+    const cost = state.shop.perkBox.price;
     const r = openPerkBox(state);
-    if (r.ok) { sfx.combo(); persist(); render(); } else showToast(r.reason || '토큰 부족');
+    if (r.ok) {
+      sfx.combo(); persist(); render();
+      showReceipt(perkSpr({id:'box'}), '특전 상자 개봉', '구매 −' + cost + 'T');
+    } else showToast(r.reason || '토큰 부족');
   } else if (act === 'pick-perk') {
     const r = pickPerk(state, Number(btn.dataset.idx));
-    if (r.ok) { sfx.win(); showToast(`특전 획득: ${PERKS_BY_ID[r.perkId]?.ko}`); persist(); render(); } else showToast(r.reason || '슬롯 부족');
+    if (r.ok) { sfx.win(); persist(); render();
+      const perk = PERKS_BY_ID[r.perkId];
+      showReceipt(perkSpr(perk), perk.ko, '특전 획득'); } else showToast(r.reason || '슬롯 부족');
   } else if (act === 'skip-perk') {
     const r = skipPerkBox(state);
     if (r.ok) { sfx.token(); showToast(`특전 건너뛰기 (+${r.refund}T)`); persist(); render(); }
@@ -1855,7 +3100,7 @@ document.addEventListener('click', (e) => {
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     sfx.win();
     if (state.lastSplit) {
-      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
+      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 ${formatPrice(state.lastSplit.from)} → ${formatPrice(state.lastSplit.to)}`);
     }
     persist();
     render();
@@ -1864,12 +3109,16 @@ document.addEventListener('click', (e) => {
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     sfx.win();
     if (state.lastSplit) {
-      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
+      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 ${formatPrice(state.lastSplit.from)} → ${formatPrice(state.lastSplit.to)}`);
     }
     persist();
     render();
   } else if (act === 'pick-conn') {
-    pickConnection(state, btn.dataset.type, btn.dataset.gift === '1'); sfx.combo(); persist(); render();
+    const type = btn.dataset.type;
+    if (pickConnection(state, type, btn.dataset.gift === '1').ok) {
+      sfx.combo(); persist(); render();
+      unlockNotice(typeSpr(type), TYPES[type].ko + ' 카드');
+    }
   } else if (act === 'inspect-perk') {
     const pk = state.perks.find(x => x.id === btn.dataset.id);
     const p = PERKS_BY_ID[btn.dataset.id];
@@ -1906,7 +3155,7 @@ window.addEventListener('resize', () => {
 
 // Snappy keyboard shortcuts (Steam-like feel on PC)
 document.addEventListener('keydown', (e) => {
-  if (!state || uiScreen !== 'play') return;
+  if (document.querySelector('.album-viewer[open]') || !state || uiScreen !== 'play') return;
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   if (e.key === 'Escape') {
@@ -1959,4 +3208,16 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+let earned = medals().map(([, ,n,max])=>n>=max);
+installHints({
+  "open-records": "업적과 캐릭터별 클리어 기록을 확인합니다.",
+  "open-help": "거래 방법과 콤보 규칙을 확인합니다.",
+  "open-options": "음량·배속·화면과 튜토리얼을 설정합니다.",
+  "open-codex": "발견한 카드와 효과를 검색합니다.",
+  "daily-seed": "오늘 날짜로 시작 조건을 맞춥니다.",
+  "bulletin": "이번 주 효과와 다음 주 예고를 확인합니다.",
+  "open-deck": "덱에 있는 카드를 종류별로 살펴봅니다.",
+  "go-title": "타이틀 화면으로 돌아갑니다.",
+  "start-run": "선택한 캐릭터와 난이도로 시작합니다."
+});
 render();

@@ -111,7 +111,7 @@ function stop(s) {
     v.act(
       "주사위 굴리기",
       () => {
-        s.dice = dice(4);
+        s.dice = s.lastRoll = dice(4);
         if (!options(s.dice).size) {
           s.log.push(pawn(s.p) + " 등반 실패");
           s.temp = {};
@@ -236,7 +236,7 @@ function worms(s) {
       v.act(
         "나머지 굴리기",
         () => {
-          s.roll = dice(8 - s.held.length);
+          s.roll = s.lastRoll = dice(8 - s.held.length);
           if (s.roll.every((x) => s.held.includes(x))) end(true);
         },
         2,

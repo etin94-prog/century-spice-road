@@ -199,6 +199,7 @@ try {
   await cdp.waitFor(`!!document.querySelector('[data-act="close-report"]') || !!document.querySelector('[data-act="finish-am"]')`, 15000);
   await new Promise(r=>setTimeout(r,1800));
   assert.equal(await cdp.evalJS(`!!document.querySelector('#chart-canvas') && !!document.querySelector('.report-zone .report-inside') && document.querySelectorAll('button[data-act="close-report"]').length===1`),true);
+  assert.equal(await cdp.evalJS(`document.querySelector('.report-zone .fills summary').click(); !!document.querySelector('.report-zone .fills[open]') && !!document.querySelector('#chart-canvas')`),true);
   await cdp.evalJS(`document.querySelector('button[data-act="close-report"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 5000);
   await checkOverflow('Aftermarket 1366x768');
@@ -248,6 +249,14 @@ try {
   await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').click()`);
   await cdp.setViewport(360,640);
   await checkOverflow('Market 360x640');
+  assert.ok(await cdp.evalJS(`(() => {
+    const click=a=>document.querySelector('[data-act="'+a+'"]').click();
+    if(!document.querySelector('.raid-text') || !document.querySelector('.mini-goal'))return false;
+    click('open-deck');click('analysis');
+    const bars=document.querySelectorAll('.mix-bar').length;
+    click('close-modal');click('close-deck');
+    return bars>0;
+  })()`),'Boss forecast, quota and deck analysis');
   console.log('=== 2. Mobile Portrait 390x844 ===');
   await cdp.setViewport(390, 844);
   await checkOverflow('Market 390x844');

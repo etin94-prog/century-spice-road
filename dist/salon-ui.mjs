@@ -2,22 +2,22 @@ import {workshop} from './salon-workshop.mjs?v=1';
 import { decorateTable, mountain } from './salon-atelier.mjs?v=1';
 import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=atelier1";
 import { tableGuides } from "./salon-new-data.mjs";
-import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs?v=tv-smooth-1";
+import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs?v=tv-2";
 import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=atelier1";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-4";
 import { privateCards } from "./salon-private.mjs?v=1";
-import { tvTable } from "./salon-tv.mjs?v=5";
+import { boardTv } from "./salon-board-tv.mjs?v=1";
 import { pointName } from "./salon-go.mjs?v=p7-1";
 import { tiles } from "./salon-tiles.mjs?v=p7-3";
-import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs?v=p7-1";
+import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs?v=tv-1";
 import {
   engines,
   start,
   applySeat,
   browserAction,
   setPace,
-} from "./salon-room-engine.mjs?v=p7-3";
+} from "./salon-room-engine.mjs?v=tv-1";
 const bonus = ["go", "9줄 바둑", "GO", "", null, 2];
 const catalog = [...games.slice(0,20), bonus, ...games.slice(20)];
 const game =
@@ -28,12 +28,14 @@ const [id, name, en, description, , defaultN, family] = game,
   key = "salon-v1-" + id;
 const inviteId = roomIdFromUrl(),
   // On the TV every seat is someone else's: the shared screen sits nowhere and shows nobody's hand.
-  tv = tvTable.active(id),
-  seat = () => (tv ? -1 : online?.seat ?? 0);
+  tv = boardTv.tv,
+  // A phone at a TV table draws only what the shared screen wrote for its seat.
+  pad = boardTv.pad,
+  seat = () => (tv || pad ? boardTv.seat : online?.seat ?? 0);
 const prefix = "ce000006" + catalog.indexOf(game).toString(16).padStart(2, "0");
 const allowed = counts[id] ?? [defaultN];
 function present(label) {
-  if (tv) return tvTable.present(label, -1);
+  if (tv || pad) return boardTv.present(label);
   if (!online?.ready || typeof label !== "string") return label;
   return label.replace(/AI [1-3]|나(?= ·|의 차례|$| )/g, (token) => {
     const i = token === "나" ? 0 : Number(token.slice(3));
@@ -200,7 +202,7 @@ $("confirm").onclick = () => {
   if(cards.length)cardMotion.deal(cards,{delay:cardMotion.shuffle()});
 };
 function save() {
-  if (inviteId || lesson || tv) return;
+  if (inviteId || lesson || tv || pad) return;
   try {
     localStorage.setItem(key, JSON.stringify(s));
   } catch {}
@@ -208,7 +210,9 @@ function save() {
 function actionFeedback(actor, move) {
   playFeedback(cardAudio, id, move, actor === seat());
 }
-function play(m, source) {
+// The TV passes the seat badge of whoever moves (from) and may leave the drawing for when its dice have stopped (later).
+function play(m, source, from, later) {
+  if (pad) return boardTv.choose(m, source);
   if (lesson) return lessonPlay(m, source);
   if (inviteId && s.duel) {
     m.run();
@@ -229,7 +233,7 @@ function play(m, source) {
     }
     return;
   }
-  motion.snapshot(source, m);
+  if (!later) motion.snapshot(source, m, from);
   const before = s.p;
   const privateMove =
     family === "contest" ||
@@ -247,6 +251,7 @@ function play(m, source) {
   m.run();
   s.log = s.log.slice(-40);
   selectedGroup = null;
+  if (later) return;
   actionFeedback(before, m);
   render();
 }
@@ -332,7 +337,7 @@ function decorate(node, label) {
       model.append(element("i", j === 3 ? "dome" : "tier"));
     if (label.includes("나") || label.includes("AI"))
       model.append(
-        element("i", present(label).includes("나") ? "worker mine" : "worker"),
+        element("i", (tv || pad ? /(^| )나( |$)/.test(label) : present(label).includes("나")) ? "worker mine" : "worker"),
       );
     node.prepend(model);
     if (level>0) salonArt(model,"santorini/"+(level===4?"dome-on-"+(Number(label.match(/(\d)층/)?.[1]??3)):"tower-"+level));
@@ -410,7 +415,7 @@ function results() {
 let raceTimer, raceKey, raceAt;
 function race() {
   clearTimeout(raceTimer);
-  if (id !== "set" || inviteId || lesson || s.done || s.called) {
+  if (id !== "set" || inviteId || lesson || tv || pad || s.done || s.called) {
     if (s.done) raceKey = null;
     return;
   }
@@ -511,17 +516,17 @@ function render() {
           submitOnline({ kind: "pass", i: 0 });
       }, 40);
   }
-  const endMotion = s.done && motion.isStaged();
+  const endMotion = s.done && (tv || motion.isStaged());
   const duel = Boolean(inviteId && s.duel && !s.done),
     observing = duel
       ? duelRead().code != null
+      : pad ? !boardTv.mine
       : s.done || s.p !== seat() || Boolean(inviteId && !myTurn());
-  const v = s.done && !endMotion ? null : engines[id](s);
+  const v = s.done && !endMotion ? null : pad ? boardTv.padView() : tv ? tvView() : engines[id](s);
   if (lesson) s.done = false;
   race();
   document.body.dataset.observing = String(observing);
   save();
-  if (tv) tvTable.changed();
   $("round").textContent = (family || [
     "azul",
     "lost",
@@ -545,7 +550,7 @@ function render() {
       .reverse()
       .map((l) => element("li", "", l)),
   );
-  if (s.done && !endMotion) {
+  if (s.done && !endMotion && !(tv && v)) { // the drawing itself may have ended the game (no set left)
     results();
     return;
   }
@@ -554,8 +559,10 @@ function render() {
     : duel || (s.live && !s.called) ? "세트 경쟁" : present(pawn(s.p)) + "의 차례";
   $("prompt").textContent = duel && observing
     ? "답을 냈습니다. 상대를 기다리고 있습니다."
-    : tv && observing
-    ? tvTable.waiting(s)
+    : tv
+    ? s.done ? "" : boardTv.waiting(s)
+    : pad
+    ? v.prompt
     : observing && !s.called
     ? "상대가 수를 고르고 있습니다."
     : v.prompt;
@@ -763,7 +770,7 @@ function render() {
     schotten: s.deck, coloretto: s.deck, society: s.deck, lama: s.deck,
     red: s.deck, lucky: s.bag, inca: s.deck,
   };
-  const stock = backPiles[id];
+  const stock = pad ? { length: 0 } : backPiles[id];
   let plant;
   if (id === "lucky") {
     const held=board.querySelector(".garden-tray .in-hand");
@@ -846,6 +853,12 @@ function render() {
       {transform:"none"}
     ],{duration,easing:"linear"}).onfinish=()=>cell.style.removeProperty("z-index");
   }
+  if (tv) {
+    actions.replaceChildren();
+    boardTv.paintDice();
+    boardTv.drawn(motionTime || 0);
+    return;
+  }
   if (endMotion) {
     timer=setTimeout(results,motionTime || 0);
     return;
@@ -855,8 +868,8 @@ function render() {
   if (duel) duelTimer = setTimeout(duelTick, 0);
   if (observing) {
     actions.replaceChildren();
-    // On the TV a phone's seat waits for that phone; only the computer seats move by themselves.
-    if (!inviteId && !(tv && tvTable.holds(s.p)))
+    if (pad) return boardTv.padDrawn();
+    if (!inviteId)
       timer = setTimeout(async () => {
         const prior = s,
           actor = s.p,
@@ -900,7 +913,7 @@ function render() {
     actions.append(box);
   }
   const reversible = { azul: "pick", quixo: "from", schotten: "card" }[id];
-  if (!inviteId && !lesson && reversible && s[reversible] != null) {
+  if (!inviteId && !pad && !lesson && reversible && s[reversible] != null) {
     const cancel = element("button", "", "다시 선택");
     cancel.onclick = () => {
       s[reversible] = null;
@@ -910,6 +923,7 @@ function render() {
     actions.append(cancel);
   }
   decorateTable(actions,id,s);workshop(actions,id);
+  if (pad) return boardTv.padDrawn();
   if (lesson?.hint) showGoal();
   if (!lesson && !actions.children.length && !direct.size)
     throw Error("No available action " + id);
@@ -1133,6 +1147,91 @@ function lessonStrip() {
   strip.replaceChildren(head, say, ...(note && !right && !lesson.preview ? [element("p", "lesson-no", note)] : []), keys);
   if (right) strip.scrollIntoView({ block: "nearest" });
 }
+// The shared screen also shows what otherwise stands only among the buttons of the player to move.
+function tvView() {
+  const v = engines[id](s.done ? structuredClone(s) : s), sizes = ["소", "중", "대"];
+  if (id === "set" && !s.called) v.groups.unshift({ label: "테이블", items: s.table.map(setTile) });
+  if (id === "quarto") {
+    const free = Array.from({ length: 16 }, (_, x) => x).filter((x) => !s.board.includes(x));
+    const text = (x) => [x & 1 ? "원" : "각", x & 2 ? "흑" : "백", x & 4 ? "높" : "낮", x & 8 ? "홈" : "민"].join("·");
+    if (s.gift != null) v.groups.push({ label: "건네받은 말", items: [tile(text(s.gift), s.gift & 2 ? 3 : 1)] });
+    v.groups.push({ label: "남은 말", items: free.filter((x) => x !== s.gift).map((x) => tile(text(x), x & 2 ? 3 : 1)) });
+  }
+  if (id === "gobble") s.reserve.forEach((row, p) => v.groups.push({ label: pawn(p) + " · 손안의 말", items: row.flatMap((n, k) => Array.from({ length: n }, () => tile(pawn(p) + " " + sizes[k], p ? 2 : 0))) }));
+  return v;
+}
+const setTile = (x) => {
+  const p = [0, 1, 2, 3].map((i) => Math.floor(x / 3 ** i) % 3);
+  return tile(["산호", "비취", "자수정"][p[1]] + " " + ["윤곽", "줄무늬", "채움"][p[2]] + " " + ["◆", "●", "≈"][p[3]].repeat(p[0] + 1), [2, 5, 6][p[1]]);
+};
+// What a move touches on the shared screen: lit up before it is played.
+function spots(m) {
+  const board = $("board"), group = (test) => [...board.querySelectorAll(".boardgroup")].find((g) => test(g.dataset.label || "")), out = [];
+  for (const key of [m.motion?.from, m.motion?.to]) {
+    const node = key && !/^seat-/.test(key) && board.querySelector('[data-piece-key="' + key + '"]');
+    if (node) out.push(node);
+  }
+  if (out.length) return out;
+  const cell = /^([A-J])(\d)(?: |$)/.exec(m.label);
+  const grid = id === "lucky" ? group((l) => l.startsWith(pawn(s.p) + " ·"))?.querySelector(".grid") : board.querySelector(".grid");
+  if (cell && grid) {
+    const n = Number(getComputedStyle(grid).getPropertyValue("--n")) || 1;
+    out.push(grid.children[(Number(cell[2]) - 1) * n + cell[1].charCodeAt(0) - 65]);
+    const from = /^([A-J])(\d)/.exec(m.group);
+    if (from) out.push(grid.children[(Number(from[2]) - 1) * n + from[1].charCodeAt(0) - 65]);
+  }
+  if (id === "azul") {
+    const from = group((l) => l === m.group);
+    if (from) out.push(...from.querySelectorAll(".piece.t" + m.tone));
+    const line = /^(\d)단에 놓기/.exec(m.label);
+    if (line) out.push(group((l) => l === pawn(s.p) + " · 준비 줄")?.querySelectorAll(".piece")[line[1] - 1]);
+  }
+  const whole = /^(\d+(?:번 돌|열))/.exec(m.label)?.[1];
+  if (whole) out.push(group((l) => l.startsWith(whole)));
+  if (id === "thegame" && /^\d더미/.test(m.group)) out.push(group((l) => l === "공용 더미")?.querySelectorAll(".piece")[m.group[0] - 1]);
+  if (id === "lost") {
+    const suit = sig.indexOf(m.label[0]);
+    const place = m.group === "원정에 놓기" ? pawn(s.p) + " · 원정" : m.group === "버리기" || suit >= 0 ? "버림 더미" : null;
+    out.push(place ? group((l) => l === place)?.querySelectorAll(".piece")[suit] : board.querySelector(".stock-deck .piece"));
+  }
+  if (id === "stop") for (const peak of m.label.match(/\d+/g) || []) out.push(board.querySelectorAll(".ridge-lane")[peak - 2]);
+  if (id === "worms" && /타일/.test(m.label)) out.push(...[...board.querySelectorAll(".piece")].filter((n) => n.dataset.value === m.label.match(/\d+/)?.[0]).slice(0, 1));
+  if (id === "quarto" && !cell) out.push([...board.querySelectorAll(".piece")].find((n) => n.dataset.value === m.label));
+  if (id === "sale" && /패스/.test(m.label)) out.push(group((l) => l === "매물")?.querySelector(".piece"));
+  if (id === "sale" && /입찰/.test(m.label)) out.push(group((l) => l === "현금과 입찰")?.querySelectorAll(".piece")[s.p]);
+  if (id === "thanks") out.push(group((l) => l === "경매 카드")?.querySelector(".piece"));
+  if (/뽑기/.test(m.label)) out.push(board.querySelector(".stock-deck .piece, .garden-bag"));
+  return out.filter(Boolean);
+}
+if (tv || pad) boardTv.install({
+  get s() { return s; },
+  set s(next) { clearTimeout(timer); motion.clear(); s = next; selectedGroup = null; },
+  engine: (state) => engines[id](state),
+  newState: (n) => state(id, n),
+  level: (value) => { soloLevel.value = value; },
+  render, spots,
+  play: (m, from, later) => play(m, null, from, later),
+  cue: (name) => cardAudio.cue(name),
+  // One printed card or piece of a phone's hand.
+  piece(x, live, contest) {
+    const label = String(x.v), area = surface(id, "내 보유 카드", 0), node = element(live ? "button" : "span", "piece t" + x.t, label);
+    if (live) node.type = "button";
+    node.dataset.value = label;
+    if (contest) return printPart(node, { key: "hand-" + label, kind: "card-face", count: label }, id, x.t);
+    stylePiece(decorate(node, label), id, area, label, x.t);
+    const box = element("span", "");
+    box.append(node);
+    decorateTable(box, id, s);
+    workshop(box, id);
+    return node;
+  },
+  setCard(x) {
+    const t = setTile(x), b = element("button", "piece t" + t.t, t.v);
+    b.type = "button";
+    b.dataset.value = t.v;
+    return stylePiece(decorate(b, t.v), id, surface(id, "테이블", 0), t.v, t.t);
+  },
+});
 $("learn").hidden = Boolean(inviteId) || !lessons[id];
 $("learn").onclick = startLesson;
 const clip = window.tableClip?.("salon-" + id);
@@ -1153,18 +1252,5 @@ if (inviteId) {
   )
     roomError(Error("게임과 초대 링크가 일치하지 않습니다."));
   else enterOnline(inviteId);
-} else render();
-if (tv)
-  tvTable.install({
-    id,
-    name,
-    allowed,
-    engines,
-    soloLevel,
-    get s() { return s; },
-    set s(next) { clearTimeout(timer); s = next; selectedGroup = null; },
-    newState: (n) => state(id, n),
-    render,
-    play: (m) => play(m),
-  });
-else if (!inviteId) tvTable.offer(id, $("setupTop"));
+} else if (!pad) render();
+if (!inviteId && !tv && !pad) boardTv.offer(id, $("setupTop"));

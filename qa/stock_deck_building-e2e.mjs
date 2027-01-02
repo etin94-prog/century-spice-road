@@ -99,6 +99,10 @@ try {
     assert.deepEqual(await run(`return [qa('.tile').length, qa('.hand .card').length, q('.when strong').textContent]`), [7, 5, '1주차 월요일']);
   });
 
+  await step('보스 예상 피해와 덱 구성 분석',async()=>{
+    assert.ok(await run(`const hint=q('.raid-text')?.textContent;await click('deck');q('.m-deck summary').click();const bars=qa('.mix-bar').length;await click('close');return hint?.includes('딜')&&bars>0`));
+  });
+
   await step('수급 카드로 종목을 밀면 내 수급과 기세가 뜬다', async () => {
     const r = await run(`const i=qa('.hand .card').findIndex(c=>c.classList.contains('t-flow'));if(i<0)return null;
       qa('.hand .card')[i].click();await sleep(60);if(!q('.enlarged')?.textContent)throw Error('확대 설명 누락');if(!qa('.tile.pick').length)throw Error('고를 종목이 빛나지 않음');q('.tile.pick').click();await sleep(60);
@@ -111,7 +115,7 @@ try {
   });
 
   await step('장 마감 보고서가 뜨고 다음 날로 넘어간다', async () => {
-    const r = await run(`const t0=performance.now();await click('end');await sleep(150);const closing=qa('.tile.closing').length;while(!/장 마감/.test(q('dialog[open] h2')?.textContent??'')&&performance.now()-t0<6000)await sleep(40);window.__closeMs=Math.round(performance.now()-t0);if(closing!==7)throw Error('장 마감 연출 없음 '+closing);const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
+    const r = await run(`const t0=performance.now();await click('end');await sleep(150);const closing=qa('.tile.closing').length;while(!/장 마감/.test(q('dialog[open] h2')?.textContent??'')&&performance.now()-t0<6000)await sleep(40);window.__closeMs=Math.round(performance.now()-t0);if(closing!==7)throw Error('장 마감 연출 없음 '+closing);q('dialog .fills summary').click();if(!q('dialog .fills[open]')?.textContent.includes('합계'))throw Error('손익 상세');const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
     assert.deepEqual(r, ['1주차 월요일 장 마감', 7, '1주차 화요일']);
     const ms = await run(`return window.__closeMs`);
     console.log(`   장 마감 연출 ${ms}ms (건너뛰면 0.5초 안)`);
@@ -135,7 +139,11 @@ try {
     const r = await run(`await click('continue');let tips=0,fri=false;while(q('.coach')&&tips<9){tips++;fri=fri||/금요일/.test(q('.coach').textContent);await click('coach-ok')}
       const seen=Object.keys(JSON.parse(localStorage.getItem('stock-deck-building-save-v1')).tips||{}).length;
       await click('end');document.body.click();await sleep(500);const v=q('dialog .verdict').textContent;await click('close');await click('reward');
-      const rows=qa('dialog .shop li').length;await click('buy-item');await click('upgrade-open');await click('upgrade');await click('remove-open');await click('remove');
+      const rows=qa('dialog .shop li').length;
+      const expected=q('dialog [data-act=buy-item]').closest('li').querySelector('.budget').textContent;
+      await click('buy-item');
+      if(expected!=='구매 후 '+q('dialog .note b').textContent)throw Error('구매 후 현금 미리보기 불일치: '+expected);
+      await click('upgrade-open');await click('upgrade');await click('remove-open');await click('remove');
       const pv=qa('dialog [data-act=pivot]').map(b=>b.textContent.trim()+(b.disabled?' 꺼짐':''));await click('pivot');const done=qa('dialog [data-act=pivot]').every(b=>b.disabled)&&/노선 전환 · 완료/.test(q('dialog .shop').textContent);
       const bears=JSON.parse(localStorage.getItem('stock-deck-building-save-v1')).run.deck.filter(c=>c==='bearpush').length;await click('next-week');
       return [/달성/.test(v), rows, q('.when strong').textContent, qa('.items .item').length>=1, qa('.hand .card').length>=5, pv.length, /곰으로 [0-9]+장$/.test(pv[0]), done, bears>=2, tips>=1&&fri, seen===tips]`);
@@ -215,13 +223,15 @@ try {
     await run(`await click('continue')`);
   });
 
-  await step('8주차 승리 → 무한 9주차 → 기록 중복 없음', async () => {
-    await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.week=8;d.run.day=4;d.run.cash=90000000;d.clears={};localStorage.setItem(k,JSON.stringify(d))`);
+  await step('8주차 승리 · 엔딩 → 무한 9주차 → 기록 중복 없음', async () => {
+    await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.week=8;d.run.campaign={week:8,xp:[0,0,0],hit:8,daily:0};d.run.day=4;d.run.cash=90000000;d.clears={};localStorage.setItem(k,JSON.stringify(d))`);
     await open('stock_deck_building.html');
     const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);const b=q('dialog [data-act=close]').textContent;await click('close');
       const t=q('dialog h2').textContent,first=q('dialog .banner')?.textContent;
+      if(!q('.recap [data-export]') || !q('.jr-curve'))throw Error('분석 누락');
+      if(!q('.duel-end')?.textContent.includes('여의도의 왕관'))throw Error('전용 엔딩 누락');
       const result=[b,t,first,qa('.clears .done').length,q('.records').textContent];
-      await click('endless');await click('reward');await click('next-week');
+      if(q('.cinema').getBoundingClientRect().bottom>q('#modal-title').getBoundingClientRect().top)throw Error('엔딩 겹침');await click('endless');await click('reward');await click('next-week');
       if(!/9주차/.test(q('.when strong').textContent))throw Error('무한 모드 진입 실패');
       await click('menu');await click('giveup');await click('giveup-yes');await click('title');
       if(!/도전 1회/.test(q('.records').textContent))throw Error('중복 집계');

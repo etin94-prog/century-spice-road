@@ -36,9 +36,9 @@ export const DIFFICULTIES = [
   },
   {
     id: 'junior', ko: '주니어', en: 'Junior', weeks: 8,
-    targets: [1210, 1620, 2220, 3150, 4450, 6350, 9200, 13300],
-    perkBase: 14, pillBase: 3, perkStep: 3, pillStep: 1, skipTokens: 10, week1Event: false,
-    desc: '확장 런 · 8주(40일) · 장기 시너지 필요'
+    targets: [1200, 1600, 2200, 3100, 4400, 6300, 8900, 12600],
+    perkBase: 12, pillBase: 3, perkStep: 3, pillStep: 1, skipTokens: 10, week1Event: false,
+    desc: '확장 런 · 8주(40일) · 특전 12토큰'
   },
   {
     id: 'senior', ko: '시니어', en: 'Senior', weeks: 8,
@@ -135,9 +135,9 @@ export const CHARACTERS = [
     id: 'hand', ko: '더 핸드', en: 'The Hand', badge: 'HD', color: '#3498db',
     startTypes: ['bull', 'bear', 'investor'],
     passiveName: '보이지 않는 손',
-    passiveDesc: '15T로 시작, 매일 무료 이동 1회. 금요일 목표액 초과 달성 시 초과 비율에 따라 추가 토큰 보너스(+3~+15). 투자자 시너지 특화.',
+    passiveDesc: '20T로 시작, 매일 무료 이동 1회. 금요일 목표액 초과 달성 시 초과 비율에 따라 추가 토큰 보너스(+3~+15). 수·금요일 큐에 투자자 2장 이상이면 연쇄 경로 발동.',
     extraCards: ['the_greedy', 'the_expert'],
-    startTokens: 15, freeMoves: 1, overachieveBonus: true,
+    startTokens: 20, freeMoves: 1, overachieveBonus: true,
   },
   {
     id: 'big_pharma', ko: '빅 파마', en: 'Big Pharma', badge: 'BP', color: '#00e5ff',

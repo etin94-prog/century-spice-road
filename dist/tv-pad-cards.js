@@ -110,6 +110,87 @@ const TvPadCards = (() => {
     moveBox.append(grid);
   }
 
+  // ---- Blackjack ------------------------------------------------------------------------------------------------------
+  // The table is on the TV. Here are the keys, the totals in words, the shoe to look into, and the next stake.
+  let spread = false, planning = false, plan = null, aside = 0;
+  function blackjackPad() {
+    const deck = make("button", "bj-deck" + (spread ? " on" : "")), count = [...view.shoe.left].map(Number), total = count.reduce((a, b) => a + b, 0), words = make("span");
+    deck.type = "button";
+    deck.setAttribute("aria-expanded", String(spread));
+    deck.innerHTML = cardPile(total, "남은 카드");
+    words.append(make("b", "", "남은 카드 " + total + "장"), make("small", "", spread ? "다시 누르면 돌아갑니다" : view.shoe.cut ? "눌러서 펼쳐 보기 · 셔플까지 " + view.shoe.cut + "장" : "눌러서 펼쳐 보기 · 다음 판에 새로 섞습니다"));
+    deck.append(words);
+    deck.onclick = () => { spread = !spread; feel("tap", spread ? "silkFan" : "slide"); paint(); };
+    handBox.append(deck);
+    if (spread) return void handBox.append(shoeCards(count, total));
+    if (view.brief) {
+      const box = make("section", "bj-brief k" + view.brief.hands.length);
+      for (const h of view.brief.hands) {
+        const one = make("div", (h.on ? "on" : "") + (/승리|블랙잭/.test(h.result) ? " win" : ""));
+        one.append(make("small", "", h.result || (h.soft ? "내 합계 · 소프트" : "내 합계")), make("strong", "", String(h.total)), make("span", "", h.bet + "칩"));
+        box.append(one);
+      }
+      const house = make("div", "house");
+      house.append(make("small", "", "딜러"), make("strong", "", view.brief.dealer.replace("소프트 ", "")));
+      box.append(house);
+      handBox.append(box);
+    }
+    if (view.bet && view.mine) return void handBox.append(moneyBox());
+    if (view.plan?.max >= view.plan?.min) handBox.append(planBox());
+    else handBox.append(moneyBox());
+  }
+  // The cards still to come, one row a suit, each with how many of its six are left.
+  function shoeCards(count, total) {
+    const box = make("section", "bj-spread"), share = (ranks) => { const n = count.reduce((sum, v, c) => sum + (ranks(c % 13) ? v : 0), 0); return n + "장 (" + Math.round((100 * n) / Math.max(1, total)) + "%)"; };
+    for (let suit = 0; suit < 4; suit++) {
+      const row = make("div", "bj-row");
+      for (let r = 0; r < 13; r++) {
+        const c = suit * 13 + r, one = make("span", "bj-left" + (count[c] ? "" : " gone"));
+        one.innerHTML = card(c);
+        one.append(make("b", "", String(count[c])));
+        row.append(one);
+      }
+      box.append(row);
+    }
+    box.append(make("p", "", "10·J·Q·K " + share((r) => r >= 9) + "  ·  A " + share((r) => !r)));
+    return box;
+  }
+  function planBox() {
+    const box = make("section", "bj-plan" + (planning ? " open" : "")), max = view.plan.max, head = make("button", "bj-planhead");
+    head.type = "button";
+    head.setAttribute("aria-expanded", String(planning));
+    head.append(make("span", "", "내 칩 " + view.chips.toLocaleString("ko-KR")), make("b", "", plan ? "베팅 예약 " + plan + "칩 ✓" : "다음 베팅 미리 정하기"));
+    head.onclick = () => {
+      planning = !planning;
+      if (planning) aside = Math.min(max, plan || 2 * Math.floor((lastBet || view.plan.last) / 2));
+      feel("tap", "flick");
+      paint();
+    };
+    box.append(head);
+    if (!planning) return box;
+    aside = Math.min(aside, max);
+    const set = (to) => { const next = Math.max(0, Math.min(max, to)); if (next === aside) return feel("refuse", "deny"); feel("tap", "chip"); aside = next; paint(); };
+    const spot = make("div", "pc-spot still"), grid = make("div", "pad-moves"), half = 2 * Math.floor(max / 4);
+    spot.append(chips(aside, 6), make("b", "", aside + "칩"));
+    const button = (label, act, cls = "") => { const b = make("button", cls, label); b.type = "button"; b.onclick = act; return b; };
+    const keep = button(aside + "칩 예약", () => { plan = lastBet = aside; planning = false; feel("commit", "chipStack"); paint(); }, "main full");
+    keep.disabled = aside < view.plan.min;
+    grid.append(button("지우기", () => set(0)), button("절반 " + half, () => set(half)), button("올인 " + max, () => set(max)), keep);
+    if (plan) grid.append(button("예약 취소", () => { plan = null; planning = false; feel("tap", "slide"); paint(); }, "full off"));
+    box.append(spot, rack(max - aside, (v) => set(aside + v)), grid, make("p", "", "내 베팅 차례가 되면 자동으로 겁니다. 칩이 모자라면 가진 만큼 겁니다."));
+    return box;
+  }
+  // My turn to bet and a stake laid aside: it goes to the table by itself, once.
+  function keepPlan() {
+    if (!plan || !view.bet || !view.mine) return;
+    const amount = Math.max(view.bet.min, Math.min(view.bet.max, plan)), from = view;
+    plan = null;
+    planning = false;
+    bet = lastBet = amount;
+    paint();
+    setTimeout(() => { if (view !== from) return; feel("commit", "chipStack"); sent(send(amount)); }, 350);
+  }
+
   // ---- Cards ----------------------------------------------------------------------------------------------------------
   function face(c, tap) {
     const e = make(tap ? "button" : "span", "pc");
@@ -163,12 +244,13 @@ const TvPadCards = (() => {
     if (view.bet && betRev !== view.rev) { betRev = view.rev; bet = Math.min(view.bet.max, 2 * Math.floor((lastBet || view.bet.last) / 2)); }
     const now = new Set(ids()), fresh = [...now].filter((x) => !held.has(x)).length;
     paint(true);
+    if (view.shoe) keepPlan();
     if (fresh) feel(null, fresh > 3 ? "riffle" : "deal");
     held = now;
   }
   const ids = () => [...(view.hands || [{ cards: view.hand }]).flatMap((h, i) => h.cards.map((c, k) => "h" + (view.hands ? i + "-" + k + "-" : "") + c)), ...(view.table?.cards || []).map((c, k) => "t" + k + "-" + c)];
   function paint(arriving) {
-    handBox.querySelectorAll(".pc-table,.pc-hand,.pc-hands,.pc-money").forEach((e) => e.remove());
+    handBox.querySelectorAll(".pc-table,.pc-hand,.pc-hands,.pc-money,.bj-deck,.bj-spread,.bj-brief,.bj-plan").forEach((e) => e.remove());
     const order = { n: 0 }, put = (e, id) => { if (arriving) order.n = land(e, id, order); return e; };
     if (view.table) {
       const strip = make("section", "pc-table"), row = make("div", "pc-row");
@@ -217,10 +299,11 @@ const TvPadCards = (() => {
       });
       handBox.append(row);
     }
-    const purseBox = moneyBox();
-    if (purseBox) handBox.append(purseBox);
+    if (view.shoe) blackjackPad();
+    else { const purseBox = moneyBox(); if (purseBox) handBox.append(purseBox); }
     moveBox.replaceChildren();
     if (view.bet && view.mine) bettingKeys();
+    moveBox.classList.toggle("bj-keys", !!view.shoe && !view.bet);
     if (view.select) selection();
     if (view.range) sizer();
     const groups = new Map();

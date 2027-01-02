@@ -38,3 +38,17 @@ button:focus-visible,select:focus-visible{outline:3px solid #ffda83;outline-offs
 #barKeys .pips button,#tvLobby .pips button{min-width:46px;padding-inline:0;font-size:22px}
 #barKeys .pips button:disabled{opacity:.45}
 .pipField{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0}
+/* Catan: the turn wears the colour of its seat (catan-view.js colors). */
+[data-game=catan] #barTurn{padding:2px .7em;border-radius:10px;color:#fff}
+[data-game=catan][data-actor="0"] #barTurn{background:#e5202b}
+[data-game=catan][data-actor="1"] #barTurn{background:#1c6dff}
+[data-game=catan][data-actor="2"] #barTurn{background:#ffc914;color:#2a1c00}
+[data-game=catan][data-actor="3"] #barTurn{background:#0fa958}
+/* Las Vegas: the turn wears the colour of its dice (vegas-view.js colors). */
+[data-game=vegas] #barTurn{padding:2px .7em;border-radius:10px;color:#1b120c}
+[data-game=vegas][data-actor="-1"] #barTurn{color:#ffdf8c}
+[data-game=vegas][data-actor="0"] #barTurn{background:#ef8d78}
+[data-game=vegas][data-actor="1"] #barTurn{background:#70c2ed}
+[data-game=vegas][data-actor="2"] #barTurn{background:#eabc54}
+[data-game=vegas][data-actor="3"] #barTurn{background:#aa9beb}
+[data-game=vegas][data-actor="4"] #barTurn{background:#c3c8d6}

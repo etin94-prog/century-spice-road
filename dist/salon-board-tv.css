@@ -1,0 +1,195 @@
+/* #a#a names nothing: it only lifts these rules over the many of the ordinary page. */
+/* TV mode of the popular board games (salon-board-tv.mjs). data-tv: the shared screen, the original table without the
+   page around it. data-pad: a phone, the own pieces and large keys. */
+html:is([data-tv],[data-pad],#a#a),html:is([data-tv],[data-pad],#a#a) body{height:100%;min-height:0!important;overflow:hidden!important;overscroll-behavior:none}
+html:is([data-tv],[data-pad],#a#a) body main{display:block!important;width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;background:none!important}
+html:is([data-tv],[data-pad],#a#a) body main>header,html:is([data-tv],[data-pad],#a#a) .layout>aside,html:is([data-tv],[data-pad],#a#a) :is(#turn,#round,#lesson,.factory-size,.table-angle,.ridge-board>details,#tvMode,#finePick){display:none!important}
+html:is([data-tv],[data-pad],#a#a) body .layout{display:block!important;height:100%!important;margin:0!important;padding:0!important;grid-template:none!important}
+html:is([data-tv],[data-pad],#a#a) body .layout>article{display:grid!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-sizing:border-box;overflow:hidden!important}
+
+html:is([data-tv],[data-pad],#a#a) :is(.status,#prompt){max-height:none!important}
+
+/* ---- The shared screen ---- */
+html:is([data-tv],#a#a) body .layout>article{grid-template:auto minmax(0,1fr)/auto minmax(0,1fr)!important;gap:6px 14px!important;padding:8px 12px 10px!important}
+html:is([data-tv],#a#a) .status{grid-area:1/1!important;margin:0!important;padding:0!important;min-height:0!important;position:static!important;height:auto!important;overflow:visible!important;background:none!important;border:0!important}
+html:is([data-tv],#a#a) #seats{display:flex!important;flex-wrap:nowrap!important;gap:7px!important;margin:0!important;padding:0!important}
+html:is([data-tv],#a#a) #seats .seat{position:relative;display:flex!important;align-items:center;gap:7px;padding:4px 13px 4px 9px!important;border:2px solid var(--seat)!important;border-radius:20px!important;background:#12211df2!important;color:#fdf1d4!important;font:700 3.3vh/1.35 system-ui,"Malgun Gothic",sans-serif!important;white-space:nowrap;opacity:1!important;transition:background .3s,box-shadow .3s}
+html:is([data-tv],#a#a) #seats .seat::before{content:"";width:13px;height:13px;border-radius:50%;background:var(--seat)}
+html:is([data-tv],#a#a) #seats .seat.active{background:#ffe3a1!important;color:#22190c!important;box-shadow:0 0 0 3px #ffd97588,0 0 16px #ffce5a}
+html:is([data-tv],#a#a) #seats .seat.ready::after{content:"✓";font-weight:900;color:#7be39b}
+html:is([data-tv],#a#a) #seats .seat.gone{filter:saturate(.4) brightness(.65)}
+html:is([data-tv],#a#a) #prompt{grid-area:1/2!important;align-self:center;justify-self:end;margin:0!important;padding:4px 14px!important;max-width:100%;border-radius:18px;background:#0b1a17d9!important;color:#ffe6ad!important;font:700 3.5vh/1.35 system-ui,"Malgun Gothic",sans-serif!important;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:is([data-tv],#a#a) #prompt:empty{visibility:hidden}
+html:is([data-tv],#a#a) .play-area{grid-area:2/1/auto/span 2!important;display:block!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important}
+html:is([data-tv],#a#a) #actions{display:none!important}
+html:is([data-tv],#a#a) body main #board{display:flex!important;flex-flow:row wrap!important;align-content:center!important;align-items:stretch!important;justify-content:center!important;gap:9px!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:8px!important;box-sizing:border-box;overflow:hidden!important}
+html:is([data-tv],#a#a) #board>.boardgroup{flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;max-height:none!important;height:auto!important;margin:0!important;grid-area:auto!important}
+html:is([data-tv],#a#a) #board h3{font-size:max(11px,3vh)!important;line-height:1.25!important;margin:0 0 5px!important;white-space:nowrap}
+html:is([data-tv],#a#a) #board .piece{cursor:default}
+html:is([data-tv],#a#a) .tv-chosen{outline:4px solid #ffdf6e!important;outline-offset:3px!important;box-shadow:0 0 0 7px #ffcf4a66,0 0 26px 8px #ffcf4a!important;z-index:5;animation:tvChosen .5s ease-in-out infinite alternate}
+@keyframes tvChosen{to{transform:translateY(-4px) scale(1.05)}}
+html:is([data-tv],#a#a) .boardgroup.tv-chosen{animation:none}
+
+/* ---- Dice on the felt ---- */
+.tv-felt{position:relative;box-sizing:border-box;border-radius:14px;background:radial-gradient(ellipse at 50% 35%,#2c6b55,#123c30)!important;box-shadow:inset 0 3px 14px #0009,inset 0 0 0 2px #cfb37a66}
+.tv-felt .vdHand{position:absolute;inset:0;justify-content:center;align-content:center}
+html:is([data-tv],#a#a) .tv-felt{width:330px;height:150px}
+.tv-felt.bust::after{content:"실패!";position:absolute;inset:0;display:grid;place-items:center;border-radius:14px;background:#58100cb0;color:#ffe3c7;font:900 40px/1 system-ui,"Malgun Gothic",sans-serif;text-shadow:0 2px 8px #000}
+
+/* ---- The phone ---- */
+html:is([data-pad],#a#a) body .layout>article{display:flex!important;flex-direction:column;gap:6px;padding:7px 8px 8px!important}
+html:is([data-pad],#a#a) .status{display:none!important}
+html:is([data-pad],#a#a) #prompt{flex:none;margin:0!important;padding:0 2px!important;min-height:0!important;color:#ffe9bd!important;font:600 14.5px/1.4 system-ui,"Malgun Gothic",sans-serif!important;text-align:center;background:none!important}
+html:is([data-pad],#a#a) #prompt:empty{display:none}
+html:is([data-pad],#a#a) .play-area{position:relative;flex:1;min-height:0!important;max-height:none!important;height:auto!important;display:grid!important;grid-template:auto auto minmax(0,auto) minmax(0,1fr) auto/minmax(0,1fr)!important;gap:8px!important;margin:0!important;padding:0!important;overflow:hidden!important}
+html:is([data-pad],#a#a) .pad-facts{grid-row:1;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+html:is([data-pad],#a#a) .pad-facts span{padding:4px 13px;border-radius:16px;background:#0b1a17cc;border:1px solid #cfb37a66;color:#e9dcbd;font-size:14px}
+html:is([data-pad],#a#a) .pad-facts b{color:#ffe08c;font-size:18px}
+html:is([data-pad],#a#a) .pad-wait{grid-row:2;justify-self:center;display:grid;justify-items:center;gap:2px;padding:10px 24px;border-radius:14px;border:2px solid var(--seat);background:#0b1a17d9}
+html:is([data-pad],#a#a) .pad-wait b{font-size:24px;color:#ffe08c}
+html:is([data-pad],#a#a) body main #board{grid-area:3/1/auto/auto!important;container-type:normal!important;display:flex!important;flex-flow:row wrap!important;align-content:center!important;align-items:stretch!important;justify-content:center!important;gap:7px!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:hidden!important;zoom:var(--z,1);box-sizing:border-box}
+html:is([data-pad],#a#a) #board::before,html:is([data-pad],#a#a) #board::after{display:none!important}
+html:is([data-pad],#a#a) #board:empty{display:none!important}
+html:is([data-pad],#a#a) #board>.boardgroup{flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;max-height:none!important;height:auto!important;margin:0!important;grid-area:auto!important}
+html:is([data-pad],#a#a) .pad-hand{grid-row:4;zoom:var(--z,1);min-height:0;align-self:center}
+html:is([data-pad],#a#a) .pad-hand h3{font-size:calc(14px/var(--z,1))!important;margin:0 0 4px!important;text-align:center;color:#ffe6ad!important}
+html:is([data-pad],#a#a) .pad-hand .row{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:flex-end;gap:5px!important;padding:5px 3px 2px!important;overflow:visible!important}
+html:is([data-pad],#a#a) .pad-hand .piece{position:relative;flex:none!important;transition:transform .18s,filter .2s;touch-action:manipulation}
+html:is([data-pad],#a#a) .pad-hand button.piece{box-shadow:0 0 0 2px #ffdc7c,0 3px 8px #0008}
+html:is([data-pad],#a#a) .pad-dim{filter:brightness(.6) saturate(.6)}
+html:is([data-pad],#a#a) .pad-paid{outline:3px solid #ffdc7c;transform:translateY(-7px)}
+html:is([data-pad],#a#a) body .pad-lifted{outline:4px solid #ffdf6e!important;outline-offset:1px!important;box-shadow:0 0 18px 4px #ffcf4acc!important;z-index:4}
+html:is([data-pad],#a#a) .piece.pad-lifted{transform:translateY(-6px) scale(1.06)!important}
+html:is([data-pad],#a#a) body main #actions{grid-row:5;position:relative!important;inset:auto!important;display:flex!important;flex-flow:row wrap!important;align-content:flex-start!important;justify-content:center!important;gap:8px!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:auto!important;box-sizing:border-box}
+html:is([data-pad],#a#a) #actions .movegroup{flex:1 1 100%!important;width:100%;margin:0!important;padding:7px 8px 9px!important;max-height:none!important}
+html:is([data-pad],#a#a) #actions .movegroup>h3{text-align:center;font-size:14px!important;margin:0 0 6px!important}
+html:is([data-pad],#a#a) #actions .choices{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:8px!important;overflow:visible!important}
+html:is([data-pad],#a#a) #actions .move{min-height:52px!important;min-width:60px!important;font-size:17px!important}
+html:is([data-pad],#a#a) #actions .movegroup:has(.move:nth-child(-n+3):last-child) .move{flex:1 1 40%;max-width:340px;min-height:62px!important;font-size:19px!important}
+html:is([data-pad],#a#a) #actions .tabs{justify-content:center;flex-basis:100%}
+html:is([data-pad],#a#a) .pad-back{flex:0 1 200px;min-height:48px;font-size:16px;background:#3a2a1c;border-color:#cfb37a}
+html:is([data-pad],#a#a) .pad-roll{flex:1 1 100%;max-width:520px;min-height:92px!important;display:grid!important;place-items:center;gap:2px;border:2px solid #ffe39a!important;border-radius:18px!important;background:linear-gradient(#f7cf6c,#d99a2f)!important;color:#2a1905!important;font:800 24px/1.2 system-ui,"Malgun Gothic",sans-serif!important;box-shadow:0 6px 0 #7f5513,0 12px 22px #0007!important}
+html:is([data-pad],#a#a) .pad-roll small{color:#4a3008;font:600 14px/1.3 system-ui,"Malgun Gothic",sans-serif}
+html:is([data-pad],#a#a) .pad-landing :is(#actions,#prompt){visibility:hidden}
+html:is([data-pad],#a#a) .dice-group{width:100%!important}
+html:is([data-pad],#a#a) .dice-group>h3{display:none}
+html:is([data-pad],#a#a) .tv-felt{width:100%;height:clamp(135px,26vh,220px)}
+html:is([data-pad],#a#a) .pad-target{cursor:pointer;outline:2px solid #ffdc7c!important;outline-offset:-2px;touch-action:manipulation}
+html:is([data-pad],#a#a) .pad-off{opacity:.5}
+html:is([data-pad],#a#a) .pad-set{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;width:100%}
+html:is([data-pad],#a#a) .pad-set .piece{width:100%!important;min-height:0!important;min-width:0!important;max-width:none!important;aspect-ratio:1.5}
+html:is([data-pad],#a#a) .pad-empty .layout>article{justify-content:center!important}html:is([data-pad],#a#a) .pad-empty #prompt{margin:0 auto!important;font-size:21px!important;max-width:17em}
+html:is([data-pad],#a#a) .pad-empty .play-area{flex:0 1 auto}
+#padSure{position:absolute;inset:auto 0 0;z-index:20;display:grid;grid-template:auto auto/auto minmax(0,1fr);gap:8px;padding:11px;border:2px solid #ffdc7c;border-radius:16px;background:#10241ff7;box-shadow:0 -8px 26px #000a;animation:padSure .16s ease-out}
+@keyframes padSure{from{transform:translateY(24px);opacity:0}}
+#padSure .say{grid-column:1/-1;display:grid;gap:1px;text-align:center}
+#padSure .say b{font-size:19px;color:#ffe9b6}
+#padSure .say small{font-size:14px;line-height:1.35;color:#d9cfb0}
+#padSure button{min-height:56px;border-radius:13px;font:700 18px/1.25 system-ui,"Malgun Gothic",sans-serif}
+#padSure .no{min-width:74px;background:#33281f;border-color:#8d7a58;font-size:16px}
+#padSure .keys{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));max-height:38vh;overflow:auto}
+#padSure .yes{display:grid;place-content:center;gap:1px;padding:5px 8px;border:1px solid #ffe39a;background:linear-gradient(#f7cf6c,#d99a2f);color:#2a1905}
+#padSure .yes small{font:600 12.5px/1.25 system-ui,"Malgun Gothic",sans-serif;color:#4a3008}
+html:is([data-sending],#a#a) .play-area{opacity:.72;pointer-events:none;transition:opacity .2s .25s}
+
+html:is([data-tv],[data-pad],#a#a) #board .grid{width:calc(var(--n)*56px)!important;max-width:none!important;margin:auto!important}
+html:is([data-pad],#a#a) #board>.dice-group{width:100%!important;zoom:calc(1/var(--z,1));padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+
+/* Azul: the market on top, every player with wall, lines and floor side by side. */
+:is(html[data-tv],html[data-pad],#a#a) body[data-game=azul] #board .grid{width:calc(var(--n)*32px)!important}
+:is(html[data-tv],html[data-pad],#a#a) body[data-game=azul] #board [data-label$="준비 줄"] .row{display:grid!important;justify-items:end;gap:3px!important}
+html:is([data-pad],#a#a) #board .row:not(:has(>:nth-child(5))){flex-wrap:nowrap!important}
+html:is([data-pad],#a#a) .play-area:not(:has(.pad-hand)){grid-template-rows:auto auto minmax(0,1fr) 0 auto!important}
+html:is([data-tv],[data-pad],#a#a) body[data-game=santorini] #board .grid .piece{font-size:0!important}
+
+html:is([data-tv],[data-pad],#a#a) #board .row>.piece{flex:none}
+html:is([data-tv],#a#a) .tv-break{flex-basis:100%;height:0}
+html:is([data-tv],[data-pad],#a#a) body main #board:has(.grid,.lineMap){align-items:center!important}
+html:is([data-tv],[data-pad],#a#a) body[data-game] #board .lineMap{grid-template-columns:repeat(7,46px)!important;grid-auto-rows:42px!important;width:max-content!important;max-width:none!important;max-height:none!important;height:auto!important;margin:auto!important;overflow:visible!important}
+
+/* Tile gardens: the shared tiles above, one garden beside the other. */
+html:is([data-tv],#a#a) body[data-original-format=tiles] main #board{display:grid!important;grid-template-columns:repeat(var(--total),auto)!important;place-content:center!important;justify-items:center!important}
+html:is([data-tv],#a#a) body[data-original-format=tiles] #board>[data-key=offers]{grid-column:1/-1!important}
+
+/* Quarto: the pieces left over, drawn and not spelled. */
+html:is([data-tv],#a#a) body[data-game=quarto] #board .row .piece{display:grid!important;place-items:center!important;width:50px!important;height:56px!important;min-width:0!important;min-height:0!important;padding:3px!important;font-size:0!important;color:transparent!important;background:#1a100a88!important;border:1px solid #cfa86a77!important;border-radius:9px!important;box-shadow:none!important}
+html:is([data-tv],#a#a) body[data-game=quarto] #board .row .pawnModel{width:42px!important;height:46px!important;margin:0!important}
+
+html:is([data-tv],#a#a) .tv-cup{flex:none;width:62px;height:62px;align-self:end;background:var(--cup) center bottom/contain no-repeat}
+html:is([data-tv],#a#a) .tv-cup.medium{width:48px;height:48px}
+html:is([data-tv],#a#a) .tv-cup.small{width:35px;height:35px}
+html:is([data-pad],#a#a) .pad-sum{position:absolute;inset:3px 3px auto auto;z-index:3;min-width:1.5em;padding:1px 5px;border-radius:8px;background:#173f36;color:#ffe9a8;font:800 21px/1.25 system-ui,sans-serif;text-align:center}
+
+/* Take 6: the four rows one under another, as they lie on the table. */
+html:is([data-tv],#a#a) body[data-game=six] main #board{display:grid!important;grid-template-columns:auto auto!important;justify-content:center!important;gap:6px 14px!important}
+html:is([data-tv],#a#a) body[data-game=six] #board>[data-key$="열"]{grid-column:1!important;min-width:330px!important}
+html:is([data-tv],#a#a) body[data-game=six] #board>:not([data-key$="열"]){grid-area:1/2/span 4/auto!important;align-self:center!important}
+html:is([data-tv],#a#a) body[data-game=six] #board>:not([data-key$="열"]) .row{display:grid!important;justify-items:center}
+
+html:is([data-pad],#a#a) .pad-many #actions .movegroup{flex:1 1 100%!important;padding:3px 5px 6px!important}
+html:is([data-pad],#a#a) .pad-many #actions .choices{gap:6px!important}
+html:is([data-pad],#a#a) .pad-many #actions .movegroup .move{flex:1 1 30%!important;min-width:0!important;min-height:46px!important;font-size:15px!important;padding:4px!important}
+html:is([data-pad],#a#a) .pad-many #actions .movegroup:has(.move:nth-child(4)) .move{max-width:32%!important}
+html:is([data-pad],#a#a) #actions .tabs{display:flex!important;flex-wrap:wrap!important;gap:7px!important;overflow:visible!important;width:100%!important}
+html:is([data-pad],#a#a) #actions .tabs button{min-height:46px!important;flex:1 1 92px;font-size:15px!important}
+/* A row of bids: six coins beside each other. */
+html:is([data-pad],#a#a) .pad-many #actions .movegroup:has(.move:nth-child(10)) .move{flex:1 1 14%!important;max-width:16%!important}
+html:is([data-pad],#a#a) body[data-original-format=dice] #board .row{flex-wrap:nowrap!important}
+
+/* Quarto: fifteen pieces to give, five in a row. */
+html:is([data-pad],#a#a) body[data-game=quarto].pad-many #actions .movegroup .move{flex:1 1 17%!important;max-width:19%!important;min-height:58px!important;height:auto!important;padding:2px 0!important;font-size:10.5px!important}
+html:is([data-pad],#a#a) body[data-game=quarto].pad-many #actions .move .pawnModel{width:34px!important;height:36px!important;margin:0 auto!important}
+.pad-tip{display:block;margin:5px 0 0;text-align:center;color:#ffe9a8;font:700 15px/1.2 system-ui,"Malgun Gothic",sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
+.pad-landing .pad-tip{visibility:hidden}
+/* Nothing but keys (go on or go home): they stand in the middle, large. */
+html:is([data-pad],#a#a) .play-area:not(:has(.pad-hand,#board>*)){align-content:center!important;grid-template-rows:auto auto 0 0 auto!important}
+html:is([data-pad],#a#a) body:not(.pad-long) .play-area:not(:has(.pad-hand,#board>*)) #actions .move{min-height:96px!important;font-size:23px!important}
+
+/* A phone held sideways: the pieces on the left, the keys on the right. */
+@media (orientation:landscape){
+html:is([data-pad],#a#a) body .layout>article{padding:5px 8px 6px!important;gap:4px}
+html:is([data-pad],#a#a) .play-area{grid-template:auto auto minmax(0,auto) minmax(0,auto)/minmax(0,1fr) minmax(210px,34%)!important;align-content:center}
+html:is([data-pad],#a#a) .play-area>*{grid-column:1}
+html:is([data-pad],#a#a) body main #actions{grid-area:1/2/span 4/auto!important;align-content:safe center!important;align-self:center!important;max-height:100%!important}
+html:is([data-pad],#a#a) #actions .movegroup{display:block!important;box-sizing:border-box}
+html:is([data-pad],#a#a) #actions .choices{width:100%!important;flex-flow:row wrap!important}
+html:is([data-pad],#a#a) #actions .movegroup .move{width:auto!important;max-width:100%!important;height:auto!important;white-space:normal!important}
+html:is([data-pad],#a#a) .tv-felt{height:150px}
+html:is([data-pad],#a#a) .play-area:not(:has(.pad-hand)){grid-template-rows:auto auto minmax(0,1fr) 0!important}
+html:is([data-pad],#a#a) .pad-many .play-area{grid-template-columns:minmax(0,1fr) 46%!important}
+html:is([data-pad],#a#a) body .play-area:not(:has(#actions>*)){grid-template-columns:minmax(0,1fr) 0!important}
+html:is([data-pad],#a#a) .pad-set{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+#padSure{inset:0 0 0 auto;width:34%;min-width:210px;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);align-content:center}
+#padSure .keys{order:1;max-height:none;align-content:center;grid-template-columns:minmax(0,1fr)}#padSure .no{order:2;min-height:42px}
+}
+
+/* ---- The end, on every screen: everything in em of one size that fits the screen ---- */
+#finale{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:.5em;padding:.8em;overflow:auto;background:radial-gradient(ellipse at 50% 30%,#1e4a3ef5,#081613f7);color:#fdf1d4;font:600 min(3.5vh,4.7vw)/1.35 system-ui,"Malgun Gothic",sans-serif;animation:padSure .5s ease-out}
+#finale h2{margin:0;color:#ffe08c;font:800 1.9em/1.25 Georgia,"Malgun Gothic",serif;text-align:center}
+#finale p{margin:0;color:#d8cfae;text-align:center}#finale p:empty{display:none}
+#finale ol{display:grid;gap:.35em;width:min(34em,100%);margin:.2em 0;padding:0;list-style:none;font-size:inherit}
+#finale li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.1em .7em;padding:.4em .8em;border-left:.4em solid var(--seat);border-radius:.6em;background:#0b1b17c9;font-size:1.1em}
+#finale li.first{background:linear-gradient(90deg,#6b4d16,#2b2612);box-shadow:0 0 0 2px #ffd975}
+#finale .rank{min-width:2.2em;color:#ffe08c}#finale em{font-style:normal;font-weight:800;font-size:1.1em}#finale small{grid-column:2/-1;font-size:.75em}
+#finale #again{min-height:max(2.4em,2.6em);padding:.4em 1.4em;border-radius:.8em;border:1px solid #ffe39a;background:linear-gradient(#f7cf6c,#d99a2f);color:#2a1905;font:800 1.1em system-ui,"Malgun Gothic",sans-serif}
+#finale #again:disabled{background:#26352f;color:#d8cfae;border-color:#5f6f63;font-size:.95em}
+html:is([data-pad],#a#a) body.pad-long .play-area #actions .movegroup .choices .move{flex:1 1 100%!important;max-width:100%!important;min-height:44px!important;height:auto!important;padding:5px 12px!important;font-size:14px!important;line-height:1.3!important;text-align:left!important;white-space:normal!important}
+@media (orientation:landscape){
+html:is([data-pad],#a#a) body.pad-long .play-area:not(:has(.pad-hand,#board>*)){grid-template-columns:0 minmax(0,1fr)!important}
+html:is([data-pad],#a#a) body.pad-long .play-area #actions .movegroup .choices .move{flex:1 1 46%!important;max-width:49%!important;font-size:13.5px!important}
+}
+html:is([data-pad],#a#a) body.pad-long:not(.pad-many) .play-area #actions .movegroup .choices .move{font-size:18px!important;padding:12px 16px!important}
+@media (orientation:landscape){
+html:is([data-pad],#a#a) .pad-set:has(.piece:nth-child(13)){grid-template-columns:repeat(8,minmax(0,1fr))!important}
+html:is([data-pad],#a#a) .pad-set:has(.piece:nth-child(17)){grid-template-columns:repeat(9,minmax(0,1fr))!important}
+html:is([data-pad],#a#a) .pad-many #actions .movegroup:has(.move:only-child)>h3{display:none!important}
+html:is([data-pad],#a#a) .pad-many #actions .movegroup:has(.move:only-child) .move{min-height:46px!important;padding:2px!important}
+}
+html:is([data-pad],#a#a) body[data-game=sale]:not(.pad-many) #actions .movegroup:has(.move:nth-child(2)) .move{flex:0 0 84px!important;max-width:84px!important}
+@media (orientation:landscape){
+html:is([data-pad],#a#a) #actions:has(.movegroup~.movegroup) .movegroup{padding:3px 6px 6px!important}
+html:is([data-pad],#a#a) #actions:has(.movegroup~.movegroup) .movegroup>h3{margin:0 0 3px!important}
+html:is([data-pad],#a#a) body:not(.pad-many) #actions:has(.movegroup~.movegroup) .movegroup .move{min-height:50px!important}
+}
+@media (orientation:landscape) and (max-height:330px){html:is([data-pad],#a#a) .tv-felt{height:118px}}
+@media (orientation:landscape) and (max-height:330px){html:is([data-pad],#a#a) body.pad-many .play-area #actions:has(.movegroup~.movegroup) .movegroup .choices .move{min-height:42px!important;height:42px!important}}

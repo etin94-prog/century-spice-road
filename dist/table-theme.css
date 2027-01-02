@@ -82,7 +82,8 @@
 [data-board-theme="arcane"] :is(.cube,.coin,#bank .gem) { outline:1px solid #e1cdff88; }
 [data-board-theme="occult"] :is(.cube,.coin,#bank .gem) { outline:1px solid #7df2da88; }
 [data-board-theme="ember"] :is(.cube,.coin,#bank .gem) { outline:1px solid #ffbe7c88; }
-[data-table="catan"][data-board-theme]:not([data-board-theme="original"]) .rel-roof { fill:var(--stock-dark); stroke:var(--stock-light); }
+/* In TV mode a roof keeps the colour of its seat. */
+[data-table="catan"][data-board-theme]:not([data-board-theme="original"]):not([data-tv]):not([data-pad]) .rel-roof { fill:var(--stock-dark); stroke:var(--stock-light); }
 
 /* Keep the portrait and its props under the game's printed corner values. */
 .themePortrait,.themeProp{

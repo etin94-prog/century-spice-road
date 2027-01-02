@@ -1,3 +1,4 @@
+import * as C from '../dist/insider-campaign.mjs';
 // Node unit tests for Insider Trading core engine (Phase 1 verification)
 import assert from 'node:assert/strict';
 import {
@@ -461,7 +462,7 @@ test('Skipped colours only count at draft confirmation',()=>{
   finishAftermarket(s);
   assert.equal(s.recentTypes.length,1);
   assert.equal(s.skippedOffers,1);
-  assert.equal(getWeeklyTarget(s),1403);
+  assert.equal(getWeeklyTarget(s),Math.round(Math.round(1150*(1+.54/3))*1.22));
   assert.equal(getShopPrices(s).perkPrice,10);
 });
 test('Daily ledger tracks cash and resets on Monday',()=>{
@@ -477,5 +478,436 @@ test('Daily ledger tracks cash and resets on Monday',()=>{
   executeDay(s);
   assert.equal(s.weekLedger.length,1);
   assert.equal(s.weekLedger[0].day,1);
+});
+function rareRun(cards, book) {
+  const s = createRun({ seed:'RARE' });
+  s.queue = cards.map((cardId,i)=>({uid:'rare'+i,cardId,bonusPct:0,bonusTriggers:0}));
+  if (book) s.rareBook = book;
+  return s;
+}
+test('Seven in a row pays on net gains once this week',()=>{
+  const ids=Array(7).fill('bull_1');
+  const a=executeDay(rareRun(ids),'trade').report;
+  const b=executeDay(rareRun(ids,{line:1}),'trade').report;
+  assert.equal(b.rarePlay,null);
+  assert.equal(a.rarePlay.id,'line');
+  assert.equal(a.profit,b.profit+Math.round(b.profit*.25));
+  assert.equal(executeDay(rareRun(Array(7).fill('bear_2')),'trade').report.rarePlay,null);
+  assert.equal(executeDay(rareRun(ids),'skip').report.rarePlay,null);
+});
+test('Rare and double combos scale across distinct recipes and reset weekly limit',()=>{
+  const s=rareRun(['bull_8',...Array(6).fill('bull_1')],{line:1});
+  const hit=executeDay(s,'trade').report.rarePlay;
+  assert.equal(hit.id,'prism'); assert.equal(hit.rate,50);
+  const t=rareRun([...Array(5).fill('bull_3'),...Array(5).fill('bear_1')],JSON.parse(JSON.stringify(s.rareBook)));
+  assert.equal(executeDay(t,'trade').report.rarePlay.rate,75);
+  assert.equal(t.rareBook.twins,1);
+  const u=rareRun(Array(7).fill('bull_1'),t.rareBook);
+  u.week=2;
+  assert.equal(executeDay(u,'trade').report.rarePlay.rate,75);
+});
+test('Final seals block overflow, require two days and survive saving',()=>{
+  let r={week:8,totalWeeks:8,startCash:10000000};
+  const strike=()=>C.resolveCampaign(r,[true,true,true],1000,{});
+  assert.equal(strike().damage,3);
+  assert.equal(strike().transition,true);
+  assert.equal(r.campaign.hit,4);
+  r=JSON.parse(JSON.stringify(r));
+  assert.equal(C.encounter(r).stage,2);
+  assert.equal(C.encounter(r).fee,8);
+  assert.ok(strike().kill);
+  assert.equal(C.encounter(r).fee,0);
+  assert.equal(strike().kill,false);
+  assert.equal(C.encounter({...r,endless:true}).required,false);
+  for(const week of [3,6])assert.ok(C.encounter({...r,week}).required);
+  assert.equal(C.encounter({...r,week:2}).required,false);
+});
+test('Hard pact locks on Monday, clears next week, soft cap only touches excess',()=>{
+  const r={week:3,totalWeeks:8,day:0,dayInWeek:1,difficulty:'hard',difficultyId:'junior',startCash:10000000};
+  assert.equal(C.acceptPact({...r,day:1,dayInWeek:2}),false);
+  assert.equal(C.acceptPact(r),true);
+  assert.equal(C.acceptPact(r),false);
+  assert.equal(C.encounter(r).fee,12);
+  assert.equal(C.resolveCampaign(r,[true,false,false],0,null).damage,0);
+  assert.equal(C.resolveCampaign(r,[false,true,false],0,null).damage,1);
+  r.campaign.hit=C.weekBoss(r).hp-1;
+  assert.equal(C.resolveCampaign(r,[true,false,false],1000,{}).reward,true);
+  assert.equal(C.resolveCampaign(r,[true,false,false],1000,{}).reward,false);
+  assert.equal(C.encounter({...r,week:6}).pact,false);
+  assert.equal(C.rareBasis(100,100),100);
+  assert.equal(C.rareBasis(500,100),300);
+});
+test('Short final, six-week final and Friday failure despite enough cash',()=>{
+  for(const totalWeeks of [4,5,6,8]) {
+    const s=createRun({seed:'BOSS'});
+    Object.assign(s,{week:totalWeeks,totalWeeks,dayInWeek:5,balance:999999,actionsUsedToday:1});
+    assert.equal(C.encounter(s).final,true);
+    assert.equal(getActionCost(s,'move'),2);
+    executeDay(s,'skip');
+    assert.equal(s.phase,'gameover');
+    assert.equal(s.weekSummary.blocked,true);
+  }
+});
+test('Final fee and completed fight permit victory',()=>{
+  const s=createRun({seed:'WIN'});
+  Object.assign(s,{week:6,dayInWeek:5,balance:999999,campaign:{week:6,xp:[0,0,0],hit:7,daily:0}});
+  s.queue=Array.from({length:7},(_,i)=>({uid:'b'+i,cardId:'bull_1',bonusPct:0,bonusTriggers:0}));
+  assert.ok(executeDay(s,'trade').report.campaign.fee>0);
+  assert.equal(s.phase,'victory');
+});
+test('Armour opens for one follow-up and mirror blocks repeated builds',()=>{
+  const r={week:2,startCash:1000000};
+  const play=(a,b,c)=>C.resolveCampaign(r,[a,b,c],100,{});
+  assert.equal(play(true,false,false).damage,1);
+  assert.equal(play(false,true,false).damage,4);
+  assert.match(C.pattern(r),/빈틈/);
+  assert.equal(play(true,false,false).damage,2);
+  r.week++; r.endless=true;
+  assert.ok(play(false,false,true).damage>0);
+  assert.equal(play(false,false,true).damage,0);
+  assert.ok(play(true,false,false).damage>0);
+  assert.ok(C.weekBoss({...r,difficulty:'hard',difficultyId:'junior'}).hp>C.weekBoss(r).hp);
+});
+test('Legend needs mastery, a rare and a killing blow together',()=>{
+  for(const [xp,hit,rare] of [[4,9,{}],[5,8,{}],[5,9,null],[5,9,{}]]){
+    const r={week:1,startCash:1000000,campaign:{xp:[xp,0,0],week:1,hit,daily:0}};
+    const res=C.resolveCampaign(r,[true,false,false],100,rare);
+    assert.equal(res.legend,xp===5 && hit===9 && rare?0:null);
+    assert.equal(C.resolveCampaign(r,[true,false,false],100,{}).complete,xp===4);
+  }
+});
+test('Weekly rival rewards once, caps damage and rotates weakness',()=>{
+  const run={week:1};
+  const play=()=>C.resolveCampaign(run,[true,false,false],100,null);
+  assert.equal(play().damage,1);
+  assert.equal(play().damage,4);
+  assert.equal(play().damage,4);
+  assert.equal(play().kill,true);
+  assert.equal(play().damage,0);
+  assert.equal(play().kill,false);
+  run.week++;
+  assert.equal(C.weekBoss(run).hit,0);
+  assert.equal(play().damage,1);
+  assert.equal(C.weekBoss({...run,week:99}).hp,11);
+});
+test('Priority, fallback, mastery, legend lock and save round trip',()=>{
+  const r={week:1,focusPath:2,startCash:1000000};
+  const a=()=>C.resolveCampaign(r,[true,false,true],100,{});
+  assert.equal(a().legend,null);
+  assert.equal(a().legend,null);
+  const hit=a();
+  assert.equal(hit.route,2);assert.equal(hit.level,2);assert.equal(hit.legend,null);
+  assert.equal(a().legend,null);
+  const s=JSON.parse(JSON.stringify(r));
+  s.week++;
+  assert.equal(C.resolveCampaign(s,[false,false,true],100,{}).legend,null);
+  s.campaign.hit=6;
+  const last=C.resolveCampaign(s,[false,false,true],100,{});
+  assert.equal(last.legend,7);
+  assert.equal(last.complete,true);
+  assert.equal(C.resolveCampaign(s,[false,false,true],100,{}).complete,false);
+  assert.equal(C.resolveCampaign(s,[true,false,false],100,null).route,0);
+  assert.equal(C.resolveCampaign(s,[false,false,true],0,null).level,3);
+  assert.equal(C.resolveCampaign(s,[false,false,false],0,null).route,-1);
+});
+test('One daily seal per date across runs, trophies persist without account buffs',()=>{
+  const meta={};
+  for(const date of ['20261228','20261229','20261230','20261230']){
+    const run={daily:date,week:1,startCash:1000000,campaign:{xp:[4,0,0],week:1,hit:0,daily:0}};
+    for(let day=0;day<6;day++){
+      const hit=C.resolveCampaign(run,[true,false,false],100,{});
+      C.keepTrophies(meta,run,hit);
+      if(day===5)assert.equal(hit.stamp,false);
+    }
+  }
+  assert.equal(Object.keys(meta.trophies.days).length,3);
+  assert.equal(meta.trophies.bosses[0],4);
+  assert.equal(Object.keys(meta.trophies.legends).length,1);
+  assert.equal(meta.trophies.mastery[0],1);
+});
+test('Legend collection spans all nine combinations',()=>{
+  const ids=new Set();
+  for(let week=1;week<=3;week++)for(let i=0;i<3;i++){
+    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[5,5,5],week,hit:C.weekBoss({week}).hp-(week===3?3:1),daily:0}};
+    const hit=C.resolveCampaign(r,[true,true,true],1000,{});
+    assert.ok(Number.isFinite(hit.bonus)&&hit.bonus>0);
+    ids.add(hit.legend);
+  }
+  assert.equal(ids.size,9);
+});
+
+test('Automatic paths share progress, explicit focus overrides and weekly HP grows',()=>{
+  const r={week:1,startCash:1000000};
+  const play=()=>C.resolveCampaign(r,[true,true,true],100,null);
+  assert.deepEqual([play().route,play().route,play().route],[0,1,2]);
+  r.focusPath=1;
+  assert.equal(play().route,1);
+  assert.equal(play().route,1);
+  assert.equal(C.weekBoss({week:2}).hp,7);
+  assert.equal(C.weekBoss({week:3}).hp,6);
+});
+
+test('card ledger tracks opposing fills, repeated ids and skip',()=>{
+  for(const mode of ['trade','skip','short']){
+    const state=rareRun(['bull_1','bear_1',...Array(5).fill('bull_1')]);
+    if(mode==='short')state.eventId='recession';
+    const r=executeDay(state,mode).report;
+    const {cards,other,net}=r.attribution;
+    assert.equal(net,r.endBalance-r.startBalance);
+    assert.equal(cards.bull_1+cards.bear_1+other,net);
+    if(mode==='trade') assert.ok(cards.bull_1>0&&cards.bear_1<0);
+    if(mode==='short') assert.ok(cards.bull_1<0&&cards.bear_1>0);
+    if(mode==='skip') assert.equal(cards.bull_1,0);
+  }
+});
+
+test('수·금 방어, 경로 전환, 희귀 돌파, 전술의 주간 제한',()=>{
+  const make=()=>({week:3,totalWeeks:8,startCash:1e6,day:2,dayInWeek:3,campaign:{week:3,xp:[3,3,3],route:0,green:true,hit:0}});
+  const play=(r,a=[true,false,false],rare=null)=>C.resolveCampaign(r,a,100,rare);
+  assert.equal(play(make()).block,true);
+  assert.equal(play(make(),[false,true,false]).block,false);
+  assert.equal(play(make(),undefined,{}).block,false);
+  const r=make(); r.focusPath=0;
+  assert.ok(play(r).skill);
+  assert.equal(play(r).skill,false);
+  r.week=4;
+  assert.equal(C.tactics(r).spent,0);
+  const fri={...make(),day:4,dayInWeek:5};
+  assert.ok(C.tactics(fri).urgent);
+  assert.equal(play(fri,[true,false,true]).block,false);
+  const split=make(); split.focusPath=2;
+  const burst=play(split,[true,false,true]);
+  assert.equal(burst.damage,4);
+  assert.equal(burst.skill,true);
+});
+test('계약 환급은 실납부액에 한정하고, 경로 훈장 등급은 내려가지 않는다',()=>{
+  for(const [day,amount] of [[3,80],[4,50],[5,0]]){
+    const r={week:3,day:day-1,dayInWeek:day,pactWeek:3,character:'ant',characterId:'ant',campaign:{}};
+    C.settlePact(r,{required:true},70);
+    const hit={required:true,reward:true,kill:true,day,bonus:0,route:0,id:2,level:2};
+    C.settlePact(r,hit,30);
+    assert.equal(hit.refund,amount);
+    assert.equal(hit.bonus,amount);
+    assert.equal(r.campaign.premium,0);
+    const m={};
+    C.keepTrophies(m,r,hit);
+    C.keepTrophies(m,r,{...hit,reward:false,day:5});
+    assert.equal(m.trophies.marks.ant_0,3);
+  }
+});
+test('과도한 레버리지 수익 정밀도와 주간 한도',()=>{
+  const st=rareRun(Array(14).fill('leverage_2'));
+  const limit=getWeeklyTarget(st)*50;
+  const r=executeDay(st,'trade').report;
+  assert.ok(r.limited);
+  assert.equal(r.attribution.cards.leverage_2,limit);
+  assert.ok(Number.isSafeInteger(r.endBalance));
+});
+
+test('새 런은 보스 3단계에서 마지막 두 피해를 직접 해결한다',()=>{
+  const r={arc:{mode:0,count:0},startCash:1e7,week:8,totalWeeks:8,day:1,dayInWeek:2,campaign:{week:8,xp:[1,1,1],hit:4}};
+  const hit=()=>C.resolveCampaign(r,[true,true,true],1000,{});
+  const phase=hit();
+  assert.equal(phase.advance,3);
+  assert.equal(phase.damage,2);
+  assert.equal(C.encounter(r).fee,12);
+  assert.equal(hit().kill,true);
+  assert.equal(C.encounter(r).fee,0);
+});
+test('전설 획득 후 다음 마감부터 같은 주 1회, 저장·다음 주 초기화',()=>{
+  const r={week:1,totalWeeks:8,day:1,dayInWeek:2,arc:{},startCash:1e7,campaign:{week:1,xp:[6,0,0],green:true,hit:9}};
+  const play=()=>C.resolveCampaign(r,[true,false,false],1000,{});
+  const first=play();
+  assert.equal(first.legend,0);
+  assert.deepEqual(first.evolved,[]);
+  r.campaign=JSON.parse(JSON.stringify(r.campaign));
+  assert.deepEqual(play().evolved,[0]);
+  assert.deepEqual(play().evolved,[]);
+  r.week++;
+  play();
+  assert.deepEqual(play().evolved,[0]);
+});
+test('진화 9종 조건과 도감 기록',()=>{
+  for(let n=0;n<9;n++){
+    const r={week:1,arc:{},startCash:1e7,focusPath:0,campaign:{week:1,xp:[3,3,3],green:true,route:1,hit:0,forms:{[n]:0}}};
+    const result=C.resolveCampaign(r,[true,true,true],n>=3&&n<6?-1000:1000,null);
+    assert.deepEqual(result.evolved,[n]);
+    if(n<6)assert.ok(result.bonus>=80);
+    const m={};C.keepTrophies(m,r,result);
+    assert.equal(m.trophies.evolved[n],1);
+  }
+});
+test('상위 교대는 주간 피해 한도와 별개로 흑자 교체만 보상',()=>{
+  const r={week:6,day:1,dayInWeek:2,totalWeeks:8,startCash:1e7,focusPath:3,
+    difficultyId:'senior',difficulty:'master1',arc:{veteran:true,relay:true,season:2},
+    campaign:{week:6,xp:[6,6,6],route:1,hit:0}};
+  const close=()=>C.resolveCampaign(r,[true,false,false],1000,false);
+  const a=close();
+  assert.equal(a.rotation,30);
+  assert.equal(a.relayHit,true);
+  assert.equal(close().rotation,0);
+  delete r.arc.veteran;
+  r.campaign.route=1;
+  assert.equal(close().rotation,0);
+});
+test('변칙 3종 진행도와 월요일 초기화 및 무한 모드 제외',()=>{
+  for(const twist of [1,2,3]){
+    const r={week:2,day:1,dayInWeek:2,totalWeeks:8,startCash:1e7,arc:{twist},campaign:{xp:[3,3,3],week:2,hit:0,route:1}};
+    for(let d=0;d<3;d++)C.resolveCampaign(r,[true,true,false],100,false);
+    assert.equal(C.mandate(r).done,true);
+    r.week++;
+    assert.equal(C.mandate(r).count,0);
+    C.resolveCampaign(r,[true,false,false],0,false);
+    assert.equal(C.mandate(r).count,0);
+    r.endless=true;
+    assert.equal(C.mandate(r),null);
+  }
+});
+test('주간 변칙 미달은 자산 초과와 보스 격파로 우회할 수 없다',()=>{
+  for(const quota of [0,3]){
+    const s=rareRun(Array(7).fill('bull_1'));s.week=s.totalWeeks;s.dayInWeek=5;s.balance=1e7;
+    s.campaign={week:s.week,xp:[6,6,6],hit:8,quota};
+    s.arc.twist=3;
+    executeDay(s,'trade');
+    assert.equal(s.phase,quota?'victory':'gameover');
+    assert.equal(!!s.arc.failed,!quota);
+  }
+});
+test('은관 경로 조건과 기존 저장 분리',()=>{
+  for(const [hero,[target,path,days]] of Object.entries(C.silver)){
+    const r={character:hero,characterId:hero,campaign:{xp:[0,0,0]},arc:{season:2,relay:true,mode:1,count:target}};
+    assert.equal(C.objective(r).target,target);
+    if(days){
+      r.campaign.xp[path]=days-1;
+      assert.equal(C.objective(r).done,false);
+      if(hero==='income'){
+        r.arc.count=8;
+        assert.equal(C.objective(r).done,true);
+        r.arc.count=target;
+      }
+      r.campaign.xp[path]++;
+    }
+    assert.equal(C.objective(r).done,true);
+    r.arc.count--;
+    assert.equal(C.objective(r).done,false);
+    delete r.arc.relay;
+    assert.equal(C.objective(r).target,C.destinies[hero][2]);
+  }
+});
+test('교대는 다른 경로를 키우고 집중과 주간 한도를 공유',()=>{
+  const r={week:5,totalWeeks:8,day:1,dayInWeek:2,focusPath:3,arc:{season:2,relay:true},
+    campaign:{week:5,xp:[3,6,6],green:true,hit:0,route:0,spent:0}};
+  const close=x=>C.resolveCampaign(r,[true,true,false],x,false);
+  const a=close(-500);
+  assert.equal(a.route,1);
+  assert.equal(a.relayBonus,100);
+  assert.equal(a.skill,false);
+  assert.equal(r.arc.seal,1);
+  assert.equal(close(100).relayHit,false);
+  r.focusPath=1;
+  assert.equal(close(100).finisher,null);
+  r.focusPath=3;r.week=6;
+  close(100);
+  assert.equal(close(100).relayHit,true);
+  assert.equal(r.arc.seal,1);
+  assert.equal(C.finishWeek({...r,totalWeeks:4}),3);
+  assert.equal(C.finishWeek({...r,totalWeeks:4,arc:{season:2}}),5);
+});
+test('왕중왕 주력과 보조 경로는 둘 다 필요하고 첫 진화는 하루만 인정',()=>{
+  for(const [id,[,,count]] of Object.entries(C.destinies)){
+    const [route,days,support]=C.signatures[id];
+    const r={character:id,characterId:id,phase:'victory',arc:{count,mode:2,season:2},campaign:{xp:[0,0,0]}};
+    r.campaign.xp[route]=days-1;
+    r.campaign.xp[(route+1)%3]=support;
+    assert.equal(C.objective(r).done,false);
+    r.arc.evolved=true;
+    assert.equal(C.objective(r).done,true);
+    r.campaign.xp[(route+1)%3]--;
+    assert.equal(C.objective(r).done,false);
+    r.campaign.xp[(route+2)%3]=support;
+    r.arc.count--;
+    assert.equal(C.objective(r).done,false);
+    const m={};
+    r.arc.count++;
+    for(const seal of [1,1,2,0]){
+      r.arc.seal=seal;
+      C.awardCrown(m,r);
+    }
+    assert.equal(m.seals[id],7);
+    assert.equal(m.crowns[id],3);
+  }
+});
+test('필살기 주 1회, 첫 인장 유지와 전투 경계',()=>{
+  const r={week:5,totalWeeks:8,day:1,dayInWeek:2,focusPath:0,arc:{season:2},
+    campaign:{week:5,xp:[6,6,6],green:true,hit:0,route:1,spent:7}};
+  const close=()=>C.resolveCampaign(r,[true,true,true],1000,false);
+  assert.equal(close().finisher,0);
+  r.focusPath=1;
+  assert.equal(close().finisher,null);
+  r.week=6;r.focusPath=0;
+  assert.equal(close().finisher,null);
+  r.focusPath=1;
+  assert.equal(close().finisher,1);
+  assert.equal(r.arc.seal,0);
+  r.week=8;r.focusPath=2;
+  assert.equal(close().finisher,2);
+  assert.equal(r.campaign.hit,4);
+  assert.equal(r.arc.seal,0);
+});
+test('구버전 왕중왕은 세 경로가 필요하며 하위 왕관으로 덮어쓰지 않는다',()=>{
+  for(const [id,[,,count]] of Object.entries(C.destinies)){
+    const r={character:id,characterId:id,phase:'victory',arc:{count,mode:2},campaign:{xp:[4,3,2]}};
+    r.arc.count=C.objective(r).target;
+    assert.equal(C.objective(r).done,false);
+    const m={};C.awardCrown(m,r);
+    assert.equal(m.crowns,undefined);
+    r.arc.evolved=true;
+    assert.equal(C.objective(r).done,true);
+    delete r.arc.evolved;
+    r.campaign.xp[2]++;
+    C.awardCrown(m,r);
+    r.arc.mode=0;
+    C.awardCrown(m,r);
+    assert.equal(m.crowns[id],3);
+  }
+});
+test('고유 도전 실패와 기존 저장 호환',()=>{
+  for(const mode of [0,1,2,null]){
+    const s=rareRun(Array(7).fill('bull_1'));
+    s.week=s.totalWeeks;s.dayInWeek=5;s.balance=1e7;
+    s.campaign={week:s.week,xp:[5,5,5],hit:8};
+    if(mode===null)delete s.arc;else s.arc.mode=mode;
+    executeDay(s,'trade');
+    assert.equal(s.phase,mode?'gameover':'victory');
+  }
+});
+
+test('모든 보스 2단계, 최종 금요일 3단계와 옛 저장 호환',()=>{
+  for(const week of [1,2,3,6,9]){
+    const run={week,totalWeeks:8,arc:{},startCash:1e7,campaign:{week,hit:0,xp:[3,3,3]}};
+    run.campaign.hit=Math.ceil(C.weekBoss(run).hp/2);
+    assert.ok(C.phaseInfo(run).active);
+    assert.equal(C.phaseInfo(run).stage,2);
+    delete run.arc;
+    assert.equal(C.phaseInfo(run).active,false);
+  }
+  const boss={week:8,totalWeeks:8,day:4,dayInWeek:5,arc:{},campaign:{week:8,hit:4}};
+  assert.equal(C.encounter(boss).stage,3);
+  delete boss.arc;
+  assert.equal(C.encounter(boss).stage,2);
+});
+test('강화와 부패는 실제 성공한 조작만 기록한다',()=>{
+  const f=createRun({seed:'ARC',characterId:'flies'});
+  assert.equal(rotCard(f,-1).ok,false);
+  assert.equal(f.arc.count,0);
+  assert.ok(rotCard(f,0).ok);
+  assert.equal(f.arc.count,1);
+  const s=rareRun(Array(7).fill('bull_1'));
+  s.characterId='falling_knife';
+  s.tokens=100;
+  assert.ok(upgradeCard(s,0).ok);
+  assert.equal(s.arc.count,0);
+  executeDay(s,'trade');
+  assert.equal(s.arc.count,1);
 });
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

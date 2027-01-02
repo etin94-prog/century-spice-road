@@ -63,6 +63,8 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 .tvHands{display:flex;gap:calc(var(--u)*.5);width:100%;min-width:0;align-items:stretch;justify-content:center}
 .tvHands .hand{--card:calc(var(--u)*11.5);padding:calc(var(--u)*.4);border-color:transparent;background:none;max-width:100%}
 .tvHands .hand.selected{border:2px solid #f0d495;background:#224f3c}
+/* The seat to act lights up when its cards have arrived. */
+[data-tv=blackjack][data-dealing] .tvSeat.active{box-shadow:none;background:#0f362a70}[data-dealing] .tvHands .hand.selected{border-color:transparent;background:none}
 [data-tv=blackjack] .handTitle strong{font-size:calc(var(--u)*3.4)}[data-tv=blackjack] .handTitle small{font-size:.5em}
 [data-tv=blackjack] .handMeta{font-size:calc(var(--u)*2.2);gap:calc(var(--u)*.9)}[data-tv=blackjack] .handMeta>b{font-size:calc(var(--u)*2.8)}
 .tvHands .cards{flex-wrap:nowrap;padding-left:calc(var(--card)*.55)}.tvHands .card{margin-left:calc(var(--card)*-.55)}

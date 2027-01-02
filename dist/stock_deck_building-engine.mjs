@@ -1,8 +1,9 @@
+import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=37';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
   HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT, PUSH_CAP, REVERT, STREAK_STEP, MIRROR,
-} from './stock_deck_building-data.mjs?v=12';
+} from './stock_deck_building-data.mjs?v=22';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const INDEX = ASSETS[0].id;
@@ -41,7 +42,15 @@ export function randomSeed() {
 export const has = (st, relic) => st.relics.includes(relic);
 export const assetOf = (st, id) => st.assets.find((a) => a.id === id);
 export const totalAssets = (st) => Math.round(st.cash + st.positions.reduce((s, p) => s + p.value, 0));
-export const targetFor = (st, week) => Math.round(st.startCash * (1 + ((WEEK_TARGETS[week - 1] ?? WEEK_TARGETS.at(-1) * 1.22 ** (week-WEEKS)) - 1) * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
+export function targetFor(st, week) {
+  const base = WEEK_TARGETS[week-1] ?? WEEK_TARGETS.at(-1) * 1.22 ** (week-WEEKS);
+  const ramp = st.character==='deriv' && week<=2 ? 0.015 : 0;
+  // Scale only required growth after week two.
+  const pressure = st.difficulty==='easy' ? 1 :
+    ({ant:1.18,value:1.08,income:1.15,venture:1.12,bear:1.36,deriv:week>=5?1.05:1.09}[st.character] ?? 1);
+  const growth = (base-1-ramp) * (week<3 ? 1 : pressure);
+  return Math.round(st.startCash * (1 + growth * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
+}
 export const weekTarget = (st) => targetFor(st, st.week);
 export const isWitching = (st) => st.week % 4 === 0 && st.day === 3;
 
@@ -72,11 +81,12 @@ function optionValue(p, price) {
 }
 
 // ── 판 만들기
-export function createRun({ seed = randomSeed(), character = 'ant', difficulty = 'normal' } = {}) {
+export function createRun({ quest=0, seed = randomSeed(), character = 'ant', difficulty = 'normal' } = {}) {
   const ch = CHARACTERS[character] ?? CHARACTERS.ant;
   const st = {
     v: 1, seed, character, difficulty: DIFFICULTIES[difficulty] ? difficulty : 'normal', rng: hashSeed(seed + ':' + character),
     items: [], nextEnergy: 0,
+    arc:{season:2,veteran:true,relay:true,mode:[1,2].includes(quest)?quest:0,count:0},
     week: 1, day: 0, phase: 'play',
     cash: ch.cash, startCash: ch.cash,
     assets: ASSETS.map((a) => ({ id: a.id, price: a.price, hist: [a.price], lastR: 0, trend: 0 })),
@@ -199,7 +209,8 @@ export function combos(st) {
 }
 const pushed = (st, id, mult) => {
   const raw = (st.pressure?.[id] ?? 0) * (mult[id] ?? 1);
-  return Math.abs(st.hits?.[id] ?? 0) >= 5 ? raw : soften(raw);
+  const impact = Math.abs(st.hits?.[id] ?? 0) >= 5 ? raw : soften(raw);
+  return encounter(st).cards ? impact*.85 : impact;
 };
 // 오늘 이 자산에 실제로 더해질 내 수급 (지수를 민 몫과 족보 포함)
 export function pressureEffect(st, id, cs = combos(st)) {
@@ -312,6 +323,8 @@ export function playCard(st, handIndex, target = null) {
   let msg = c.name, draw = 0, extraStreak = 0;
   const stance = c.stance ?? null;
   const streakN = !stance || id === 'swap' ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
+  const initial = totalAssets(st);
+  const costs = new Map(st.positions.map(p=>[p.id,p.cost]));
   const priorPressure = {...st.pressure};
   const push = (asset, pp, hit = true) => {
     const held = new Set(st.positions.filter((p) => p.kind !== 'ipo').map((p) => p.asset));
@@ -566,8 +579,13 @@ export function playCard(st, handIndex, target = null) {
     default: return { ok: false, msg: '알 수 없는 카드입니다.' };
   }
 
+  credit(st.today.direct??={},id,totalAssets(st)-initial);
+  for(const p of st.positions) {
+    const prior=costs.get(p.id)??0;
+    if(p.cost>prior) credit(p.lots??=prior?{legacy:prior}:{},id,p.cost-prior);
+  }
   if (JSON.stringify(priorPressure) !== JSON.stringify(st.pressure)) {
-    (st.today.flows ??= []).push({ id, pressure: {...st.pressure} });
+    (st.today.flows ??= []).push({ id, pressure: {...st.pressure}, hits: {...st.hits} });
   }
   st.energy -= cost;
   if (up && c.cost === 0 && c.type !== 'flow') draw += 1;
@@ -614,22 +632,67 @@ export function buyItem(st, id) {
 }
 
 // ── 장 마감
-export function endDay(st) {
-  if (st.phase !== 'play') return null;
-  const items = [];
-  const note = (text, amount = 0, tone = amount >= 0 ? 'up' : 'down') => items.push({ text, amount: Math.round(amount), tone });
-  const before = totalAssets(st);
-  const thursday = st.day === 3, friday = st.day === 4, witching = isWitching(st);
-  // 시장 자체 등락에 내 수급을 더한다.
-  const moves = {}, pushedBy = {}, cs = combos(st);
-  for (const a of ASSETS) {
-    const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
-    pushedBy[a.id] = pressureEffect(st, a.id, cs);
-    moves[a.id] = clamp(st.moves[a.id] + pushedBy[a.id], -lim, lim);
-  }
-  st.revert = {};
-  if (!st.today.noRevert) for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * (DIFFICULTIES[st.difficulty]?.rank>=5 ? 1.5 : 1) * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
+export const RARE_RATES = [10, 25, 75];
+export function rareCandidates(st, cs = combos(st)) {
+  const flows = (st.today?.flows ?? []).map(f=>f.id);
+  const hedge = st.positions.some(p=>p.kind==='opt') && st.positions.some(p=>p.sub==='future');
+  const chain = new Set(flows).size>=3 && flows.some(id=>isUp(st,id));
+  return [
+    (chain || cs.list.length>=2 || cs.list.some(c=>c.id==='breakout')) && 'storm',
+    (hedge || cs.list.some(c=>c.id==='ls') || (st.today?.defenseDraw && st.streak.n>=3)) && 'switchback',
+    st.streak.n>=4 && st.deck.filter(id=>CARDS[id].stance===st.streak.stance).length>=5 && 'wave'
+  ];
+}
 
+export const RARE_PLAYS = {
+  "storm": [
+    "한계 돌파",
+    "수급 돌파, 족보 2개 또는 강화 포함 수급 3종 사용"
+  ],
+  "switchback": [
+    "양방향 엔진",
+    "롱숏 족보, 방어 카드 드로우 + 기세 3 또는 선물·옵션 동시 보유"
+  ],
+  "wave": [
+    "대세 전환",
+    "덱에 같은 성향 5장 이상 + 그 성향 기세 4 이상"
+  ]
+};
+
+// Credit only the day's positive result, once per recipe per week.
+// Higher tiers require distinct recipes within this run.
+function settleCombo(run, ids, gain) {
+  if (!(gain > 0)) return null;
+  const book = run.rareBook ??= {};
+  const id = ids.find(key => key && book[key] !== run.week);
+  if (!id) return null;
+  const tier = Object.keys(RARE_PLAYS).filter(k=>book[k] || k===id).length;
+  const rate = RARE_RATES[tier-1];
+  const basis = rareBasis(gain, run.startCash*.20);
+  const bonus = Math.round(basis * rate / 100);
+  if (!bonus) return null;
+  book[id] = run.week;
+  return { id, rate, bonus, reduced:basis<gain };
+}
+
+function credit(cards,id,n) {
+  cards[id]=(cards[id]??0)+n;
+}
+
+function settlePositions(st,moves,note,thursday,witching) {
+  const sources={}, start=totalAssets(st);
+  function split(p,n) {
+    const lots=Object.entries(p.lots||{});
+    const sum=lots.reduce((s,[,cost])=>s+cost,0);
+    if (!sum) return;
+    let cost=0, used=0;
+    for(const [id,v] of lots){
+      cost+=v;
+      const part=Math.round(n*cost/sum);
+      if(id!=='legacy') credit(sources,id,part-used);
+      used=part;
+    }
+  }
   for (const a of st.assets) {
     a.lastR = moves[a.id];
     a.price = Math.max(1, Math.round(a.price * (1 + moves[a.id])));
@@ -641,7 +704,7 @@ export function endDay(st) {
   let dayPnl = 0;
   let jackpot = false;
   const byPos = [];
-  const gain = (p, x) => { dayPnl += x; if (Math.round(x)) byPos.push({ label: posLabel(p), pnl: Math.round(x) }); };
+  const gain = (p, x) => { split(p,x); dayPnl += x; if (Math.round(x)) byPos.push({ label: posLabel(p), pnl: Math.round(x) }); };
   const kinds = new Set(st.positions.map((p) => p.kind + ':' + (p.sub ?? '') + ':' + p.asset + ':' + p.dir));
   for (const p of [...st.positions]) {
     const r = moves[p.asset], price = assetOf(st, p.asset).price, old = p.value;
@@ -656,10 +719,13 @@ export function endDay(st) {
       if (delta > 0 && p.days >= 3 && has(st, 'longterm')) delta += p.value * 0.004;
       if (p.stop) delta = Math.max(delta, -p.value * 0.02);
       p.value = Math.max(0, Math.round(p.value + delta));
-      if (p.sub === 'cc') { const d = Math.round(p.value * 0.005); st.cash += d; note('커버드콜 ETF 분배금', d); }
+      if (p.sub === 'cc') { const d = Math.round(p.value * 0.005); st.cash += d; split(p,d); note('커버드콜 ETF 분배금', d); }
     } else if (p.kind === 'lev') {
       let delta = p.value * p.lev * p.dir * r;
-      if (delta>0 && p.dir<0 && !p.sub && st.character==='value' && st.today.bear) delta *= 1.08;
+      if (delta>0 && p.dir<0 && !p.sub && st.today.bear) {
+        if (st.character==='value') delta *= 1.08;
+        if (st.character==='income' && st.deck.filter(id=>CARDS[id].stance==='bear').length>=3) delta *= 1.10;
+      }
       if (delta > 0 && !p.sub && has(st, 'beast')) delta *= 1.25;
       if (p.stop) delta = Math.max(delta, -p.value * 0.02);
       p.value = Math.max(0, Math.round(p.value + delta));
@@ -714,6 +780,65 @@ export function endDay(st) {
     }
   }
 
+  return {dayPnl,jackpot,byPos,kinds,sources,mark:totalAssets(st)-start};
+}
+
+export function patientShield(st){
+  return st.character==='value' && st.day===4 && st.positions.some(p=>p.days>=3 && isEquity(p));
+}
+export function endDay(st) {
+  if (st.phase !== 'play') return null;
+  const items = [];
+  const note = (text, amount = 0, tone = amount >= 0 ? 'up' : 'down') => items.push({ text, amount: Math.round(amount), tone });
+  const before = totalAssets(st);
+  const thursday = st.day === 3, friday = st.day === 4, witching = isWitching(st);
+  // 시장 자체 등락에 내 수급을 더한다.
+  const moves = {}, pushedBy = {}, cs = combos(st);
+  const candidates = rareCandidates(st, cs);
+  const snapshot=st.positions.map(({kind,days,sub})=>({kind,days,sub}));
+  const patient=patientShield(st);
+  const special = st.positions.some(p=>p.kind==='ipo' || p.kind==='opt');
+  for (const a of ASSETS) {
+    const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
+    pushedBy[a.id] = pressureEffect(st, a.id, cs);
+    moves[a.id] = clamp(st.moves[a.id] + pushedBy[a.id], -lim, lim);
+  }
+  st.revert = {};
+  if (!st.today.noRevert) for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * (DIFFICULTIES[st.difficulty]?.rank>=5 ? 1.5 : 1) * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
+
+  // Reprice the same lots with cumulative pressure, keeping closing combos fixed.
+  // Simulations use private RNG state, assets, positions and liquidation counts.
+  const cards = {...st.today.direct};
+  const direct = Object.values(cards).reduce((a,b)=>a+b,0);
+  function preview(pressure, hits, includeStop=true, includeCap=true) {
+    const copy = {...st, pressure, hits, stats:{...st.stats},
+      positions:st.positions.map(p=>({...p, stop:includeStop && p.stop, cap:includeCap && p.cap && {...p.cap}})),
+      assets:st.assets.map(a=>({...a,hist:[]}))};
+    const trial = {};
+    for(const a of ASSETS) {
+      const lim=a.index?INDEX_LIMIT:PRICE_LIMIT;
+      trial[a.id]=clamp(st.moves[a.id]+pressureEffect(copy,a.id,cs),-lim,lim);
+    }
+    return settlePositions(copy,trial,()=>{},thursday,witching);
+  }
+  const flows=st.today.flows || [];
+  const protectedLot=st.positions.some(p=>p.stop);
+  const capped=st.positions.some(p=>p.cap);
+  const base=flows.length||protectedLot||capped ? preview({}, {}, false, false) : null;
+  const covered=capped ? preview({}, {}, false) : base;
+  if(capped) credit(cards,'coveredcall',covered.mark-base.mark);
+  let last=protectedLot ? preview({}, {}) : covered;
+  if(protectedLot) credit(cards,'stoploss',last.mark-covered.mark);
+  for(const f of flows.slice(0,-1)) {
+    const next=preview(f.pressure,f.hits||st.hits);
+    credit(cards,f.id,next.mark-last.mark);
+    last=next;
+  }
+  const actual=settlePositions(st,moves,note,thursday,witching);
+  if(flows.length) credit(cards,flows.at(-1).id,actual.mark-last.mark);
+  for(const [id,n] of Object.entries((base||actual).sources)) credit(cards,id,n);
+  const {dayPnl,jackpot,byPos,kinds}=actual;
+
   if (dayPnl < 0 && kinds.size >= 3 && has(st, 'diversify')) {
     const back = Math.round(-dayPnl * 0.25);
     st.cash += back; note('분산 투자 · 손실 완충', back);
@@ -721,7 +846,7 @@ export function endDay(st) {
   if (st.today.insure && dayPnl < 0) { const back = Math.round(-dayPnl * 0.5); st.cash += back; note('손실 보험', back); }
   if (friday) {
     for (const p of st.positions) {
-      if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.03); st.cash += d; note('고배당 ETF 분배금', d); }
+      if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.03); st.cash += d; if(p.lots?.divetf) credit(cards,'divetf',d); note('고배당 ETF 분배금', d); }
     }
     if (has(st, 'dividend')) {
       // 레버리지·인버스·곱버스도 ETF이므로 배당 대상이다.
@@ -733,10 +858,28 @@ export function endDay(st) {
 
   st.discard.push(...st.hand);
   st.hand = [];
+  const terms=encounter(st);
+  const baseFee=Math.round(Math.max(0,totalAssets(st)-before)*Math.max(0,terms.fee-12)/100);
+  const fee = Math.min(Math.max(0,st.cash),Math.round(Math.max(0,totalAssets(st)-before)*terms.fee/100));
+  if (fee) { st.cash-=fee; note('보스 수수료',-fee); }
+  const rarePlay = settleCombo(st, candidates, totalAssets(st)-before);
+  const campaign = resolveCampaign(st, [
+    st.streak.n>=3, patient || !!st.today.defenseDraw || (st.streak.stance==='bear' && st.streak.n>=2),
+    special || cs.list.length>0 || (st.today.flows?.length ?? 0)>=2
+  ], totalAssets(st)-before, rarePlay);
+  campaign.fee=fee;
+  settlePact(st,campaign,Math.max(0,fee-baseFee));
+  if(campaign.finisher===1) st.nextEnergy=(st.nextEnergy||0)+1;
+  if(campaign.skill && campaign.route===1) st.nextEnergy=(st.nextEnergy||0)+1;
+  if (campaign.kill) campaign.bonus += Math.round(st.startCash*.003);
+  st.cash += campaign.bonus + (rarePlay?.bonus??0);
   st.stats.days++;
   const total = totalAssets(st);
   st.stats.best = Math.max(st.stats.best, total);
-  const report = { jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
+  const net=total-before+direct;
+  const attribution={cards,direct,net,other:net-Object.values(cards).reduce((a,b)=>a+b,0)};
+  const report = { attribution, campaign, rarePlay, jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
+  chronicle(st,campaign,{positions:snapshot,streak:st.streak,pnl:report.pnl});
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 
@@ -750,9 +893,15 @@ export function endDay(st) {
 
   // 금요일: 주간 목표
   const target = weekTarget(st);
-  let ok = total >= target;
-  if (!ok && has(st, 'safety') && !st.safetyUsed && total >= target * 0.97) { ok = true; st.safetyUsed = true; report.safety = true; }
-  report.weekEnd = { ok, target, total };
+  const blocked = campaign.required && campaign.hit<campaign.hp;
+  const challenge=mandate(st);
+  const failed=challenge && !challenge.done;
+  if(failed)st.arc.failed=true;
+  const missed=!st.endless && st.week===WEEKS && !!st.arc?.mode && !objective(st).done;
+  if(missed)st.arc.missed=true;
+  let ok = !blocked && !failed && !missed && total >= target;
+  if (!blocked && !failed && !missed && !ok && has(st, 'safety') && !st.safetyUsed && total >= target * 0.97) { ok = true; st.safetyUsed = true; report.safety = true; }
+  report.weekEnd = { ok, target, total, blocked, missed };
   if (!ok) { st.phase = 'over'; return report; }
   if (has(st, 'compound')) { const i = Math.round(st.cash * 0.02); st.cash += i; report.interest = i; }
   if (st.week >= WEEKS && !st.endless) { st.phase = 'won'; return report; }

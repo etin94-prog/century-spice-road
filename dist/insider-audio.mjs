@@ -592,6 +592,7 @@ export function createTradingAudio(getPrefs) {
   ];
 
   const sfx = {
+    legend: (start,end,wave,delay) => note(start,.21,wave,wave==='square'||wave==='sawtooth'?.033:.09,sfxGain,delay,end,.004),
     click: () => note(620, 0.036, 'triangle', 0.11, sfxGain, 0, 520, 0.003),
     bell: () => {
       tickTransient(2400, 0.06, 0);
